@@ -1,0 +1,159 @@
+# PureFlow Filtration
+
+*Filters that arrive before you need them.* One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
+
+## Status
+
+| Step | Scope | State |
+| --- | --- | --- |
+| 1 | Project setup, brand and design system, security headers, subscription hub design | ✅ done |
+| 1b | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md)) | ✅ done |
+| 2 | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
+| 3 | Storefront: Find my filter, division and product pages, cart | ✅ done |
+| 4 | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook | next |
+| 5 | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs | |
+| 6 | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing | |
+| 7 | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor | |
+
+## Design system
+
+- **Colors** (in `src/app/globals.css`): media `#f3f7f8` (background), housing `#0e2a33` (ink and dark bands), clearwater `#138a8a` (actions, clean filter), sediment `#b8892e` (loaded filter, replacement due; never decorative), line `#c9d6da`.
+- **Type:** Archivo, one family. Headlines use the expanded width (`font-plate`), like a stamped rating plate; sizes and part numbers use the condensed width (`font-condensed`). Figures are tabular.
+- **Signature graphic:** the pleated cartridge (`PleatCartridge`, `PleatMeter`). Pleats shade from clean to loaded as a filter ages, which is how the site shows time until replacement.
+- **Utilities:** `btn` with `btn-primary`, `btn-ink` and `btn-outline`; `rounded-field` (inputs, buttons) and `rounded-panel` (panels); `shadow-lift`; `pb-safe-nav` for the mobile bottom nav.
+
+## Catalog
+
+`prisma/data/catalog.ts` holds the launch catalog: 59 products and 278 variants in three divisions, seeded by `npm run db:seed`. Products removed from the file are marked inactive, never deleted, so old subscriptions keep working.
+
+**Air**
+- **Furnace and AC filters:** 57 nominal sizes (35 at 1 inch, 12 at 2, 8 at 4, 2 at 5) in MERV 8, 11 and 13, so 171 SKUs named like `PF-AF-20X25X1-M11`. The 2 and 4 inch sizes cover commercial rooftop units and air handlers.
+- **Air purifier filters** for Levoit, Coway, Honeywell, Winix and Blueair.
+
+**Water**
+- **Refrigerator filters:** 23 compatible filters by OEM part number (Whirlpool EveryDrop, GE, Samsung, LG, Frigidaire), each with its cross-reference numbers for "find by part number".
+- **Whole-house sediment and carbon:** Big Blue 10 and 20 in spun, pleated and string-wound sediment; carbon block; catalytic carbon for chloramine; iron and manganese.
+- **Reverse osmosis:** 3, 4 and 5-stage replacement kits, complete kits with 50, 75 or 100 GPD membranes, single membranes and post-filters.
+- **Under-sink, shower and pitcher** cartridges.
+- **Commercial food service:** genuine Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
+
+**Industrial** (starter range; the OEM cross-reference catalog is step 7)
+- Spin-on hydraulic filters, spin-on lube and compressor oil filters, dust collector cartridges and polyester felt bags.
+
+Each variant records its main supplier; seven suppliers are seeded with their published terms and a status (prospect, applied, active). Costs stay empty until suppliers quote. Cross-reference part numbers are the commonly published ones and must be checked against the chosen supplier's chart before launch. Industrial and generic food service prices are estimates.
+
+## Storefront
+
+- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its starting price and subscription price. `/shop` links to all of them.
+- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the Value discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
+- **Find my filter** (`/find`) reads what the customer types:
+  - a size such as `16x25x1`, `20 × 25` or an actual size like `19.75 x 24.75 x 0.75`, rounded to the nominal size;
+  - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
+  - a refrigerator model number, which we can't map to a filter yet, so its brand prefix narrows the results to that brand's filters and the page says to check the part number;
+  - words, matched against names, descriptions and the equipment each filter fits.
+- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. Checkout arrives with payments in step 4.
+
+Catalog pages are prerendered at build time from the database and cached for an hour under the `catalog` tag, so `npm run build` needs a migrated, seeded database.
+
+## Accounts
+
+Email and password sign-in with Auth.js (bcrypt hashes, 8-hour JWT sessions). Sign-in and sign-up are rate limited per IP and per email, and failed sign-ins take the same time whether or not the account exists. `/account` pages require sign-in (checked in `proxy.ts` and again in each page). New accounts are always customers; the first admin comes from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`.
+
+A customer adds **locations** (a home or business address) and then **filters** at each location: the product and size, where it's installed, quantity, schedule, the date it was last replaced and the plan.
+
+## Subscription hub
+
+`/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location, with its lifecycle meter, replacement date, schedule, next delivery, plan and price. Per filter, the customer can send now, skip the next delivery, change the interval, change the plan, pause or resume. Business locations also set the quantity per delivery and show the purchase order. The sidebar lists upcoming deliveries and a billing table with the total for the next 90 days. A sample hub with made-up filters is at `/subscriptions/sample`.
+
+The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Shipments go out 7 days before a filter is due, a skip moves the next delivery back one interval, and changing the interval reschedules from the install date. Every change goes through one server action that validates the input, checks the filter belongs to the signed-in customer, applies the same rules and saves the result.
+
+### Plans and the service area
+
+| Plan | How it arrives | Price |
+| --- | --- | --- |
+| Value | Shipped; the customer swaps it | 15% off, free shipping |
+| Good | Hand delivered; old filter taken for recycling | 15% off, +$5.99 per delivery |
+| Best | Hand replaced by a technician | 20% off, +$19.99 per visit for up to 4 filters, $2.50 each after |
+| Industrial service | Per business site: technicians replace every filter there | $149 per site per month, filters 25% off, no visit fees |
+
+**Good, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
+
+**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Value, and the customer can then choose Good or Best per filter. It is offered to business locations in the service area, up to 150 filters per site; larger sites are quoted. The hub's billing table shows the monthly site charge.
+
+## Folder structure
+
+```
+prisma/
+├── schema.prisma                # users, locations, catalog, suppliers, subscriptions
+├── migrations/
+├── data/catalog.ts              # residential catalog and suppliers
+└── seed.ts                      # idempotent seed: catalog, admin, optional demo customer
+scripts/
+├── build-service-area.mjs       # regenerates the service-area ZIP list
+└── test-e2e.mjs                 # browser and server-action checks
+src/
+├── app/
+│   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
+│   ├── api/auth/[...nextauth]/  # Auth.js
+│   ├── api/cart/price/          # prices a cart from the database
+│   ├── sitemap.ts, robots.ts
+│   └── (site)/                  # header, footer, mobile bottom nav
+│       ├── page.tsx             # home
+│       ├── find/                # Find my filter
+│       ├── shop/                # divisions
+│       ├── products/[slug]/     # product pages
+│       ├── subscriptions/sample/  # sample hub, no account needed
+│       └── account/             # sign-in, sign-up, overview, locations, hub, add a filter
+├── auth.ts, auth.config.ts, proxy.ts
+├── components/
+│   ├── account/                 # sign-in, location and add-a-filter forms
+│   ├── brand/                   # logo, pleated cartridge graphics
+│   ├── cart/                    # cart store, provider, drawer, header button
+│   ├── product/                 # product card, option picker and buy panel
+│   ├── hub/                     # subscription hub
+│   └── layout/                  # header, footer, bottom nav, find form
+└── lib/
+    ├── data/catalog.ts          # cached catalog reads and search
+    ├── data/subscriptions.ts    # database to hub mapping
+    ├── catalog/                 # divisions, search parsing, SKU helpers
+    ├── cart/                    # cart rules and server pricing
+    ├── service-area/            # hand delivery and replacement ZIP codes
+    ├── subscriptions/           # scheduling rules, plans, sample data
+    ├── validation/              # shared zod schemas
+    ├── db.ts, auth-guards.ts, today.ts
+    ├── env.ts                   # zod-validated environment, read lazily
+    ├── http.ts, rate-limit.ts   # same-origin checks, JSON parsing limits, rate limiting
+    └── safe-redirect.ts         # same-origin redirect guard
+```
+
+## Security baseline
+
+- `next.config.ts` sets a strict Content Security Policy (no third-party scripts, `frame-ancestors 'none'`, `object-src 'none'`, forms may post only to this site and Stripe Checkout), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and adds SRI hashes to scripts. Account, admin and checkout pages are sent with `Cache-Control: private, no-store`.
+- All input goes through zod on the server; forms also check on the client for quick feedback. Free text has control characters and angle brackets removed.
+- Every query for customer data is scoped to the signed-in user, so one customer can't read or change another's locations or filters by guessing ids. Prices always come from the database.
+- Account changes are rate limited per user.
+- Secrets come from `.env.local` only (see `.env.example`).
+
+## Getting started
+
+Needs Node 22 and PostgreSQL 16.
+
+```bash
+npm ci
+cp .env.example .env.local     # set DATABASE_URL, AUTH_SECRET and the seed accounts
+npm run db:migrate             # create the tables
+npm run db:seed                # catalog, suppliers, admin and optional demo customer
+npm run dev
+```
+
+Checks: `npm run check` runs lint, typecheck and unit tests. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL on every push, and seeds twice to prove the seed is idempotent.
+
+`npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages, migrations and the checks a change must pass.
+
+## License
+
+Proprietary. Copyright © 2026 PureFlow Filtration. All rights reserved. See [LICENSE](LICENSE).

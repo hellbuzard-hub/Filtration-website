@@ -1,0 +1,223 @@
+// PureFlow Filtration: database schema
+//
+// Money is integer cents everywhere. Prices are never taken from the client:
+// checkout and subscription billing re-read Variant.priceCents from this table.
+// Dates that are calendar days (install, next shipment) use @db.Date so they
+// don't shift with time zones.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────── Accounts ───────────────────────────
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique // always stored lower-cased
+  name         String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  locations Location[]
+}
+
+enum LocationKind {
+  HOME
+  BUSINESS
+}
+
+/// A home or site whose filters a customer subscribes to.
+model Location {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String // "Home", "Riverside Plant"
+  kind        LocationKind @default(HOME)
+  line1       String
+  line2       String?
+  city        String
+  region      String       @db.VarChar(2) // US state code
+  postalCode  String       @db.VarChar(10)
+  poNumber    String? // business locations only
+  /// Monthly Industrial service contract: technicians replace every filter here.
+  /// Business locations inside the service area only.
+  industrialService Boolean @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+
+  @@index([userId])
+}
+
+// ─────────────────────────── Catalog ───────────────────────────
+
+enum Category {
+  AIR // furnace and AC filters
+  FRIDGE // refrigerator water filters
+  CARTRIDGE // under-sink and whole-house cartridges
+  RO // reverse osmosis membranes and stage filters
+  SHOWER
+  PITCHER
+  PURIFIER // air purifier filter sets
+  FOODSERVICE // ice machine, coffee, steam oven cartridges and hood grease filters
+  HYDRAULIC // hydraulic filters
+  LUBE_OIL // lube and compressor oil filters
+  DUST_COLLECTION // dust collector cartridges and bags
+}
+
+/// A product line, e.g. "Pleated air filter, MERV 11" or "Refrigerator
+/// filter for EDR1RXD1". Sizes, formats and capacities are its variants.
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  category    Category
+  description String
+  /// Manufacturer-rated service life in days: the default subscription interval.
+  ratedDays   Int
+  /// Certifications we hold a certificate for, e.g. "NSF/ANSI 42". Empty until verified.
+  certifications String[]
+  /// OEM and cross-reference part numbers this product replaces, upper-cased.
+  /// "Find by part number" searches this list.
+  partNumbers String[]
+  /// Appliances or systems it fits, as printed for customers ("Levoit Core 300").
+  fits        String[]
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  variants Variant[]
+
+  @@index([category, active])
+  @@index([partNumbers], type: Gin)
+}
+
+/// The cartridge housing format a water cartridge fits.
+enum CartridgeFormat {
+  STD_10 // 10 x 2.5 in
+  STD_20 // 20 x 2.5 in
+  BB_10 // 10 x 4.5 in (Big Blue)
+  BB_20 // 20 x 4.5 in (Big Blue)
+}
+
+model Variant {
+  id         String   @id @default(cuid())
+  productId  String
+  sku        String   @unique
+  /// Shown in the size or option picker: "20 × 25 × 1", "10 × 4.5 in, 5 µm".
+  name       String
+  priceCents Int
+  /// Filters in one unit sold (pitcher 3-packs, 2-pack sediment).
+  packSize   Int      @default(1)
+  active     Boolean  @default(true)
+
+  // Air filters: nominal size in inches. Find by size searches these.
+  widthIn  Int?
+  heightIn Int?
+  depthIn  Int?
+  merv     Int?
+
+  // Water cartridges and membranes.
+  format  CartridgeFormat?
+  micron  Decimal?         @db.Decimal(5, 1)
+  gpd     Int? // RO membrane capacity, gallons per day
+
+  /// Main supplier, its part number and our landed cost (null until quoted).
+  supplierId     String?
+  supplierSku    String?
+  costCents      Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier      Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  subscriptions Subscription[]
+
+  @@index([productId])
+  @@index([widthIn, heightIn, depthIn])
+  @@index([supplierId])
+}
+
+// ─────────────────────────── Suppliers ───────────────────────────
+
+enum SupplierStatus {
+  PROSPECT // researched, not contacted
+  APPLIED // wholesale or drop-ship application sent
+  ACTIVE // terms agreed, orders can be placed
+  DECLINED
+}
+
+model Supplier {
+  id         String         @id @default(cuid())
+  slug       String         @unique
+  name       String
+  /// Categories this supplier is used for.
+  categories Category[]
+  website    String
+  dropShip   Boolean        @default(false)
+  /// Published terms in plain words, e.g. "No minimum; about 50% off retail".
+  terms      String
+  status     SupplierStatus @default(PROSPECT)
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  variants Variant[]
+}
+
+// ─────────────────────────── Subscriptions ───────────────────────────
+
+/// Service plan, cheapest first. Prices and fees live in src/lib/subscriptions/plans.ts.
+enum Plan {
+  VALUE // shipped
+  GOOD // hand delivered
+  BEST // hand replaced by a technician
+  INDUSTRIAL // covered by the location's Industrial service contract
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+/// One filter position at a location, replaced on a schedule.
+model Subscription {
+  id           String             @id @default(cuid())
+  locationId   String
+  variantId    String
+  /// Where it's installed, in the customer's words: "Kitchen fridge".
+  label        String
+  quantity     Int                @default(1)
+  plan         Plan               @default(VALUE)
+  intervalDays Int
+  installedOn  DateTime           @db.Date
+  /// Null while paused or cancelled.
+  nextShipOn   DateTime?          @db.Date
+  status       SubscriptionStatus @default(ACTIVE)
+  /// Set in step 4 when billing moves to Stripe.
+  stripeSubscriptionItemId String? @unique
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  variant  Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([locationId])
+  @@index([variantId])
+  @@index([status, nextShipOn])
+}
