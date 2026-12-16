@@ -7,7 +7,7 @@ const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-
 
 export const metadata: Metadata = {
   metadataBase: new URL(env("NEXT_PUBLIC_SITE_URL")),
-  title: { default: "PureFlow Filtration: all your filter needs before you need them", template: "%s · PureFlow Filtration" },
+  title: { default: "PureFlow Filtration: filters that arrive before you need them", template: "%s · PureFlow Filtration" },
   description:
     "One supplier for air, water and industrial filters: homes, restaurants and plants. Sold online, on subscription, and delivered and replaced by hand around Dayton and Springfield, Ohio.",
 };
