@@ -1,6 +1,6 @@
 # PureFlow Filtration
 
-*All your filter needs before you need them.* One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Stripe arrives in step 4.
+*Filters that arrive before you need them.* One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
 
 ## Status
 
@@ -124,4 +124,14 @@ npm run db:seed                # catalog, suppliers, admin and optional demo cus
 npm run dev
 ```
 
-Checks: `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run build`, and with the app running, `npm run test:e2e`. CI runs all of them against a throwaway Postgres on every push, and seeds twice to prove the seed is idempotent.
+Checks: `npm run check` runs lint, typecheck and unit tests. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL on every push, and seeds twice to prove the seed is idempotent.
+
+`npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages, migrations and the checks a change must pass.
+
+## License
+
+Proprietary. Copyright © 2026 PureFlow Filtration. All rights reserved. See [LICENSE](LICENSE).
