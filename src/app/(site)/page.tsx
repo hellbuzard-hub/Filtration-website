@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { Droplets, Factory, Wind } from "lucide-react";
+import { Check, Droplets, Factory, House, Truck, Wind, Wrench } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
 import { FindForm } from "@/components/layout/find-form";
+import { formatCents } from "@/lib/money";
+import { deliveryCharge, PLANS } from "@/lib/subscriptions/plans";
+
+const PLAN_ICON = { value: Truck, good: House, best: Wrench } as const;
+// Worked example on every plan card: one 20 × 25 × 1 MERV 11 at $10.99.
+const EXAMPLE_PRICE_CENTS = 1099;
+// Stair-step offsets: each plan card sits higher than the one before it.
+const PLAN_OFFSET = ["lg:mt-16", "lg:mt-8", "lg:mt-0"];
 
 const LOOKUPS = [
   { title: "By appliance model", example: "WRS325SDHZ", body: "The model number is on a sticker inside the fridge or on the side of the water system." },
@@ -30,7 +38,7 @@ const STEPS = [
   { title: "Add your equipment", body: "Search by model, size or part number. Each filter is saved to the room or site it serves." },
   { title: "We set the interval", body: "Starting from the manufacturer's rating. Change it any time if your water or air is harder on filters." },
   { title: "Filters arrive a week early", body: "So the new one is on the shelf before the old one is spent. We email three days before each shipment." },
-  { title: "Skip, move or pause", body: "From the subscription hub, per filter. No calls, no cancellation fees." },
+  { title: "Skip, move, pause or change plan", body: "From the subscription hub, per filter: shipped, hand delivered or hand replaced. No calls, no cancellation fees." },
 ];
 
 export default function HomePage() {
@@ -169,6 +177,63 @@ export default function HomePage() {
               Open the subscription hub
             </Link>
           </aside>
+        </div>
+      </section>
+
+      <section id="plans" aria-labelledby="plans-title" className="border-t border-line bg-media-deep">
+        <div className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6">
+          <h2 id="plans-title" className="font-plate text-2xl font-bold sm:text-3xl">
+            Choose how filters reach you
+          </h2>
+          <p className="mt-3 max-w-[60ch] text-housing-500">
+            Every subscription runs on one of three plans, and you can change plans per filter at any time. Prices show one
+            20 × 25 × 1 MERV 11 furnace filter.
+          </p>
+          <ol className="mt-10 grid gap-5 lg:grid-cols-3 lg:items-start">
+            {PLANS.map((plan, i) => {
+              const c = deliveryCharge(EXAMPLE_PRICE_CENTS, 1, plan.id);
+              const Icon = PLAN_ICON[plan.id];
+              const top = i === PLANS.length - 1;
+              return (
+                <li
+                  key={plan.id}
+                  className={`${PLAN_OFFSET[i]} flex flex-col rounded-panel border p-6 ${
+                    top ? "border-housing bg-housing text-white shadow-lift" : "border-line bg-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <h3 className="font-plate text-xl font-bold">{plan.name}</h3>
+                    <span className={`flex items-center gap-1.5 text-sm font-semibold ${top ? "text-clearwater-100" : "text-clearwater-600"}`}>
+                      <Icon className="size-4" aria-hidden />
+                      {plan.method}
+                    </span>
+                  </div>
+                  <p className={`mt-2 ${top ? "text-white/80" : "text-housing-500"}`}>{plan.summary}</p>
+                  <p className="mt-5 font-plate text-3xl font-bold tabular-nums">
+                    {formatCents(c.totalCents)}
+                    <span className={`ml-1 font-sans text-sm font-normal ${top ? "text-white/70" : "text-housing-500"}`}>per delivery</span>
+                  </p>
+                  <p className={`text-sm ${top ? "text-white/70" : "text-housing-500"}`}>
+                    {c.serviceCents > 0
+                      ? `${formatCents(c.filtersCents)} filter + ${formatCents(c.serviceCents)} ${plan.id === "best" ? "visit" : "delivery"}`
+                      : "Filter only, shipping free"}
+                  </p>
+                  <ul className="mt-5 space-y-2 text-sm">
+                    {plan.includes.map((item) => (
+                      <li key={item} className="flex gap-2">
+                        <Check className={`mt-0.5 size-4 shrink-0 ${top ? "text-clearwater-100" : "text-clearwater"}`} aria-hidden />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-6 max-w-[70ch] text-sm text-housing-500">
+            Hand delivery and hand replacement are offered in local service areas, listed before launch. Best covers up
+            to four filters per visit; each one beyond that adds {formatCents(PLANS[2].extraUnitCents)} for installation.
+          </p>
         </div>
       </section>
     </>

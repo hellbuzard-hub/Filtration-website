@@ -1,6 +1,8 @@
 // Pure scheduling rules for filter subscriptions. No I/O: shared by the hub UI
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
+import { isPlanId, type PlanId } from "./plans";
+
 export const DAY_MS = 86_400_000;
 /** Ship this many days before the filter is due, so the new one is on hand. */
 export const LEAD_DAYS = 7;
@@ -24,6 +26,8 @@ export type SubscribedFilter = {
   /** ISO date of the next shipment, or null while paused. */
   nextShipOn: string | null;
   paused: boolean;
+  /** Service plan: shipped, hand delivered or hand replaced. */
+  plan: PlanId;
 };
 
 export type Location = {
@@ -71,7 +75,8 @@ export type HubAction =
   | { type: "setInterval"; id: string; intervalDays: number }
   | { type: "pause"; id: string }
   | { type: "resume"; id: string }
-  | { type: "setQuantity"; id: string; quantity: number };
+  | { type: "setQuantity"; id: string; quantity: number }
+  | { type: "setPlan"; id: string; plan: PlanId };
 
 export const MAX_QUANTITY = 500;
 
@@ -97,6 +102,8 @@ export function applyAction(f: SubscribedFilter, action: HubAction, today: strin
       return Number.isInteger(action.quantity) && action.quantity >= 1 && action.quantity <= MAX_QUANTITY
         ? { ...f, quantity: action.quantity }
         : f;
+    case "setPlan":
+      return isPlanId(action.plan) ? { ...f, plan: action.plan } : f;
   }
 }
 
@@ -116,6 +123,3 @@ export function upcomingShipments(locations: Location[]): Shipment[] {
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || a.locationId.localeCompare(b.locationId));
 }
-
-/** Subscription discount applied to every delivery. */
-export const SUBSCRIBE_DISCOUNT = 0.15;

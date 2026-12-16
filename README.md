@@ -7,7 +7,7 @@ Online store for residential and industrial water and air filters, sold one-time
 | Step | Scope | State |
 | --- | --- | --- |
 | 1 | Project setup, brand and design system, security headers, subscription hub design | ✅ done |
-| 1b | Residential sizes and supplier research | in progress |
+| 1b | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md)) | done |
 | 2 | Database schema, residential catalog with every size, accounts | next |
 | 3 | Storefront: Find my filter, product pages, cart | |
 | 4 | Subscriptions: Stripe Checkout in subscription mode, webhook, live subscription hub | |
@@ -25,7 +25,7 @@ Online store for residential and industrial water and air filters, sold one-time
 
 `/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location (a home or a business site), with its lifecycle meter, replacement date, schedule, next shipment and price. Per filter, the customer can ship now, skip the next delivery, change the interval, pause or resume. Business sites also set the quantity per delivery and show the purchase order. The sidebar lists upcoming deliveries per date and location.
 
-The rules live in `src/lib/subscriptions/schedule.ts` as pure functions with unit tests. Shipments go out 7 days before a filter is due, a skip moves the next shipment back one interval, and changing the interval reschedules from the install date. Until step 4 the page runs on sample data (`sample.ts`) and says so on screen.
+The rules live in `src/lib/subscriptions/schedule.ts` as pure functions with unit tests. Shipments go out 7 days before a filter is due, a skip moves the next shipment back one interval, and changing the interval reschedules from the install date. Each subscription is on one of three plans, set per filter in `plans.ts`: **Value** (shipped, 15% off, free shipping), **Good** (hand delivered, +$5.99 per delivery) and **Best** (hand replaced by a technician, 20% off, +$19.99 per visit covering up to four filters, $2.50 per extra). The hub shows each plan's price per delivery and a billing table. Until step 4 the page runs on sample data (`sample.ts`) and says so on screen.
 
 ## Folder structure
 

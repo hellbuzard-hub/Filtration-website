@@ -4,7 +4,7 @@ import { Logo } from "@/components/brand/logo";
 const COLUMNS = [
   { title: "Homes", links: [["Refrigerator filters", "/#homes"], ["Under-sink and RO", "/#homes"], ["Whole-house", "/#homes"], ["Furnace and AC filters", "/#homes"]] },
   { title: "Business", links: [["Commercial water", "/#business"], ["Industrial cartridges", "/#business"], ["HVAC panels and pockets", "/#business"], ["Multi-site accounts", "/#business"]] },
-  { title: "Your filters", links: [["Subscription hub", "/account/subscriptions"], ["Find my filter", "/find"], ["How subscriptions work", "/#subscriptions"]] },
+  { title: "Your filters", links: [["Subscription hub", "/account/subscriptions"], ["Find my filter", "/find"], ["How subscriptions work", "/#subscriptions"], ["Plans: Value, Good, Best", "/#plans"]] },
 ] as const;
 
 export function SiteFooter() {

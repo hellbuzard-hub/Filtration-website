@@ -25,6 +25,7 @@ const base: SubscribedFilter = {
   installedOn: addDays(TODAY, -100),
   nextShipOn: addDays(TODAY, 73),
   paused: false,
+  plan: "value",
 };
 
 test("date helpers are timezone-safe", () => {

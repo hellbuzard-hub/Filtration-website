@@ -1,7 +1,7 @@
 "use client";
 
 import { useReducer, useState } from "react";
-import { Building2, CalendarClock, House, Pause, Play, SkipForward, Truck } from "lucide-react";
+import { Building2, CalendarClock, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
 import {
@@ -12,12 +12,12 @@ import {
   lifeUsed,
   MAX_QUANTITY,
   status,
-  SUBSCRIBE_DISCOUNT,
   upcomingShipments,
   type HubAction,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
+import { deliveryCharge, planById, PLANS, type PlanId } from "@/lib/subscriptions/plans";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const dateFmtYear = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -34,7 +34,11 @@ const INTERVAL_LABEL: Record<number, string> = {
   730: "Every 2 years",
 };
 
-const subPrice = (f: SubscribedFilter) => Math.round(f.unitPriceCents * (1 - SUBSCRIBE_DISCOUNT));
+const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
+
+/** What the next delivery is called on each plan. */
+const NEXT_LABEL: Record<PlanId, string> = { value: "Next shipment", good: "Next delivery", best: "Next visit" };
+const SEND_LABEL: Record<PlanId, string> = { value: "Ship now", good: "Deliver now", best: "Book a visit now" };
 
 type State = { locations: Location[]; notices: Record<string, string> };
 
@@ -43,20 +47,25 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
   switch (action.type) {
     case "skip": {
       const late = daysBetween(dueOn(after), after.nextShipOn!);
-      return late > 0
-        ? `Skipped. Next shipment ${fmt(after.nextShipOn!, today)}, ${late} days after this filter is due.`
-        : `Skipped. Next shipment ${fmt(after.nextShipOn!, today)}.`;
+      const next = `${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}`;
+      return late > 0 ? `Skipped. ${next}, ${late} days after this filter is due.` : `Skipped. ${next}.`;
     }
     case "shipNow":
-      return "Shipping today. You'll get tracking by email.";
+      return after.plan === "value"
+        ? "Shipping today. You'll get tracking by email."
+        : "Requested for today. We'll text you a time window within the hour.";
     case "setInterval":
-      return `Now ${INTERVAL_LABEL[after.intervalDays].toLowerCase()}. Next shipment ${fmt(after.nextShipOn ?? today, today)}.`;
+      return `Now ${INTERVAL_LABEL[after.intervalDays].toLowerCase()}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
-      return "Paused. Nothing will ship until you resume.";
+      return "Paused. Nothing will be sent until you resume.";
     case "resume":
-      return `Resumed. Next shipment ${fmt(after.nextShipOn!, today)}.`;
+      return `Resumed. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}.`;
     case "setQuantity":
-      return `Quantity set to ${after.quantity}.`;
+      return `Quantity set to ${after.quantity}. ${formatCents(charge(after).totalCents)} per delivery.`;
+    case "setPlan": {
+      const plan = planById(after.plan);
+      return `Switched to ${plan.name}, ${plan.method.toLowerCase()}. ${formatCents(charge(after).totalCents)} per delivery from the next one.`;
+    }
   }
 }
 
@@ -81,6 +90,12 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
 
   const all = state.locations.flatMap((l) => l.filters);
   const shipments = upcomingShipments(state.locations);
+  // Every delivery in the window, so a monthly filter counts three times.
+  const next90 = all.reduce((n, f) => {
+    if (!f.nextShipOn) return n;
+    const ahead = 90 - daysBetween(today, f.nextShipOn);
+    return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
+  }, 0);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
 
   return (
@@ -155,7 +170,7 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
                 {shipments.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
-                  const total = s.items.reduce((n, { filter }) => n + subPrice(filter) * filter.quantity, 0);
+                  const total = s.items.reduce((n, { filter }) => n + charge(filter).totalCents, 0);
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
                       <span className="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full bg-clearwater ring-4 ring-white" aria-hidden />
@@ -168,6 +183,9 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
                           <li key={filter.id}>
                             {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
                             {filter.label}
+                            {filter.plan !== "value" && (
+                              <span className="text-sediment-700">, {planById(filter.plan).method.toLowerCase()}</span>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -184,9 +202,38 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each delivery is charged when it ships, at {Math.round(SUBSCRIBE_DISCOUNT * 100)}% off the one-time price. Card
-              details are handled by Stripe and never stored by PureFlow.
+              Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
+              stored by PureFlow.
             </p>
+            <table className="mt-4 w-full text-left">
+              <caption className="sr-only">Charge per delivery for each active filter</caption>
+              <thead className="text-xs text-housing-500">
+                <tr>
+                  <th scope="col" className="pb-2 font-medium">Filter</th>
+                  <th scope="col" className="pb-2 font-medium">Plan</th>
+                  <th scope="col" className="pb-2 text-right font-medium">Per delivery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {all
+                  .filter((f) => !f.paused)
+                  .map((f) => (
+                    <tr key={f.id} className="border-t border-line align-top">
+                      <th scope="row" className="py-2 pr-2 font-normal">{f.label}</th>
+                      <td className="py-2 pr-2">{planById(f.plan).name}</td>
+                      <td className="py-2 text-right tabular-nums">{formatCents(charge(f).totalCents)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-housing">
+                  <th scope="row" colSpan={2} className="pt-2 font-semibold">
+                    Due in the next 90 days
+                  </th>
+                  <td className="pt-2 text-right font-semibold tabular-nums">{formatCents(next90)}</td>
+                </tr>
+              </tfoot>
+            </table>
             <button type="button" className="btn btn-outline mt-4 w-full" disabled>
               Manage payment method
             </button>
@@ -261,7 +308,7 @@ function FilterCard({
           </select>
         </div>
         <div>
-          <p className="text-housing-500">Next shipment</p>
+          <p className="text-housing-500">{NEXT_LABEL[f.plan]}</p>
           <p className="mt-1 flex h-9 items-center gap-1.5 font-medium">
             <CalendarClock className="size-4 text-housing-500" aria-hidden />
             {f.nextShipOn ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
@@ -288,14 +335,74 @@ function FilterCard({
             <>
               <p className="text-housing-500">Per delivery</p>
               <p className="mt-1 flex h-9 items-center font-medium tabular-nums">
-                {f.quantity > 1 ? `${f.quantity} × ` : ""}
-                {formatCents(subPrice(f))}
-                <s className="ml-2 font-normal text-housing-500">{formatCents(f.unitPriceCents)}</s>
+                {formatCents(charge(f).totalCents)}
+                {f.plan === "value" ? (
+                  <s className="ml-2 font-normal text-housing-500">{formatCents(f.unitPriceCents * f.quantity)}</s>
+                ) : (
+                  <span className="ml-2 text-xs font-normal text-housing-500">
+                    {formatCents(charge(f).filtersCents)} filter + {formatCents(charge(f).serviceCents)}{" "}
+                    {f.plan === "best" ? "visit" : "delivery"}
+                  </span>
+                )}
               </p>
             </>
           )}
         </div>
       </div>
+
+      <fieldset className="mt-5">
+        <legend className="text-sm text-housing-500">Plan</legend>
+        <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+          {PLANS.map((p, i) => {
+            const c = charge(f, p.id);
+            const checked = f.plan === p.id;
+            const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
+            return (
+              <label
+                key={p.id}
+                className={`relative flex cursor-pointer flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${
+                  checked ? "border-housing bg-housing text-white" : "border-line bg-white hover:border-housing-500"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`plan-${f.id}`}
+                  value={p.id}
+                  checked={checked}
+                  onChange={() => dispatch({ type: "setPlan", id: f.id, plan: p.id })}
+                  className="sr-only"
+                />
+                <span className="flex items-center gap-2 font-semibold">
+                  {/* Rising pleat bars mark the step up from Value to Best. */}
+                  <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
+                    {[0, 1, 2].map((b) => (
+                      <span
+                        key={b}
+                        className={`w-[3px] rounded-full ${b <= i ? (checked ? "bg-clearwater-100" : "bg-clearwater") : checked ? "bg-white/25" : "bg-line"}`}
+                        style={{ height: `${(b + 1) * 33}%` }}
+                      />
+                    ))}
+                  </span>
+                  {p.name}
+                </span>
+                <span className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}>
+                  <Icon className="size-3.5" aria-hidden />
+                  {p.method}
+                </span>
+                <span className="mt-1.5 font-medium tabular-nums">
+                  {formatCents(c.totalCents)}
+                  {c.serviceCents > 0 && (
+                    <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
+                      {" "}incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
+                    </span>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-sm text-housing-500">{planById(f.plan).summary}</p>
+      </fieldset>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {f.paused ? (
@@ -310,7 +417,8 @@ function FilterCard({
               disabled={f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
-              <Truck className="size-4" aria-hidden /> Ship now
+              {f.plan === "best" ? <Wrench className="size-4" aria-hidden /> : <Truck className="size-4" aria-hidden />}
+              {SEND_LABEL[f.plan]}
             </button>
             <button type="button" className="btn btn-outline min-h-9 text-sm" onClick={() => dispatch({ type: "skip", id: f.id })}>
               <SkipForward className="size-4" aria-hidden /> Skip next

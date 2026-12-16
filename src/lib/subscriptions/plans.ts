@@ -1,0 +1,79 @@
+// Service plans for filter subscriptions, from least to most hands-on.
+// Pure data and arithmetic: the hub and home page show these, and the server
+// will price deliveries with the same function once billing is live (step 4).
+// Prices are proposals until supplier quotes and local labor costs are in.
+
+export const PLAN_IDS = ["value", "good", "best"] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export type Plan = {
+  id: PlanId;
+  name: string;
+  /** How the filter reaches the customer, in their words. */
+  method: string;
+  summary: string;
+  includes: string[];
+  /** Discount off the one-time filter price. */
+  discount: number;
+  /** Charged once per delivery, whatever the quantity. */
+  visitFeeCents: number;
+  /** Filters per delivery covered by the visit fee (hand replacement only). */
+  includedUnits: number;
+  /** Per filter above includedUnits (installation labor). */
+  extraUnitCents: number;
+};
+
+export const PLANS: readonly Plan[] = [
+  {
+    id: "value",
+    name: "Value",
+    method: "Shipped",
+    summary: "We ship each filter a week before it's due. You swap it yourself.",
+    includes: ["15% off every filter", "Free shipping", "Skip, move or pause any time"],
+    discount: 0.15,
+    visitFeeCents: 0,
+    includedUnits: 0,
+    extraUnitCents: 0,
+  },
+  {
+    id: "good",
+    name: "Good",
+    method: "Hand delivered",
+    summary: "A PureFlow driver brings it to your door on a set day and takes the old filter away for recycling.",
+    includes: ["Everything in Value", "Hand delivery on a day you choose", "Old filters taken for recycling"],
+    discount: 0.15,
+    visitFeeCents: 599,
+    includedUnits: 0,
+    extraUnitCents: 0,
+  },
+  {
+    id: "best",
+    name: "Best",
+    method: "Hand replaced",
+    summary: "A technician brings the filter, installs it, checks the seals and housing, and takes the old one away.",
+    includes: [
+      "Everything in Good",
+      "20% off every filter",
+      "Installed by a technician",
+      "Seal and housing check at each visit",
+    ],
+    discount: 0.2,
+    visitFeeCents: 1999,
+    includedUnits: 4,
+    extraUnitCents: 250,
+  },
+];
+
+export const planById = (id: PlanId) => PLANS.find((p) => p.id === id)!;
+export const isPlanId = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
+
+export type Charge = { filtersCents: number; serviceCents: number; totalCents: number };
+
+/** What one delivery of `quantity` filters costs on a plan. */
+export function deliveryCharge(unitPriceCents: number, quantity: number, planId: PlanId): Charge {
+  const plan = planById(planId);
+  const filtersCents = Math.round(unitPriceCents * (1 - plan.discount)) * quantity;
+  const extraUnits = plan.includedUnits > 0 ? Math.max(0, quantity - plan.includedUnits) : 0;
+  const serviceCents = plan.visitFeeCents + extraUnits * plan.extraUnitCents;
+  return { filtersCents, serviceCents, totalCents: filtersCents + serviceCents };
+}
