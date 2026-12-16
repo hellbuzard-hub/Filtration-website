@@ -20,13 +20,19 @@ const codes = JSON.parse(text.slice(start, text.indexOf("};", start) + 1));
 
 const miles = (a, b) => {
   const r = (d) => (d * Math.PI) / 180;
-  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  const h =
+    Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
   return 2 * 3958.8 * Math.asin(Math.sqrt(h));
 };
 
 const zips = Object.values(codes)
   .filter((z) => z.country === "US" && /^\d{5}$/.test(z.zip) && Number.isFinite(z.latitude))
-  .map((z) => ({ zip: z.zip, city: z.city, state: z.state, d: Math.min(...CENTERS.map((c) => miles(c, { lat: z.latitude, lon: z.longitude }))) }))
+  .map((z) => ({
+    zip: z.zip,
+    city: z.city,
+    state: z.state,
+    d: Math.min(...CENTERS.map((c) => miles(c, { lat: z.latitude, lon: z.longitude }))),
+  }))
   .filter((z) => z.d <= RADIUS_MILES)
   .sort((a, b) => a.zip.localeCompare(b.zip));
 

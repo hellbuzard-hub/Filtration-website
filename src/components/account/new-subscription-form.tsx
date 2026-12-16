@@ -310,7 +310,7 @@ export function NewSubscriptionForm({
         </fieldset>
       )}
 
-      <button type="submit" disabled={pending || !variant} className="btn btn-primary w-full">
+      <button type="submit" disabled={pending || !variant} className="btn w-full btn-primary">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Add filter
       </button>

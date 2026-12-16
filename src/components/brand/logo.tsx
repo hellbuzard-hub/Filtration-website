@@ -18,7 +18,7 @@ export function Logo({ inverted = false }: { inverted?: boolean }) {
     <Link href="/" className="flex items-center gap-2.5" aria-label="PureFlow Filtration home">
       <LogoMark />
       <span className={`leading-none ${inverted ? "text-white" : "text-housing"}`}>
-        <span className="font-plate block text-[1.05rem] font-bold">PureFlow</span>
+        <span className="block text-[1.05rem] font-bold font-plate">PureFlow</span>
         <span className={`block text-[0.7rem] ${inverted ? "text-white/60" : "text-housing-500"}`}>Filtration</span>
       </span>
     </Link>

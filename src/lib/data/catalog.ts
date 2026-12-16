@@ -56,7 +56,10 @@ const VARIANT_SELECT = {
   gpd: true,
 } as const;
 
-type VariantRow = Omit<VariantView, "micron" | "format"> & { micron: { toNumber(): number } | null; format: string | null };
+type VariantRow = Omit<VariantView, "micron" | "format"> & {
+  micron: { toNumber(): number } | null;
+  format: string | null;
+};
 
 const toVariant = (v: VariantRow): VariantView => ({ ...v, micron: v.micron ? v.micron.toNumber() : null });
 
@@ -164,7 +167,11 @@ export async function getActiveProductSlugs(): Promise<{ slug: string; updatedAt
   "use cache";
   cacheLife("hours");
   cacheTag("catalog");
-  return db().product.findMany({ where: { active: true }, select: { slug: true, updatedAt: true }, orderBy: { slug: "asc" } });
+  return db().product.findMany({
+    where: { active: true },
+    select: { slug: true, updatedAt: true },
+    orderBy: { slug: "asc" },
+  });
 }
 
 // ─────────── Find my filter ───────────

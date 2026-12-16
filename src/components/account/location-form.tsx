@@ -59,7 +59,10 @@ export function LocationForm() {
   return (
     <form action={action} className="space-y-5" key={JSON.stringify(state.values ?? {})}>
       {state.error && (
-        <p role="alert" className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert">
+        <p
+          role="alert"
+          className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert"
+        >
           {state.error}
         </p>
       )}
@@ -73,15 +76,35 @@ export function LocationForm() {
                 kind === k ? "border-housing bg-housing text-white" : "border-line bg-white"
               }`}
             >
-              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
+              <input
+                type="radio"
+                name="kind"
+                value={k}
+                checked={kind === k}
+                onChange={() => setKind(k)}
+                className="sr-only"
+              />
               {k === "HOME" ? "Home" : "Business"}
             </label>
           ))}
         </div>
       </fieldset>
-      <Field label="Name" name="name" state={state} maxLength={60} placeholder={kind === "HOME" ? "Home" : "Main office"} />
+      <Field
+        label="Name"
+        name="name"
+        state={state}
+        maxLength={60}
+        placeholder={kind === "HOME" ? "Home" : "Main office"}
+      />
       <Field label="Street address" name="line1" state={state} maxLength={120} autoComplete="address-line1" />
-      <Field label="Apartment, suite or dock" name="line2" state={state} optional maxLength={120} autoComplete="address-line2" />
+      <Field
+        label="Apartment, suite or dock"
+        name="line2"
+        state={state}
+        optional
+        maxLength={120}
+        autoComplete="address-line2"
+      />
       <div className="grid gap-4 sm:grid-cols-[1fr_7rem_8rem]">
         <Field label="City" name="city" state={state} maxLength={60} autoComplete="address-level2" />
         <div>
@@ -120,7 +143,7 @@ export function LocationForm() {
       {kind === "BUSINESS" && (
         <Field label="Purchase order number" name="poNumber" state={state} optional maxLength={40} />
       )}
-      <button type="submit" disabled={pending} className="btn btn-primary w-full">
+      <button type="submit" disabled={pending} className="btn w-full btn-primary">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Save location
       </button>

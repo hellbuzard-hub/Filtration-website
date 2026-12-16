@@ -10,18 +10,18 @@ Sizes are nominal (what's printed on the frame); the actual filter is about ¼ t
 
 **1 inch (35 sizes).** The four most common are 16×25, 20×20, 16×20 and 20×25; stock these deepest.
 
-| Width | Lengths |
-| --- | --- |
-| 10 | 10, 20, 24, 30 |
-| 12 | 12, 20, 24, 25, 30, 36 |
-| 14 | 14, 20, 24, 25, 30 |
-| 15 | 20, 25 |
-| 16 | 16, 20, 24, 25, 30 |
-| 18 | 18, 20, 24, 25, 30 |
-| 20 | 20, 24, 25, 30 |
-| 22 | 22 |
-| 24 | 24, 30 |
-| 25 | 25 |
+| Width | Lengths                |
+| ----- | ---------------------- |
+| 10    | 10, 20, 24, 30         |
+| 12    | 12, 20, 24, 25, 30, 36 |
+| 14    | 14, 20, 24, 25, 30     |
+| 15    | 20, 25                 |
+| 16    | 16, 20, 24, 25, 30     |
+| 18    | 18, 20, 24, 25, 30     |
+| 20    | 20, 24, 25, 30         |
+| 22    | 22                     |
+| 24    | 24, 30                 |
+| 25    | 25                     |
 
 **2 inch (12 sizes):** 12×24, 14×20, 14×24, 14×25, 16×20, 16×24, 16×25, 18×24, 20×20, 20×24, 20×25, 24×24.
 
@@ -37,14 +37,14 @@ That totals 57 sizes × 3 MERV ratings = **171 air filter SKUs**, before odd siz
 
 Carry the high-volume OEM part numbers, each as a compatible version and, where margin allows, a genuine version. Customers search by the part number printed on the old filter, so every cross-reference must point to the same product.
 
-| Brand | Part numbers to carry |
-| --- | --- |
+| Brand                                            | Part numbers to carry                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | Whirlpool, KitchenAid, Maytag, Amana (EveryDrop) | EDR1RXD1 (Filter 1), EDR2RXD1 (Filter 2), EDR3RXD1 (Filter 3), EDR4RXD1 (Filter 4, also UKF8001), EDR5RXD1 (Filter 5) |
-| GE | MWF, XWF, XWFE, RPWFE |
-| Samsung | DA29-00020B (HAF-CIN), DA97-08006A (HAF-QIN), DA29-00003G |
-| LG | LT700P, LT800P, LT1000P |
-| Frigidaire, Electrolux | EPTWFU01 (PureSource Ultra II), ULTRAWF (PureSource Ultra), WF3CB (PureSource 3) |
-| Kenmore | 9081, 9083, 9690; these are rebadged parts, cross-referenced to the rows above |
+| GE                                               | MWF, XWF, XWFE, RPWFE                                                                                                 |
+| Samsung                                          | DA29-00020B (HAF-CIN), DA97-08006A (HAF-QIN), DA29-00003G                                                             |
+| LG                                               | LT700P, LT800P, LT1000P                                                                                               |
+| Frigidaire, Electrolux                           | EPTWFU01 (PureSource Ultra II), ULTRAWF (PureSource Ultra), WF3CB (PureSource 3)                                      |
+| Kenmore                                          | 9081, 9083, 9690; these are rebadged parts, cross-referenced to the rows above                                        |
 
 Before listing a cross-reference, confirm it against the supplier's compatibility chart. One retailer's cross-reference page in this research mixed numbers up.
 
@@ -52,82 +52,82 @@ Before listing a cross-reference, confirm it against the supplier's compatibilit
 
 Housings come in four standard formats. A cartridge fits only its own format.
 
-| Format | Media to carry |
-| --- | --- |
+| Format                                               | Media to carry                                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | 10 × 2.5 in (standard under-sink and RO pre-filters) | Polypropylene sediment 1, 5, 20 and 50 µm; pleated sediment; carbon block 5 and 10 µm; granular carbon |
-| 20 × 2.5 in | Sediment 5 and 20 µm; carbon block 5 µm |
-| 10 × 4.5 in (Big Blue, whole-house) | Sediment 5 and 20 µm; pleated sediment; carbon block 5 and 10 µm; iron and manganese |
-| 20 × 4.5 in (Big Blue, whole-house) | Sediment 5, 20 and 50 µm; pleated sediment; carbon block 5 and 10 µm; iron and manganese |
+| 20 × 2.5 in                                          | Sediment 5 and 20 µm; carbon block 5 µm                                                                |
+| 10 × 4.5 in (Big Blue, whole-house)                  | Sediment 5 and 20 µm; pleated sediment; carbon block 5 and 10 µm; iron and manganese                   |
+| 20 × 4.5 in (Big Blue, whole-house)                  | Sediment 5, 20 and 50 µm; pleated sediment; carbon block 5 and 10 µm; iron and manganese               |
 
 **RO membranes:** TFC 1812 in 50, 75 and 100 GPD. **RO post-filters:** inline carbon (T33) and remineralization. **Stage sets:** bundle each system's yearly stages (sediment, carbon, carbon block) as one subscription item, with the membrane on its own 2 to 3 year schedule.
 
 ### Shower, pitcher and air purifier filters
 
-| Type | What to carry |
-| --- | --- |
-| Shower | Universal multi-stage cartridges (KDF and carbon), vitamin C cartridges, handheld cartridges |
-| Pitcher | Compatible cartridges for Brita Standard, Brita Elite, PUR and PUR Plus, and ZeroWater |
+| Type         | What to carry                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shower       | Universal multi-stage cartridges (KDF and carbon), vitamin C cartridges, handheld cartridges                                                                                   |
+| Pitcher      | Compatible cartridges for Brita Standard, Brita Elite, PUR and PUR Plus, and ZeroWater                                                                                         |
 | Air purifier | Compatible HEPA and carbon sets for Levoit Core 300, 400S and 600S; Coway AP-1512HH and Airmega 200M; Honeywell HPA300 (HRF-R3); Winix 5500-2 (115115); Blueair Blue Pure 211+ |
 
 ## 2. Suppliers
 
-| Category | Supplier | What they publish | Fit |
-| --- | --- | --- | --- |
-| Air filters | **Nordic Pure** (US-made) | Wholesale program open to ecommerce retailers, volume discounts, online application | **Primary.** Ask whether they drop-ship and which odd sizes they make. |
-| Air filters | **FilterTime** | Drop shipping and autoship, MERV 8, 11 and 13, account manager, no contract; aimed at HVAC companies | Backup, and a model for the subscription operation |
-| Air filters | **Factory Direct Filters** | Wholesale for resellers, MERV 6 to 13, carbon, custom sizes | Second source and odd sizes |
-| Air filters | Glasfloss, Koch, AAF Flanders through distributors such as Airrite Supply | Large US makers sold through distribution | Industrial step later; not needed for residential |
-| Water (fridge, RO, under-sink, pitcher, shower) | **Waterdrop** | Drop-ship program with no minimum order, shipping covered, about 50% off their retail. Distributor program: $10,000 first order, $20,000 after, needs a registered business and warehousing | **Primary.** Start on drop-ship, then move to the distributor program once volume justifies stocking. |
-| Fridge filters | **US Water Filter Store** (Pico Rivera, CA) | Bulk pricing on request; states NSF/ANSI 42 and 53 certification by IAPMO | US second source |
-| Fridge filters, private label | **BestPureFilters** | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372 | Later, for a PureFlow-branded line. Factory overseas. |
-| Cartridges and RO membranes | **Pentek (Pentair)** through distributors such as H2O Distributors and Fresh Water Systems; **Watts** through dealers | Retail listings only; dealer terms by negotiation | Name-brand cartridges and membranes for the whole-house and RO lines |
-| Air purifier filters | No wholesale source found yet | Retail listings only | Gap: needs another search or a Waterdrop-style drop-ship partner |
+| Category                                        | Supplier                                                                                                              | What they publish                                                                                                                                                                           | Fit                                                                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Air filters                                     | **Nordic Pure** (US-made)                                                                                             | Wholesale program open to ecommerce retailers, volume discounts, online application                                                                                                         | **Primary.** Ask whether they drop-ship and which odd sizes they make.                                |
+| Air filters                                     | **FilterTime**                                                                                                        | Drop shipping and autoship, MERV 8, 11 and 13, account manager, no contract; aimed at HVAC companies                                                                                        | Backup, and a model for the subscription operation                                                    |
+| Air filters                                     | **Factory Direct Filters**                                                                                            | Wholesale for resellers, MERV 6 to 13, carbon, custom sizes                                                                                                                                 | Second source and odd sizes                                                                           |
+| Air filters                                     | Glasfloss, Koch, AAF Flanders through distributors such as Airrite Supply                                             | Large US makers sold through distribution                                                                                                                                                   | Industrial step later; not needed for residential                                                     |
+| Water (fridge, RO, under-sink, pitcher, shower) | **Waterdrop**                                                                                                         | Drop-ship program with no minimum order, shipping covered, about 50% off their retail. Distributor program: $10,000 first order, $20,000 after, needs a registered business and warehousing | **Primary.** Start on drop-ship, then move to the distributor program once volume justifies stocking. |
+| Fridge filters                                  | **US Water Filter Store** (Pico Rivera, CA)                                                                           | Bulk pricing on request; states NSF/ANSI 42 and 53 certification by IAPMO                                                                                                                   | US second source                                                                                      |
+| Fridge filters, private label                   | **BestPureFilters**                                                                                                   | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372                                                                                   | Later, for a PureFlow-branded line. Factory overseas.                                                 |
+| Cartridges and RO membranes                     | **Pentek (Pentair)** through distributors such as H2O Distributors and Fresh Water Systems; **Watts** through dealers | Retail listings only; dealer terms by negotiation                                                                                                                                           | Name-brand cartridges and membranes for the whole-house and RO lines                                  |
+| Air purifier filters                            | No wholesale source found yet                                                                                         | Retail listings only                                                                                                                                                                        | Gap: needs another search or a Waterdrop-style drop-ship partner                                      |
 
 **Certification check.** Most certification claims above come from the suppliers themselves. Before listing any water product, look it up in NSF's or IAPMO's public listings and keep the certificate on file. The product pages will show the standards each filter is certified to, and only those.
 
 ## 3. Prices customers see elsewhere
 
-| Product | Benchmark |
-| --- | --- |
-| 20×25×1 MERV 11, Filterbuy subscription | about $9.49 per filter (6-pack, 5% auto-delivery discount); about $7.66 each at 12+ |
-| 20×25×1 MERV 11, Honeywell 12-pack subscription | about $7.80 per filter |
-| Remember the Filter 12-pack cases | MERV 8 $8.00, MERV 11 $10.00, MERV 13 $15.67 per filter |
-| Compatible fridge filters (Waterdrop, Glacier Fresh) | about $5.75 to $9.60 per filter in multipacks |
-| Genuine fridge filters | GE MWF about $38.49; EveryDrop Filter 1 about $54.97 |
-| RO membranes | Pentair 50 GPD $38.91 to $44.91, 75 GPD $42.64 to $48.64; Watts 75 GPD $54.21 to $58.53 |
-| Pitcher filters | ZeroWater about $10.83 to $12.00 each in multipacks; PUR Plus 3-pack $22.99 |
-| Shower cartridges | compatible 2-pack about $21.99 |
-| Air purifier sets | Levoit Core 300 compatible 2-pack about $24; Coway AP-1512HH 2-pack $24.99 to $27.99; Winix 115115 4-pack $24.99 |
+| Product                                              | Benchmark                                                                                                        |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 20×25×1 MERV 11, Filterbuy subscription              | about $9.49 per filter (6-pack, 5% auto-delivery discount); about $7.66 each at 12+                              |
+| 20×25×1 MERV 11, Honeywell 12-pack subscription      | about $7.80 per filter                                                                                           |
+| Remember the Filter 12-pack cases                    | MERV 8 $8.00, MERV 11 $10.00, MERV 13 $15.67 per filter                                                          |
+| Compatible fridge filters (Waterdrop, Glacier Fresh) | about $5.75 to $9.60 per filter in multipacks                                                                    |
+| Genuine fridge filters                               | GE MWF about $38.49; EveryDrop Filter 1 about $54.97                                                             |
+| RO membranes                                         | Pentair 50 GPD $38.91 to $44.91, 75 GPD $42.64 to $48.64; Watts 75 GPD $54.21 to $58.53                          |
+| Pitcher filters                                      | ZeroWater about $10.83 to $12.00 each in multipacks; PUR Plus 3-pack $22.99                                      |
+| Shower cartridges                                    | compatible 2-pack about $21.99                                                                                   |
+| Air purifier sets                                    | Levoit Core 300 compatible 2-pack about $24; Coway AP-1512HH 2-pack $24.99 to $27.99; Winix 115115 4-pack $24.99 |
 
 ## 4. Proposed PureFlow prices
 
 Subscription price is 15% off the one-time price (the hub already uses this). Air filters are priced per filter and ship in packs matched to the schedule (for example 2 per quarter, or 4 per half-year).
 
-| Product | One-time | Subscription | Notes |
-| --- | --- | --- | --- |
-| 1 in, MERV 8 | $8.99 | $7.64 | |
-| 1 in, MERV 11 | $10.99 | $9.34 | Just under Filterbuy's $9.49 subscription |
-| 1 in, MERV 13 | $14.99 | $12.74 | Under the $15.67 case price |
-| 2 in | +40% over 1 in | | |
-| 4 in, MERV 11 | $29.99 | $25.49 | |
-| 5 in, MERV 11 | $39.99 | $33.99 | |
-| Fridge filter, compatible (NSF 42 and 53) | $19.99 | $16.99 | Sold singly, so it costs more per filter than a multipack |
-| Fridge filter, genuine | at or below the manufacturer's price | 10% off | Thin margin; carry it for customers who insist |
-| Sediment 10 × 2.5 in, 2-pack | $10.99 | $9.34 | |
-| Carbon block 10 × 2.5 in | $12.99 | $11.04 | |
-| Big Blue 20 × 4.5 in sediment / carbon block | $24.99 / $59.99 | $21.24 / $50.99 | Under Pentek's $87.21 retail carbon block |
-| RO membrane 75 GPD | $49.99 | $42.49 | |
-| Pitcher cartridges, 3-pack | $19.99 | $16.99 | |
-| Shower cartridge | $14.99 | $12.74 | |
-| Air purifier set | $24.99 to $34.99 | 15% off | By model |
+| Product                                      | One-time                             | Subscription    | Notes                                                     |
+| -------------------------------------------- | ------------------------------------ | --------------- | --------------------------------------------------------- |
+| 1 in, MERV 8                                 | $8.99                                | $7.64           |                                                           |
+| 1 in, MERV 11                                | $10.99                               | $9.34           | Just under Filterbuy's $9.49 subscription                 |
+| 1 in, MERV 13                                | $14.99                               | $12.74          | Under the $15.67 case price                               |
+| 2 in                                         | +40% over 1 in                       |                 |                                                           |
+| 4 in, MERV 11                                | $29.99                               | $25.49          |                                                           |
+| 5 in, MERV 11                                | $39.99                               | $33.99          |                                                           |
+| Fridge filter, compatible (NSF 42 and 53)    | $19.99                               | $16.99          | Sold singly, so it costs more per filter than a multipack |
+| Fridge filter, genuine                       | at or below the manufacturer's price | 10% off         | Thin margin; carry it for customers who insist            |
+| Sediment 10 × 2.5 in, 2-pack                 | $10.99                               | $9.34           |                                                           |
+| Carbon block 10 × 2.5 in                     | $12.99                               | $11.04          |                                                           |
+| Big Blue 20 × 4.5 in sediment / carbon block | $24.99 / $59.99                      | $21.24 / $50.99 | Under Pentek's $87.21 retail carbon block                 |
+| RO membrane 75 GPD                           | $49.99                               | $42.49          |                                                           |
+| Pitcher cartridges, 3-pack                   | $19.99                               | $16.99          |                                                           |
+| Shower cartridge                             | $14.99                               | $12.74          |                                                           |
+| Air purifier set                             | $24.99 to $34.99                     | 15% off         | By model                                                  |
 
 **Service plans.** Every subscription is on one of three plans, defined in `src/lib/subscriptions/plans.ts`:
 
-| Plan | How it arrives | Filter price | Service fee |
-| --- | --- | --- | --- |
-| Value | Shipped, customer swaps it | 15% off | none, shipping free |
-| Good | Hand delivered, old filter taken for recycling | 15% off | $5.99 per delivery |
-| Best | Hand replaced: technician installs and checks seals | 20% off | $19.99 per visit for up to 4 filters, then $2.50 each |
+| Plan  | How it arrives                                      | Filter price | Service fee                                           |
+| ----- | --------------------------------------------------- | ------------ | ----------------------------------------------------- |
+| Value | Shipped, customer swaps it                          | 15% off      | none, shipping free                                   |
+| Good  | Hand delivered, old filter taken for recycling      | 15% off      | $5.99 per delivery                                    |
+| Best  | Hand replaced: technician installs and checks seals | 20% off      | $19.99 per visit for up to 4 filters, then $2.50 each |
 
 Hand delivery and replacement need local drivers or technicians, so for now they are offered only within 25 miles of Dayton or Springfield, Ohio (133 ZIP codes; see the README). Before launch, check the fees against real labor and drive time (a visit that takes 30 minutes with travel must cover wages and vehicle cost from the $19.99 fee plus the filter margin).
 
@@ -137,12 +137,12 @@ Hand delivery and replacement need local drivers or technicians, so for now they
 
 Added after the residential research, at the start of the Air / Water / Industrial structure.
 
-| Line | What we carry | Source | Status |
-| --- | --- | --- | --- |
-| Ice machine cartridges | Genuine Everpure i2000² (EV9612-22), i4000² (EV9612-32), 7FC-S (EV9692-71) | Pentair Everpure through a foodservice distributor (Fresh Water Systems, Ferguson or local) | Retail benchmarks: i2000² regular price about $120 at Fresh Water Systems (MSRP $220), $159 at Zoro; i4000² about $123 at KaTom. Our prices $119.99 to $159.99. Need dealer terms. |
-| Hood baffle grease filters | 430 stainless, 2 in deep, 8 sizes, 6-packs | Not chosen | Retail benchmarks: 6-packs of 20 × 20 about $98 to $120; single 20 × 20 about $60. Our 6-pack $99.99 to $139.99. |
-| Coffee, espresso, steam oven cartridges | Generic lines | Not chosen | Prices are estimates. |
-| Hydraulic, oil, dust collection | Starter range of standard sizes | Not chosen | Industrial buyers order by OEM part number; plan an industrial distributor (Donaldson, Parker, Hydac or Baldwin lines) for step 7. Prices are estimates. |
+| Line                                    | What we carry                                                              | Source                                                                                      | Status                                                                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ice machine cartridges                  | Genuine Everpure i2000² (EV9612-22), i4000² (EV9612-32), 7FC-S (EV9692-71) | Pentair Everpure through a foodservice distributor (Fresh Water Systems, Ferguson or local) | Retail benchmarks: i2000² regular price about $120 at Fresh Water Systems (MSRP $220), $159 at Zoro; i4000² about $123 at KaTom. Our prices $119.99 to $159.99. Need dealer terms. |
+| Hood baffle grease filters              | 430 stainless, 2 in deep, 8 sizes, 6-packs                                 | Not chosen                                                                                  | Retail benchmarks: 6-packs of 20 × 20 about $98 to $120; single 20 × 20 about $60. Our 6-pack $99.99 to $139.99.                                                                   |
+| Coffee, espresso, steam oven cartridges | Generic lines                                                              | Not chosen                                                                                  | Prices are estimates.                                                                                                                                                              |
+| Hydraulic, oil, dust collection         | Starter range of standard sizes                                            | Not chosen                                                                                  | Industrial buyers order by OEM part number; plan an industrial distributor (Donaldson, Parker, Hydac or Baldwin lines) for step 7. Prices are estimates.                           |
 
 **Industrial service** ($149 per site per month, filters 25% off) assumes a technician can cover a restaurant or small plant in one monthly route stop. Check it against real visit times before launch.
 

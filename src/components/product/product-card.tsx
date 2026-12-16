@@ -26,8 +26,8 @@ export function ProductCard({
       className="group flex h-full flex-col rounded-panel border border-line bg-white p-5 transition-shadow hover:shadow-lift focus-visible:shadow-lift"
       data-testid="product-card"
     >
-      <span className="font-condensed text-sm text-housing-500">{detail ?? product.spec}</span>
-      <span className="mt-1 font-semibold leading-snug group-hover:underline">{product.name}</span>
+      <span className="text-sm text-housing-500 font-condensed">{detail ?? product.spec}</span>
+      <span className="mt-1 leading-snug font-semibold group-hover:underline">{product.name}</span>
       <span className="mt-1 mb-5 text-sm text-housing-500">Replace {ratedLifeText(product.ratedDays)}</span>
       <span className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
         <span className="text-sm text-housing-500">

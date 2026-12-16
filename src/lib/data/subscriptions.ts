@@ -5,7 +5,12 @@ import { isoDay, type Location, type SubscribedFilter } from "@/lib/subscription
 import type { PlanId } from "@/lib/subscriptions/plans";
 import type { Plan, Prisma } from "@/generated/prisma/client";
 
-export const PLAN_TO_DB: Record<PlanId, Plan> = { value: "VALUE", good: "GOOD", best: "BEST", industrial: "INDUSTRIAL" };
+export const PLAN_TO_DB: Record<PlanId, Plan> = {
+  value: "VALUE",
+  good: "GOOD",
+  best: "BEST",
+  industrial: "INDUSTRIAL",
+};
 const PLAN_FROM_DB: Record<Plan, PlanId> = { VALUE: "value", GOOD: "good", BEST: "best", INDUSTRIAL: "industrial" };
 
 const dateOnly = (d: Date) => isoDay(d.getTime());
@@ -45,8 +50,13 @@ export function toHubFilter(s: SubscriptionRow): SubscribedFilter {
   };
 }
 
-export const formatAddress = (l: { line1: string; line2: string | null; city: string; region: string; postalCode: string }) =>
-  `${l.line1}${l.line2 ? `, ${l.line2}` : ""}, ${l.city}, ${l.region} ${l.postalCode}`;
+export const formatAddress = (l: {
+  line1: string;
+  line2: string | null;
+  city: string;
+  region: string;
+  postalCode: string;
+}) => `${l.line1}${l.line2 ? `, ${l.line2}` : ""}, ${l.city}, ${l.region} ${l.postalCode}`;
 
 /** A customer's locations and active or paused subscriptions, for the hub. */
 export async function loadHub(userId: string, locationId?: string): Promise<Location[]> {

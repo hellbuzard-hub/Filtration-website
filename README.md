@@ -1,19 +1,19 @@
 # PureFlow Filtration
 
-*Filters that arrive before you need them.* One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
+_Filters that arrive before you need them._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
 
 ## Status
 
-| Step | Scope | State |
-| --- | --- | --- |
-| 1 | Project setup, brand and design system, security headers, subscription hub design | ✅ done |
-| 1b | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md)) | ✅ done |
-| 2 | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
-| 3 | Storefront: Find my filter, division and product pages, cart | ✅ done |
-| 4 | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook | next |
-| 5 | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs | |
-| 6 | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing | |
-| 7 | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor | |
+| Step | Scope                                                                                                                                | State   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| 1    | Project setup, brand and design system, security headers, subscription hub design                                                    | ✅ done |
+| 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
+| 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
+| 3    | Storefront: Find my filter, division and product pages, cart                                                                         | ✅ done |
+| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook                         | next    |
+| 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      |         |
+| 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
+| 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
 
 ## Design system
 
@@ -27,10 +27,12 @@
 `prisma/data/catalog.ts` holds the launch catalog: 59 products and 278 variants in three divisions, seeded by `npm run db:seed`. Products removed from the file are marked inactive, never deleted, so old subscriptions keep working.
 
 **Air**
+
 - **Furnace and AC filters:** 57 nominal sizes (35 at 1 inch, 12 at 2, 8 at 4, 2 at 5) in MERV 8, 11 and 13, so 171 SKUs named like `PF-AF-20X25X1-M11`. The 2 and 4 inch sizes cover commercial rooftop units and air handlers.
 - **Air purifier filters** for Levoit, Coway, Honeywell, Winix and Blueair.
 
 **Water**
+
 - **Refrigerator filters:** 23 compatible filters by OEM part number (Whirlpool EveryDrop, GE, Samsung, LG, Frigidaire), each with its cross-reference numbers for "find by part number".
 - **Whole-house sediment and carbon:** Big Blue 10 and 20 in spun, pleated and string-wound sediment; carbon block; catalytic carbon for chloramine; iron and manganese.
 - **Reverse osmosis:** 3, 4 and 5-stage replacement kits, complete kits with 50, 75 or 100 GPD membranes, single membranes and post-filters.
@@ -38,6 +40,7 @@
 - **Commercial food service:** genuine Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
 
 **Industrial** (starter range; the OEM cross-reference catalog is step 7)
+
 - Spin-on hydraulic filters, spin-on lube and compressor oil filters, dust collector cartridges and polyester felt bags.
 
 Each variant records its main supplier; seven suppliers are seeded with their published terms and a status (prospect, applied, active). Costs stay empty until suppliers quote. Cross-reference part numbers are the commonly published ones and must be checked against the chosen supplier's chart before launch. Industrial and generic food service prices are estimates.
@@ -69,12 +72,12 @@ The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Sh
 
 ### Plans and the service area
 
-| Plan | How it arrives | Price |
-| --- | --- | --- |
-| Value | Shipped; the customer swaps it | 15% off, free shipping |
-| Good | Hand delivered; old filter taken for recycling | 15% off, +$5.99 per delivery |
-| Best | Hand replaced by a technician | 20% off, +$19.99 per visit for up to 4 filters, $2.50 each after |
-| Industrial service | Per business site: technicians replace every filter there | $149 per site per month, filters 25% off, no visit fees |
+| Plan               | How it arrives                                            | Price                                                            |
+| ------------------ | --------------------------------------------------------- | ---------------------------------------------------------------- |
+| Value              | Shipped; the customer swaps it                            | 15% off, free shipping                                           |
+| Good               | Hand delivered; old filter taken for recycling            | 15% off, +$5.99 per delivery                                     |
+| Best               | Hand replaced by a technician                             | 20% off, +$19.99 per visit for up to 4 filters, $2.50 each after |
+| Industrial service | Per business site: technicians replace every filter there | $149 per site per month, filters 25% off, no visit fees          |
 
 **Good, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
 

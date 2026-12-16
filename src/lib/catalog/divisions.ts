@@ -134,7 +134,9 @@ export const DIVISIONS: readonly DivisionInfo[] = [
 export const isDivisionId = (v: string): v is DivisionId => (DIVISION_IDS as readonly string[]).includes(v);
 export const divisionById = (id: DivisionId) => DIVISIONS.find((d) => d.id === id)!;
 
-const BY_CATEGORY = new Map(DIVISIONS.flatMap((d) => d.categories.map((c) => [c.id, { division: d, category: c }] as const)));
+const BY_CATEGORY = new Map(
+  DIVISIONS.flatMap((d) => d.categories.map((c) => [c.id, { division: d, category: c }] as const)),
+);
 
 /** The division and category entry a catalog category belongs to. */
 export function placeCategory(id: string) {

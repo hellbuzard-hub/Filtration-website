@@ -7,7 +7,12 @@ export async function priceCart(items: CartItem[]): Promise<PricedCart> {
   const wanted = normalizeItems(items);
   const variants = await db().variant.findMany({
     where: { sku: { in: [...new Set(wanted.map((i) => i.sku))] }, active: true, product: { active: true } },
-    select: { sku: true, name: true, priceCents: true, product: { select: { slug: true, name: true, ratedDays: true } } },
+    select: {
+      sku: true,
+      name: true,
+      priceCents: true,
+      product: { select: { slug: true, name: true, ratedDays: true } },
+    },
   });
   const bySku = new Map(variants.map((v) => [v.sku, v]));
 

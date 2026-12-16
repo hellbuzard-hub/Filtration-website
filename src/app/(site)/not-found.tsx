@@ -4,7 +4,7 @@ import { FindForm } from "@/components/layout/find-form";
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-20 sm:px-6">
-      <h1 className="font-plate text-3xl font-bold">This page doesn&apos;t exist</h1>
+      <h1 className="text-3xl font-bold font-plate">This page doesn&apos;t exist</h1>
       <p className="mt-3 text-housing-500">Search for your filter instead, or go back to the home page.</p>
       <div className="mt-8">
         <FindForm size="md" />

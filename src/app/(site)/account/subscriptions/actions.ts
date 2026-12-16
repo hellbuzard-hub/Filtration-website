@@ -31,7 +31,10 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("setInterval"),
     id: idSchema,
-    intervalDays: z.number().int().refine((d) => (INTERVAL_OPTIONS as readonly number[]).includes(d)),
+    intervalDays: z
+      .number()
+      .int()
+      .refine((d) => (INTERVAL_OPTIONS as readonly number[]).includes(d)),
   }),
   z.object({ type: z.literal("setQuantity"), id: idSchema, quantity: z.number().int().min(1).max(MAX_QUANTITY) }),
   z.object({ type: z.literal("setPlan"), id: idSchema, plan: z.enum(PLAN_IDS) }),
@@ -91,12 +94,17 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
 
 export type NewSubscriptionState = {
   error?: string;
-  fieldErrors?: Partial<Record<"locationId" | "variantId" | "label" | "quantity" | "intervalDays" | "installedOn" | "plan", string[]>>;
+  fieldErrors?: Partial<
+    Record<"locationId" | "variantId" | "label" | "quantity" | "intervalDays" | "installedOn" | "plan", string[]>
+  >;
 };
 
 const MAX_PER_LOCATION = 200;
 
-export async function createSubscription(_prev: NewSubscriptionState, formData: FormData): Promise<NewSubscriptionState> {
+export async function createSubscription(
+  _prev: NewSubscriptionState,
+  formData: FormData,
+): Promise<NewSubscriptionState> {
   const session = await auth();
   if (!session?.user) return { error: "Your session ended. Sign in again to add a filter." };
   if (!rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite).ok) {

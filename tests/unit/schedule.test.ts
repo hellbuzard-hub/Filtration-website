@@ -75,6 +75,14 @@ test("upcoming shipments group by date and location, soonest first, excluding pa
   const b = { ...base, id: "b" };
   const c = { ...base, id: "c", nextShipOn: addDays(TODAY, 5) };
   const d = { ...base, id: "d", paused: true, nextShipOn: null };
-  const out = upcomingShipments([{ id: "home", name: "Home", address: "", kind: "home", handService: false, filters: [base, b, c, d] }]);
-  assert.deepEqual(out.map((s) => [s.date, s.items.length]), [[addDays(TODAY, 5), 1], [addDays(TODAY, 73), 2]]);
+  const out = upcomingShipments([
+    { id: "home", name: "Home", address: "", kind: "home", handService: false, filters: [base, b, c, d] },
+  ]);
+  assert.deepEqual(
+    out.map((s) => [s.date, s.items.length]),
+    [
+      [addDays(TODAY, 5), 1],
+      [addDays(TODAY, 73), 2],
+    ],
+  );
 });

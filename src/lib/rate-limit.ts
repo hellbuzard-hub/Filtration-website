@@ -16,10 +16,7 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
-export function rateLimit(
-  key: string,
-  { limit, windowMs }: { limit: number; windowMs: number },
-): RateLimitResult {
+export function rateLimit(key: string, { limit, windowMs }: { limit: number; windowMs: number }): RateLimitResult {
   const now = Date.now();
   const bucket = store.get(key);
 
@@ -61,9 +58,5 @@ export const LIMITS = {
  * sets x-real-ip / x-forwarded-for itself rather than passing client values through.
  */
 export function clientIp(headers: Headers): string {
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip") ||
-    "unknown"
-  );
+  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "unknown";
 }

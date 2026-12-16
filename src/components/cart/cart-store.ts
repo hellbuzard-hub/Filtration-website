@@ -3,13 +3,7 @@
 // prices are display copies only: the server prices the cart from the
 // database every time it opens, and checkout will do the same.
 import { z } from "zod";
-import {
-  cartItemSchema,
-  MAX_CART_LINES,
-  MAX_LINE_QTY,
-  type PricedLine,
-  type PurchaseMode,
-} from "@/lib/cart/pricing";
+import { cartItemSchema, MAX_CART_LINES, MAX_LINE_QTY, type PricedLine, type PurchaseMode } from "@/lib/cart/pricing";
 
 const STORAGE_KEY = "pureflow.cart.v1";
 
@@ -41,7 +35,9 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
     case "add": {
       const { line } = action;
       if (state.some((l) => same(l, line.sku, line.mode))) {
-        return state.map((l) => (same(l, line.sku, line.mode) ? { ...line, quantity: clamp(l.quantity + line.quantity) } : l));
+        return state.map((l) =>
+          same(l, line.sku, line.mode) ? { ...line, quantity: clamp(l.quantity + line.quantity) } : l,
+        );
       }
       if (state.length >= MAX_CART_LINES) return state;
       return [...state, { ...line, quantity: clamp(line.quantity) }];

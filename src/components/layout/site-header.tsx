@@ -18,16 +18,20 @@ export function SiteHeader() {
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-field px-3 py-2 text-sm font-medium text-housing-700 hover:bg-media-deep">
+            <Link
+              key={n.href}
+              href={n.href}
+              className="rounded-field px-3 py-2 text-sm font-medium text-housing-700 hover:bg-media-deep"
+            >
               {n.label}
             </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/find" className="btn btn-outline hidden min-h-10 text-sm sm:inline-flex">
+          <Link href="/find" className="btn hidden min-h-10 text-sm btn-outline sm:inline-flex">
             <Search className="size-4" aria-hidden /> Find my filter
           </Link>
-          <Link href="/account/subscriptions" className="btn btn-ink hidden min-h-10 text-sm md:inline-flex">
+          <Link href="/account/subscriptions" className="btn hidden min-h-10 text-sm btn-ink md:inline-flex">
             <User className="size-4" aria-hidden /> My filters
           </Link>
           <CartButton />
