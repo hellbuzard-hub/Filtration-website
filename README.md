@@ -1,6 +1,6 @@
 # PureFlow Filtration
 
-One supplier for every filter: **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Stripe arrives in step 4.
+*All your filter needs before you need them.* One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Stripe arrives in step 4.
 
 ## Status
 

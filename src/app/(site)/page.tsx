@@ -128,12 +128,11 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <h1 className="font-plate max-w-[18ch] text-4xl leading-[1.05] font-bold sm:text-5xl lg:text-6xl">
-              One supplier for every filter you run.
+              All your filter needs before you need them.
             </h1>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-housing-700">
-              Air, water and industrial filtration for homes, kitchens and plants. Matched to your equipment, sold
-              online, delivered by hand around Dayton and Springfield, and on subscription so the next one arrives
-              before it&apos;s due.
+              Air, water and industrial filters for homes, kitchens and plants, matched to your equipment and sent on
+              your schedule. Shipped anywhere, or delivered and replaced by hand around Dayton and Springfield.
             </p>
             <div className="mt-8 max-w-xl">
               <FindForm />
