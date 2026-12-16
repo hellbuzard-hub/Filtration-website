@@ -60,7 +60,10 @@ function Field({
 function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert">
+    <p
+      role="alert"
+      className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert"
+    >
       {message}
     </p>
   );
@@ -87,7 +90,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <FormError message={clientError ?? state.error} />
       <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={state.values?.email} />
       <Field label="Password" name="password" type="password" autoComplete="current-password" />
-      <button type="submit" disabled={pending} className="btn btn-primary w-full">
+      <button type="submit" disabled={pending} className="btn w-full btn-primary">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Sign in
       </button>
@@ -117,7 +120,11 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
       noValidate
       onSubmit={(e) => {
         const fd = new FormData(e.currentTarget);
-        const r = registerSchema.safeParse({ name: fd.get("name"), email: fd.get("email"), password: fd.get("password") });
+        const r = registerSchema.safeParse({
+          name: fd.get("name"),
+          email: fd.get("email"),
+          password: fd.get("password"),
+        });
         if (r.success) return setClientErrors(undefined);
         e.preventDefault();
         const fe: RegisterErrors = {};
@@ -148,7 +155,7 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
         errors={errors?.password}
         hint="At least 10 characters, with a letter and a number."
       />
-      <button type="submit" disabled={pending} className="btn btn-primary w-full">
+      <button type="submit" disabled={pending} className="btn w-full btn-primary">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Create account
       </button>

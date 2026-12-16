@@ -16,10 +16,7 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
-export function rateLimit(
-  key: string,
-  { limit, windowMs }: { limit: number; windowMs: number },
-): RateLimitResult {
+export function rateLimit(key: string, { limit, windowMs }: { limit: number; windowMs: number }): RateLimitResult {
   const now = Date.now();
   const bucket = store.get(key);
 
@@ -50,7 +47,7 @@ function sweep(now: number) {
 export const LIMITS = {
   auth: { limit: 5, windowMs: 60_000 }, // 5 login/register attempts per minute
   checkout: { limit: 10, windowMs: 60_000 },
-  cartValidate: { limit: 60, windowMs: 60_000 },
+  cartPrice: { limit: 60, windowMs: 60_000 },
   // Subscription changes and account edits, per user.
   accountWrite: { limit: 60, windowMs: 60_000 },
 } as const;
@@ -61,9 +58,5 @@ export const LIMITS = {
  * sets x-real-ip / x-forwarded-for itself rather than passing client values through.
  */
 export function clientIp(headers: Headers): string {
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip") ||
-    "unknown"
-  );
+  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "unknown";
 }

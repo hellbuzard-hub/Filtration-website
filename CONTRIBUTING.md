@@ -7,7 +7,7 @@ Follow **Getting started** in the [README](README.md). Use Node 22 (`nvm use` re
 ## Branches
 
 - Work on a feature branch named for the change, such as `feature/find-my-filter` or `fix/hub-billing-total`.
-- Open a pull request into the default branch. Keep each one to a single concern.
+- Open a pull request into `main`. Keep each one to a single concern, and add a line to [CHANGELOG.md](CHANGELOG.md) for anything a customer or operator would notice.
 - Don't commit generated files: `src/generated/prisma`, `.next`, `next-env.d.ts`.
 
 ## Commit messages
@@ -26,7 +26,8 @@ Follow **Getting started** in the [README](README.md). Use Node 22 (`nvm use` re
 ## Before you push
 
 ```bash
-npm run check      # lint, typecheck, unit tests
+npm run format     # Prettier
+npm run check      # format check, lint, typecheck, unit tests
 npm run build
 npm run test:e2e   # with the app running and the database seeded
 ```

@@ -35,7 +35,9 @@
   html {
     color: var(--color-housing);
     background: var(--color-media);
-    font-feature-settings: "tnum" 1, "lnum" 1;
+    font-feature-settings:
+      "tnum" 1,
+      "lnum" 1;
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
@@ -65,7 +67,10 @@
   padding: 0 1.25rem;
   border-radius: var(--radius-field);
   font-weight: 600;
-  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    box-shadow 150ms;
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;

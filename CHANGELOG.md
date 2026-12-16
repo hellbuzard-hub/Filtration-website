@@ -1,0 +1,27 @@
+# Changelog
+
+Notable changes to PureFlow Filtration, newest first. Versions follow the build steps in the [README](README.md#status).
+
+## 0.3.0: Storefront
+
+- Shop pages for Air, Water and Industrial, with list and subscription prices.
+- Product pages with an option picker and one-time or subscription purchase. Air filters pick MERV, depth and size.
+- Find my filter searches by nominal or actual size, by part number, by refrigerator model brand and by words.
+- A cart saved in the browser and re-priced from the database each time it opens.
+- Sitemap and robots.txt.
+- Repository tooling: Prettier formatting checked in CI, Dependabot, a contributing guide, a pull request template, editor settings and this changelog.
+
+## 0.2.0: Database, catalog and accounts
+
+- PostgreSQL schema and migrations for users, locations, the catalog, suppliers and subscriptions.
+- Launch catalog: 59 products and 278 options across Air, Water (including commercial food service) and Industrial, with 7 researched suppliers.
+- Sign-in and sign-up, locations, and the saved subscription hub.
+- Good and Best plans and Industrial service limited to 25 miles of Dayton or Springfield, Ohio.
+- Industrial service: a monthly contract per business site.
+- CI against the runner's PostgreSQL, with browser checks.
+
+## 0.1.0: Foundation
+
+- Brand and design system, security headers and content security policy.
+- Subscription hub design with Value, Good and Best plans.
+- Residential size and supplier research.

@@ -8,7 +8,11 @@ export const metadata: Metadata = { title: "Add a location", robots: { index: fa
 
 export default function NewLocationPage() {
   return (
-    <AuthShell wide title="Add a location" subtitle="A home or site with filters. Filters are grouped by location in the hub.">
+    <AuthShell
+      wide
+      title="Add a location"
+      subtitle="A home or site with filters. Filters are grouped by location in the hub."
+    >
       <Suspense fallback={<FormSkeleton />}>
         <Gate />
       </Suspense>

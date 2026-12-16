@@ -1,6 +1,7 @@
 {
   "name": "pureflow-filtration",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "description": "PureFlow Filtration storefront and filter subscription service",
   "private": true,
   "scripts": {
     "postinstall": "prisma generate",
@@ -17,7 +18,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "node --conditions=react-server --import tsx --test 'tests/unit/*.test.ts'",
-    "check": "npm run lint && npm run typecheck && npm run test:unit"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:unit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -41,6 +44,8 @@
     "dotenv": "^18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",

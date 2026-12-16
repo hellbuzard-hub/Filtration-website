@@ -15,7 +15,7 @@ const querySchema = z.object({ q: safeText(80).optional().catch(undefined) });
 export default function FindPage({ searchParams }: PageProps<"/find">) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14">
-      <h1 className="font-plate text-3xl font-bold sm:text-4xl">Find my filter</h1>
+      <h1 className="text-3xl font-bold font-plate sm:text-4xl">Find my filter</h1>
       <Suspense fallback={<div className="mt-6 h-11 max-w-2xl rounded-field bg-white" />}>
         <Results searchParams={searchParams} />
       </Suspense>
@@ -84,15 +84,22 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
     }
     return (
       <section aria-labelledby="results-title" className="mt-10">
-        <h2 id="results-title" className="font-plate text-xl font-bold">
+        <h2 id="results-title" className="text-xl font-bold font-plate">
           {label} air filters
         </h2>
-        <p className="mt-1 text-housing-700">Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 helps with pets and allergies.</p>
+        <p className="mt-1 text-housing-700">
+          Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 helps with pets and allergies.
+        </p>
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {result.matches.flatMap((m) =>
             m.variants.map((v) => (
               <li key={v.sku}>
-                <ProductCard product={m.product} sku={v.sku} priceCents={v.priceCents} detail={`${v.name} in, MERV ${v.merv}`} />
+                <ProductCard
+                  product={m.product}
+                  sku={v.sku}
+                  priceCents={v.priceCents}
+                  detail={`${v.name} in, MERV ${v.merv}`}
+                />
               </li>
             )),
           )}
@@ -104,7 +111,11 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
   const appliance = parsed.kind === "text" ? parsed.appliance : undefined;
   const none = result.byPart.length + result.byText.length + result.brandFilters.length === 0;
   if (none) {
-    return <Empty query={query}>Nothing matched. Try the part number printed on the filter itself, or browse by division.</Empty>;
+    return (
+      <Empty query={query}>
+        Nothing matched. Try the part number printed on the filter itself, or browse by division.
+      </Empty>
+    );
   }
   return (
     <div className="mt-10 space-y-12">
@@ -126,7 +137,7 @@ function Group({ id, title, note, list }: { id: string; title: string; note?: st
   if (list.length === 0) return null;
   return (
     <section aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="font-plate text-xl font-bold">
+      <h2 id={`${id}-title`} className="text-xl font-bold font-plate">
         {title}
       </h2>
       {note && <p className="mt-1 max-w-[70ch] text-housing-700">{note}</p>}
@@ -147,13 +158,13 @@ function Empty({ query, children }: { query: string; children: React.ReactNode }
       <p className="font-semibold">No filters found for “{query}”</p>
       <p className="mt-2 text-housing-700">{children}</p>
       <p className="mt-4 flex flex-wrap gap-2">
-        <Link href="/shop/air" className="btn btn-outline min-h-10 text-sm">
+        <Link href="/shop/air" className="btn min-h-10 text-sm btn-outline">
           Air
         </Link>
-        <Link href="/shop/water" className="btn btn-outline min-h-10 text-sm">
+        <Link href="/shop/water" className="btn min-h-10 text-sm btn-outline">
           Water
         </Link>
-        <Link href="/shop/industrial" className="btn btn-outline min-h-10 text-sm">
+        <Link href="/shop/industrial" className="btn min-h-10 text-sm btn-outline">
           Industrial
         </Link>
       </p>

@@ -10,6 +10,8 @@ import {
   daysBetween,
   dueOn,
   INTERVAL_OPTIONS,
+  intervalLabel,
+  intervalText,
   lifeUsed,
   MAX_QUANTITY,
   setIndustrialService,
@@ -40,16 +42,6 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 });
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
-
-const INTERVAL_LABEL: Record<number, string> = {
-  30: "Every month",
-  60: "Every 2 months",
-  90: "Every 3 months",
-  180: "Every 6 months",
-  270: "Every 9 months",
-  365: "Every year",
-  730: "Every 2 years",
-};
 
 const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
 
@@ -82,7 +74,7 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
         ? "Shipping today. You'll get tracking by email."
         : "Requested for today. We'll text you a time window within the hour.";
     case "setInterval":
-      return `Now ${INTERVAL_LABEL[after.intervalDays].toLowerCase()}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
+      return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
       return "Paused. Nothing will be sent until you resume.";
     case "resume":
@@ -174,11 +166,11 @@ export function SubscriptionHub({
   if (!active) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <h1 className="font-plate text-3xl font-bold">Your filters</h1>
+        <h1 className="text-3xl font-bold font-plate">Your filters</h1>
         <p className="mt-3 text-housing-500">
           Add the home or site your filters are at, then add each filter to start getting replacements on schedule.
         </p>
-        <Link href="/account/locations/new" className="btn btn-primary mt-6">
+        <Link href="/account/locations/new" className="mt-6 btn btn-primary">
           Add a location
         </Link>
       </div>
@@ -202,7 +194,7 @@ export function SubscriptionHub({
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-plate text-3xl font-bold sm:text-4xl">Your filters</h1>
+          <h1 className="text-3xl font-bold font-plate sm:text-4xl">Your filters</h1>
           <p className="mt-2 text-housing-500">
             {all.length} filters at {state.locations.length} locations.{" "}
             {needsAttention > 0 ? `${needsAttention} due within two weeks.` : "Nothing due in the next two weeks."}
@@ -212,13 +204,13 @@ export function SubscriptionHub({
 
       {persist ? (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/account/subscriptions/new" className="btn btn-primary text-sm">
+          <Link href="/account/subscriptions/new" className="btn text-sm btn-primary">
             Add a filter
           </Link>
-          <Link href="/account/locations/new" className="btn btn-outline text-sm">
+          <Link href="/account/locations/new" className="btn text-sm btn-outline">
             Add a location
           </Link>
-          <Link href="/account" className="btn btn-outline text-sm">
+          <Link href="/account" className="btn text-sm btn-outline">
             Account
           </Link>
         </div>
@@ -407,7 +399,7 @@ export function SubscriptionHub({
                 </tr>
               </tfoot>
             </table>
-            <button type="button" className="btn btn-outline mt-4 w-full" disabled>
+            <button type="button" className="mt-4 btn w-full btn-outline" disabled>
               Manage payment method
             </button>
           </section>
@@ -487,7 +479,7 @@ function FilterCard({
           >
             {INTERVAL_OPTIONS.map((d) => (
               <option key={d} value={d}>
-                {INTERVAL_LABEL[d]}
+                {intervalLabel(d)}
                 {d === f.ratedDays ? " (rated)" : ""}
               </option>
             ))}
@@ -617,7 +609,7 @@ function FilterCard({
           <button
             type="button"
             disabled={busy}
-            className="btn btn-primary min-h-9 text-sm"
+            className="btn min-h-9 text-sm btn-primary"
             onClick={() => dispatch({ type: "resume", id: f.id })}
           >
             <Play className="size-4" aria-hidden /> Resume
@@ -626,7 +618,7 @@ function FilterCard({
           <>
             <button
               type="button"
-              className="btn btn-primary min-h-9 text-sm"
+              className="btn min-h-9 text-sm btn-primary"
               disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
@@ -640,7 +632,7 @@ function FilterCard({
             <button
               type="button"
               disabled={busy}
-              className="btn btn-outline min-h-9 text-sm"
+              className="btn min-h-9 text-sm btn-outline"
               onClick={() => dispatch({ type: "skip", id: f.id })}
             >
               <SkipForward className="size-4" aria-hidden /> Skip next
@@ -648,7 +640,7 @@ function FilterCard({
             <button
               type="button"
               disabled={busy}
-              className="btn btn-outline min-h-9 text-sm"
+              className="btn min-h-9 text-sm btn-outline"
               onClick={() => dispatch({ type: "pause", id: f.id })}
             >
               <Pause className="size-4" aria-hidden /> Pause
@@ -685,9 +677,7 @@ function IndustrialServicePanel({
         <div className="max-w-[56ch]">
           <h2 id={`svc-${location.id}`} className="flex items-center gap-2 text-base font-semibold">
             <Factory className={`size-5 ${on ? "text-clearwater-100" : "text-clearwater"}`} aria-hidden />
-            <span>
-              Industrial service{on && <span className="font-normal"> is on at this site</span>}
-            </span>
+            <span>Industrial service{on && <span className="font-normal"> is on at this site</span>}</span>
           </h2>
           <p className={`mt-1 ${on ? "text-white/80" : "text-housing-500"}`}>
             {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month for this site. Our technicians handle every filter

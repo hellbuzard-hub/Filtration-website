@@ -3,12 +3,26 @@
 
 import { isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
 
-export const DAY_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 /** Ship this many days before the filter is due, so the new one is on hand. */
-export const LEAD_DAYS = 7;
+const LEAD_DAYS = 7;
 /** Show "replace soon" styling inside this window. */
-export const DUE_SOON_DAYS = 14;
+const DUE_SOON_DAYS = 14;
 export const INTERVAL_OPTIONS = [30, 60, 90, 180, 270, 365, 730] as const;
+
+/** "every 3 months", "every year", "every 2 years" for a rated life in days. */
+export function intervalText(days: number) {
+  if (days % 365 === 0) return days === 365 ? "every year" : `every ${days / 365} years`;
+  const months = Math.round(days / 30);
+  if (months >= 1 && Math.abs(months * 30 - days) <= 5) return months === 1 ? "every month" : `every ${months} months`;
+  return `every ${days} days`;
+}
+
+/** "Every 3 months", for labels. */
+export const intervalLabel = (days: number) => {
+  const t = intervalText(days);
+  return t[0].toUpperCase() + t.slice(1);
+};
 
 export type SubscribedFilter = {
   id: string;
@@ -43,7 +57,7 @@ export type Location = {
   filters: SubscribedFilter[];
 };
 
-export const toDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+const toDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (iso: string, days: number) => isoDay(toDay(iso) + days * DAY_MS);
 export const daysBetween = (fromIso: string, toIso: string) => Math.round((toDay(toIso) - toDay(fromIso)) / DAY_MS);

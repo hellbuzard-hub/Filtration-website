@@ -40,15 +40,24 @@ const ok = (c, m) => {
 
   await p.goto(base + "/shop/water");
   await v("#fridge-title").waitFor();
-  ok((await p.locator("#fridge [data-testid=product-card]").count()) >= 20, "water division lists refrigerator filters");
+  ok(
+    (await p.locator("#fridge [data-testid=product-card]").count()) >= 20,
+    "water division lists refrigerator filters",
+  );
 
   await p.goto(base + "/find?q=20x25x1");
   await v("#results-title").waitFor();
-  ok((await cards().count()) === 3 && (await cards().first().innerText()).includes("20 × 25 × 1 in, MERV"), "find by size shows each MERV");
+  ok(
+    (await cards().count()) === 3 && (await cards().first().innerText()).includes("20 × 25 × 1 in, MERV"),
+    "find by size shows each MERV",
+  );
 
   await p.goto(base + "/find?q=w10295370a");
   await v("#part-title").waitFor();
-  ok((await v("#part-title ~ ul a").getAttribute("href")) === "/products/fridge-filter-edr1rxd1", "find by cross-reference part number");
+  ok(
+    (await v("#part-title ~ ul a").getAttribute("href")) === "/products/fridge-filter-edr1rxd1",
+    "find by cross-reference part number",
+  );
 
   await p.goto(base + "/find?q=WRS325SDHZ");
   await v("#brand-title").waitFor();
@@ -60,13 +69,16 @@ const ok = (c, m) => {
 
   await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
   await v("[data-testid=spec-plate]").waitFor();
-  ok((await v("[role=radio][aria-checked=true]").innerText()).includes("16 × 25"), "product page opens on the size from the link");
+  ok(
+    (await v("[role=radio][aria-checked=true]").innerText()).includes("16 × 25"),
+    "product page opens on the size from the link",
+  );
   await v('a:has-text("MERV 13")').click();
   await p.waitForURL((u) => u.searchParams.get("sku") === "PF-AF-16X25X1-M13");
   await v('[data-testid=spec-plate]:has-text("PF-AF-16X25X1-M13")').waitFor();
   ok(true, "switching MERV keeps the size");
 
-  const list = Number(psql("SELECT \"priceCents\" FROM \"Variant\" WHERE sku = 'PF-AF-16X25X1-M13'"));
+  const list = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-AF-16X25X1-M13\''));
   const sub = Math.round(list * 0.85);
   await v('[aria-label="One more"]').click();
   await v('button:has-text("Add to cart")').click();
@@ -90,13 +102,32 @@ const ok = (c, m) => {
   ok(true, "cart survives a reload");
   await v("[data-testid=cart-button]").click();
   await v('dialog [role=status]:has-text("is now")').waitFor();
-  ok((await v("[data-testid=cart-subtotal]").innerText()) === money(sub * 2), "an edited price in the browser is replaced by the server price");
+  ok(
+    (await v("[data-testid=cart-subtotal]").innerText()) === money(sub * 2),
+    "an edited price in the browser is replaced by the server price",
+  );
 
   const api = (data, headers = { origin: base }) => p.request.post(base + "/api/cart/price", { data, headers });
-  const priced = await (await api({ items: [{ sku: "PF-AF-16X25X1-M13", quantity: 1, mode: "once", unitCents: 1 }, { sku: "PF-NOPE-1", quantity: 1, mode: "once" }] })).json();
-  ok(priced.subtotalCents === list && priced.removed.includes("PF-NOPE-1"), "price API uses database prices and drops unknown SKUs");
-  ok((await api({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }] }, {})).status() === 403, "price API refuses cross-site requests");
-  ok((await api({ items: [{ sku: "PF-RO-SET3", quantity: 1000, mode: "once" }] })).status() === 400, "price API refuses out-of-range quantities");
+  const priced = await (
+    await api({
+      items: [
+        { sku: "PF-AF-16X25X1-M13", quantity: 1, mode: "once", unitCents: 1 },
+        { sku: "PF-NOPE-1", quantity: 1, mode: "once" },
+      ],
+    })
+  ).json();
+  ok(
+    priced.subtotalCents === list && priced.removed.includes("PF-NOPE-1"),
+    "price API uses database prices and drops unknown SKUs",
+  );
+  ok(
+    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }] }, {})).status() === 403,
+    "price API refuses cross-site requests",
+  );
+  ok(
+    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1000, mode: "once" }] })).status() === 400,
+    "price API refuses out-of-range quantities",
+  );
 
   await v('dialog button:has-text("Remove")').click();
   await v('dialog :text("Your cart is empty")').waitFor();
@@ -132,8 +163,14 @@ const ok = (c, m) => {
     await v(`[role=tab]:has-text("${name}")`).waitFor();
     return hint;
   }
-  ok((await addLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"), "Dayton ZIP gets hand service");
-  ok((await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("Value plan"), "Columbus ZIP is shipping only");
+  ok(
+    (await addLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"),
+    "Dayton ZIP gets hand service",
+  );
+  ok(
+    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("Value plan"),
+    "Columbus ZIP is shipping only",
+  );
 
   await p.goto(base + "/account/locations/new");
   await v("#loc-name").fill("Bad");
@@ -147,8 +184,13 @@ const ok = (c, m) => {
   async function addFilter(location, productText, size, label, plan) {
     await p.goto(base + "/account/subscriptions/new");
     await v("#sub-location").selectOption({ label: location });
-    await v("#sub-product").selectOption(await v("#sub-product").locator("option", { hasText: productText }).first().getAttribute("value"));
-    if (size) await v("#sub-variant").selectOption(await v("#sub-variant").locator("option", { hasText: size }).first().getAttribute("value"));
+    await v("#sub-product").selectOption(
+      await v("#sub-product").locator("option", { hasText: productText }).first().getAttribute("value"),
+    );
+    if (size)
+      await v("#sub-variant").selectOption(
+        await v("#sub-variant").locator("option", { hasText: size }).first().getAttribute("value"),
+      );
     await v("#sub-label").fill(label);
     const inPersonDisabled = await v("input[name=plan][value=good]").isDisabled();
     if (plan !== "value") await v(`label:has(input[name=plan][value=${plan}])`).click();
@@ -157,8 +199,14 @@ const ok = (c, m) => {
     await v(`h3:text-is("${label}")`).waitFor();
     return inPersonDisabled;
   }
-  ok((await addFilter("Home", "MERV 11", "20 × 25 × 1,", "Furnace return", "best")) === false, "Good and Best offered at the Dayton home");
-  ok((await addFilter("Office", "MERV 13", "24 × 24 × 2", "RTU-1", "value")) === true, "Good and Best not offered at the Columbus office");
+  ok(
+    (await addFilter("Home", "MERV 11", "20 × 25 × 1,", "Furnace return", "best")) === false,
+    "Good and Best offered at the Dayton home",
+  );
+  ok(
+    (await addFilter("Office", "MERV 13", "24 × 24 × 2", "RTU-1", "value")) === true,
+    "Good and Best not offered at the Columbus office",
+  );
 
   await p.goto(base + "/account/subscriptions");
   await v('[role=tab]:has-text("Home")').click();
@@ -178,10 +226,16 @@ const ok = (c, m) => {
   await card.locator('[role=status]:has-text("Skipped")').waitFor();
   await p.reload();
   await v('[role=tab]:has-text("Home")').click();
-  ok(await v('li:has(h3:text-is("Furnace return"))').locator("input[value=good]").isChecked(), "plan change persists after reload");
+  ok(
+    await v('li:has(h3:text-is("Furnace return"))').locator("input[value=good]").isChecked(),
+    "plan change persists after reload",
+  );
 
   await v('[role=tab]:has-text("Office")').click();
-  ok(await v('li:has(h3:text-is("RTU-1"))').locator("input[value=best]").isDisabled(), "Best disabled on the office card");
+  ok(
+    await v('li:has(h3:text-is("RTU-1"))').locator("input[value=best]").isDisabled(),
+    "Best disabled on the office card",
+  );
 
   // ── Server-side checks: replay the action with tampered input ──
   const subId = (owner, label) =>
@@ -201,17 +255,35 @@ const ok = (c, m) => {
   const officeSub = subId(email, "RTU-1");
   const snapshot = (id) => psql(`select "nextShipOn", plan, quantity from "Subscription" where id = '${id}'`);
   const demoBefore = snapshot(demoSub);
-  ok((await send({ type: "skip", id: demoSub })).includes("couldn't find that filter"), "another customer's filter is refused");
-  ok((await send({ type: "setPlan", id: demoSub, plan: "value" })).includes("couldn't find that filter"), "another customer's plan is refused");
+  ok(
+    (await send({ type: "skip", id: demoSub })).includes("couldn't find that filter"),
+    "another customer's filter is refused",
+  );
+  ok(
+    (await send({ type: "setPlan", id: demoSub, plan: "value" })).includes("couldn't find that filter"),
+    "another customer's plan is refused",
+  );
   ok(snapshot(demoSub) === demoBefore, "another customer's filter unchanged in the database");
-  ok((await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("isn't offered at this address"), "forged Good outside the service area is refused");
-  ok((await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"), "unknown plan refused");
-  ok((await send({ type: "setQuantity", id: officeSub, quantity: 10000 })).includes("isn't valid"), "out-of-range quantity refused");
+  ok(
+    (await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("isn't offered at this address"),
+    "forged Good outside the service area is refused",
+  );
+  ok(
+    (await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"),
+    "unknown plan refused",
+  );
+  ok(
+    (await send({ type: "setQuantity", id: officeSub, quantity: 10000 })).includes("isn't valid"),
+    "out-of-range quantity refused",
+  );
   ok(snapshot(officeSub).endsWith("|VALUE|1"), "office filter unchanged in the database");
 
   // ── Industrial service ──
   await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
-  ok((await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === false, "food service filter added at the Dayton diner");
+  ok(
+    (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === false,
+    "food service filter added at the Dayton diner",
+  );
   let capturedService;
   p.on("request", (r) => {
     if (r.method() === "POST" && r.headers()["next-action"] && (r.postData() ?? "").includes("locationId"))
@@ -221,7 +293,10 @@ const ok = (c, m) => {
   await v('[role=status]:has-text("Industrial service started")').waitFor();
   const iceCard = v('li:has(h3:text-is("Ice machine"))');
   ok((await iceCard.innerText()).includes("Covered by Industrial service"), "filters covered by Industrial service");
-  ok((await v("#billing-title").locator("..").innerText()).includes("Diner, site service"), "billing shows the monthly site service");
+  ok(
+    (await v("#billing-title").locator("..").innerText()).includes("Diner, site service"),
+    "billing shows the monthly site service",
+  );
   await p.reload();
   await v('[role=tab]:has-text("Diner")').click();
   await v('button:has-text("End industrial service")').waitFor();
@@ -237,15 +312,37 @@ const ok = (c, m) => {
       { ...capturedService, body: JSON.stringify([payload]) },
     );
   const locId = (name) =>
-    psql(`select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${email}' and l.name = '${name}'`);
-  ok((await sendService({ locationId: locId("Home"), on: true })).includes("for business locations"), "forged Industrial service on a home is refused");
-  ok((await sendService({ locationId: locId("Office"), on: true })).includes("for business locations"), "forged Industrial service outside the area is refused");
-  const demoLoc = psql(`select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${demoEmail}' and l.name = 'Riverside Diner'`);
-  ok((await sendService({ locationId: demoLoc, on: false })).includes("couldn't find that location"), "another customer's site is refused");
-  ok(psql(`select "industrialService" from "Location" where id = '${demoLoc}'`) === "t", "another customer's site unchanged");
+    psql(
+      `select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${email}' and l.name = '${name}'`,
+    );
+  ok(
+    (await sendService({ locationId: locId("Home"), on: true })).includes("for business locations"),
+    "forged Industrial service on a home is refused",
+  );
+  ok(
+    (await sendService({ locationId: locId("Office"), on: true })).includes("for business locations"),
+    "forged Industrial service outside the area is refused",
+  );
+  const demoLoc = psql(
+    `select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${demoEmail}' and l.name = 'Riverside Diner'`,
+  );
+  ok(
+    (await sendService({ locationId: demoLoc, on: false })).includes("couldn't find that location"),
+    "another customer's site is refused",
+  );
+  ok(
+    psql(`select "industrialService" from "Location" where id = '${demoLoc}'`) === "t",
+    "another customer's site unchanged",
+  );
   const iceId = subId(email, "Ice machine");
-  ok((await send({ type: "setPlan", id: iceId, plan: "value" })).includes("covered by Industrial service"), "forged plan change at an industrial site is refused");
-  ok(psql(`select plan from "Subscription" where id = '${iceId}'`) === "INDUSTRIAL", "industrial filter unchanged in the database");
+  ok(
+    (await send({ type: "setPlan", id: iceId, plan: "value" })).includes("covered by Industrial service"),
+    "forged plan change at an industrial site is refused",
+  );
+  ok(
+    psql(`select plan from "Subscription" where id = '${iceId}'`) === "INDUSTRIAL",
+    "industrial filter unchanged in the database",
+  );
 
   // ── Sign out, wrong password, demo account ──
   await p.goto(base + "/account");

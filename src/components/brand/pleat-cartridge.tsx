@@ -18,7 +18,12 @@ export function PleatCartridge({
   const w = 440;
   const pitch = (w - 40) / pleats;
   return (
-    <svg viewBox={`0 0 ${w} 220`} className={className} role="img" aria-label={`Filter ${Math.round(used * 100)}% through its service life`}>
+    <svg
+      viewBox={`0 0 ${w} 220`}
+      className={className}
+      role="img"
+      aria-label={`Filter ${Math.round(used * 100)}% through its service life`}
+    >
       <defs>
         <linearGradient id="pf-cap" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#1d3f4a" />

@@ -46,7 +46,8 @@ export function SiteFooter() {
         <div className="max-w-xs">
           <Logo />
           <p className="mt-4 text-sm leading-6 text-housing-500">
-            Air, water and industrial filtration for homes, kitchens and plants, delivered on the schedule your equipment needs.
+            Air, water and industrial filtration for homes, kitchens and plants, delivered on the schedule your
+            equipment needs.
           </p>
         </div>
         {COLUMNS.map((c) => (

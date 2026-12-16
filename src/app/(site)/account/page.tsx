@@ -42,11 +42,11 @@ async function Account() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-plate text-3xl font-bold">{session.user.name ?? "Your account"}</h1>
+          <h1 className="text-3xl font-bold font-plate">{session.user.name ?? "Your account"}</h1>
           <p className="mt-1 text-housing-500">{session.user.email}</p>
         </div>
         <form action={signOutAction}>
-          <button type="submit" className="btn btn-outline text-sm">
+          <button type="submit" className="btn text-sm btn-outline">
             <LogOut className="size-4" aria-hidden /> Sign out
           </button>
         </form>
@@ -55,10 +55,10 @@ async function Account() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Locations</h2>
         <div className="flex gap-2">
-          <Link href="/account/locations/new" className="btn btn-outline text-sm">
+          <Link href="/account/locations/new" className="btn text-sm btn-outline">
             Add a location
           </Link>
-          <Link href="/account/subscriptions" className="btn btn-primary text-sm">
+          <Link href="/account/subscriptions" className="btn text-sm btn-primary">
             Open my filters
           </Link>
         </div>

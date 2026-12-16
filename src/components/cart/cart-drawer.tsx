@@ -7,7 +7,7 @@ import { useCart } from "./cart-provider";
 import { dispatch, getSnapshot } from "./cart-store";
 import { formatCents } from "@/lib/money";
 import { MAX_LINE_QTY, unitPriceCents, type PricedCart, type PurchaseMode } from "@/lib/cart/pricing";
-import { ratedLifeText } from "@/lib/catalog/divisions";
+import { intervalText } from "@/lib/subscriptions/schedule";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
 /** Slide-in cart built on <dialog>: focus trap, Esc and inert page come with it. */
@@ -74,16 +74,24 @@ export function CartDrawer() {
     >
       <div className="flex h-full flex-col">
         <header className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id="cart-title" className="font-plate flex items-center gap-2 text-lg font-bold">
+          <h2 id="cart-title" className="flex items-center gap-2 text-lg font-bold font-plate">
             <ShoppingCart className="size-5" aria-hidden /> Your cart
           </h2>
-          <button type="button" onClick={close} className="rounded-field p-2 text-housing-500 hover:bg-media-deep" aria-label="Close cart">
+          <button
+            type="button"
+            onClick={close}
+            className="rounded-field p-2 text-housing-500 hover:bg-media-deep"
+            aria-label="Close cart"
+          >
             <X className="size-5" />
           </button>
         </header>
 
         {notices.length > 0 && (
-          <ul role="status" className="space-y-1 border-b border-sediment/30 bg-sediment-100 px-5 py-3 text-sm text-sediment-700">
+          <ul
+            role="status"
+            className="space-y-1 border-b border-sediment/30 bg-sediment-100 px-5 py-3 text-sm text-sediment-700"
+          >
             {notices.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -92,9 +100,11 @@ export function CartDrawer() {
 
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-start justify-center gap-3 px-6">
-            <p className="font-plate text-xl font-bold">Your cart is empty</p>
-            <p className="text-housing-500">Search by appliance model, filter size or the part number on your old filter.</p>
-            <Link href="/find" onClick={close} className="btn btn-primary mt-2">
+            <p className="text-xl font-bold font-plate">Your cart is empty</p>
+            <p className="text-housing-500">
+              Search by appliance model, filter size or the part number on your old filter.
+            </p>
+            <Link href="/find" onClick={close} className="mt-2 btn btn-primary">
               Find my filter
             </Link>
           </div>
@@ -108,11 +118,15 @@ export function CartDrawer() {
                 <li key={key} className="py-4" data-testid="cart-line">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Link href={`/products/${l.slug}?sku=${encodeURIComponent(l.sku)}`} onClick={close} className="font-semibold hover:underline">
+                      <Link
+                        href={`/products/${l.slug}?sku=${encodeURIComponent(l.sku)}`}
+                        onClick={close}
+                        className="font-semibold hover:underline"
+                      >
                         {l.productName}
                       </Link>
                       <p className="text-sm text-housing-700">{l.variantName}</p>
-                      <p className="font-condensed text-xs text-housing-500">{l.sku}</p>
+                      <p className="text-xs text-housing-500 font-condensed">{l.sku}</p>
                     </div>
                     <p className="shrink-0 text-right font-semibold tabular-nums">
                       {formatCents(l.unitCents * l.quantity)}
@@ -132,8 +146,14 @@ export function CartDrawer() {
                           key={m}
                           className={`cursor-pointer rounded-[6px] px-2 py-1.5 text-center has-focus-visible:outline-2 has-focus-visible:outline-clearwater ${l.mode === m ? "bg-white font-semibold shadow-sm" : "text-housing-500"}`}
                         >
-                          <input type="radio" className="sr-only" name={`mode-${uid}-${key}`} checked={l.mode === m} onChange={() => setMode(m)} />
-                          {m === "once" ? "One time" : `Subscribe, ${ratedLifeText(l.intervalDays)}`}
+                          <input
+                            type="radio"
+                            className="sr-only"
+                            name={`mode-${uid}-${key}`}
+                            checked={l.mode === m}
+                            onChange={() => setMode(m)}
+                          />
+                          {m === "once" ? "One time" : `Subscribe, ${intervalText(l.intervalDays)}`}
                         </label>
                       ))}
                     </div>
@@ -198,10 +218,12 @@ export function CartDrawer() {
               {hasSubscription &&
                 ` Subscriptions ship free on the Value plan. Hand delivery and replacement can be chosen in My filters for addresses ${SERVICE_AREA_TEXT}.`}
             </p>
-            <button type="button" disabled className="btn btn-primary mt-4 w-full">
+            <button type="button" disabled className="mt-4 btn w-full btn-primary">
               Checkout opens soon
             </button>
-            <p className="mt-2 text-center text-xs text-housing-500">Online payment is being set up. Your cart stays saved on this device.</p>
+            <p className="mt-2 text-center text-xs text-housing-500">
+              Online payment is being set up. Your cart stays saved on this device.
+            </p>
           </footer>
         )}
       </div>

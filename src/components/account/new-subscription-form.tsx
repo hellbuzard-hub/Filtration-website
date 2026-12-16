@@ -6,7 +6,8 @@ import { createSubscription, type NewSubscriptionState } from "@/app/(site)/acco
 import { formatCents } from "@/lib/money";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { deliveryCharge, planAllowed, PLANS, type PlanId } from "@/lib/subscriptions/plans";
-import { INTERVAL_OPTIONS } from "@/lib/subscriptions/schedule";
+import { INTERVAL_OPTIONS, intervalLabel } from "@/lib/subscriptions/schedule";
+import { placeCategory } from "@/lib/catalog/divisions";
 
 export type PickerLocation = { id: string; name: string; handService: boolean; industrial: boolean };
 export type PickerProduct = {
@@ -15,30 +16,6 @@ export type PickerProduct = {
   category: string;
   ratedDays: number;
   variants: { id: string; name: string; priceCents: number }[];
-};
-
-const CATEGORY_LABEL: Record<string, string> = {
-  AIR: "Furnace and AC filters",
-  FRIDGE: "Refrigerator filters",
-  CARTRIDGE: "Under-sink and whole-house cartridges",
-  RO: "Reverse osmosis",
-  SHOWER: "Shower filters",
-  PITCHER: "Pitcher filters",
-  PURIFIER: "Air purifier filters",
-  FOODSERVICE: "Commercial food service",
-  HYDRAULIC: "Hydraulic filters",
-  LUBE_OIL: "Lube and compressor oil filters",
-  DUST_COLLECTION: "Dust collection",
-};
-
-const INTERVAL_LABEL: Record<number, string> = {
-  30: "Every month",
-  60: "Every 2 months",
-  90: "Every 3 months",
-  180: "Every 6 months",
-  270: "Every 9 months",
-  365: "Every year",
-  730: "Every 2 years",
 };
 
 const control =
@@ -141,7 +118,7 @@ export function NewSubscriptionForm({
           className={control}
         >
           {groups.map(([cat, list]) => (
-            <optgroup key={cat} label={CATEGORY_LABEL[cat] ?? cat}>
+            <optgroup key={cat} label={placeCategory(cat)?.category.name ?? cat}>
               {list.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -226,7 +203,7 @@ export function NewSubscriptionForm({
           >
             {INTERVAL_OPTIONS.map((d) => (
               <option key={d} value={d}>
-                {INTERVAL_LABEL[d]}
+                {intervalLabel(d)}
                 {product && d === nearestInterval(product.ratedDays) ? " (rated)" : ""}
               </option>
             ))}
@@ -310,7 +287,7 @@ export function NewSubscriptionForm({
         </fieldset>
       )}
 
-      <button type="submit" disabled={pending || !variant} className="btn btn-primary w-full">
+      <button type="submit" disabled={pending || !variant} className="btn w-full btn-primary">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Add filter
       </button>

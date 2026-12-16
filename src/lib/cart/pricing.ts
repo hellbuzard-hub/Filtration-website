@@ -17,7 +17,7 @@ export function unitPriceCents(priceCents: number, mode: PurchaseMode) {
   return mode === "subscribe" ? Math.round(priceCents * (1 - SUBSCRIBE_DISCOUNT)) : priceCents;
 }
 
-export const skuSchema = z
+const skuSchema = z
   .string()
   .trim()
   .toUpperCase()

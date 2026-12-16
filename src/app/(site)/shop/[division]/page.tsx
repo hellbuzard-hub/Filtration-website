@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Droplets, Factory, Wind } from "lucide-react";
+import { DIVISION_ICON } from "@/components/layout/division-icon";
 import { FindForm } from "@/components/layout/find-form";
 import { ProductCard } from "@/components/product/product-card";
 import { getDivisionProducts } from "@/lib/data/catalog";
 import { DIVISION_IDS, DIVISIONS, divisionById, isDivisionId, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
 import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
-
-const ICON = { air: Wind, water: Droplets, industrial: Factory } as const;
 
 export function generateStaticParams() {
   return DIVISION_IDS.map((division) => ({ division }));
@@ -27,7 +25,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
   if (!isDivisionId(division)) notFound();
   const d = divisionById(division);
   const products = await getDivisionProducts(division);
-  const Icon = ICON[division];
+  const Icon = DIVISION_ICON[division];
 
   return (
     <>
@@ -45,7 +43,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
               </Link>
             ))}
           </nav>
-          <h1 className="font-plate mt-6 flex items-center gap-3 text-3xl font-bold sm:text-4xl">
+          <h1 className="mt-6 flex items-center gap-3 text-3xl font-bold font-plate sm:text-4xl">
             <Icon className="size-8 text-clearwater" aria-hidden /> {d.name} filters
           </h1>
           <p className="mt-3 max-w-[64ch] text-lg leading-relaxed text-housing-700">{d.intro}</p>
@@ -58,7 +56,10 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
           <ul className="mt-6 flex flex-wrap gap-2 text-sm">
             {d.categories.map((c) => (
               <li key={c.id}>
-                <a href={`#${c.anchor}`} className="inline-block rounded-field border border-line px-3 py-1.5 hover:border-housing-500">
+                <a
+                  href={`#${c.anchor}`}
+                  className="inline-block rounded-field border border-line px-3 py-1.5 hover:border-housing-500"
+                >
                   {c.name}
                 </a>
               </li>
@@ -73,7 +74,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
           if (list.length === 0) return null;
           return (
             <section key={c.id} id={c.anchor} aria-labelledby={`${c.anchor}-title`} className="scroll-mt-24">
-              <h2 id={`${c.anchor}-title`} className="font-plate text-2xl font-bold">
+              <h2 id={`${c.anchor}-title`} className="text-2xl font-bold font-plate">
                 {c.name}
               </h2>
               <p className="mt-2 max-w-[64ch] text-housing-700">{c.blurb}</p>
@@ -98,15 +99,15 @@ function ServiceNote({ division }: { division: DivisionId }) {
   return (
     <aside className="mt-8 flex flex-col gap-4 rounded-panel bg-housing p-6 text-white sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <p className="font-plate text-lg font-bold">
+        <p className="text-lg font-bold font-plate">
           {division === "industrial" ? "Let us run your filter schedule" : "Kitchen filters swapped for you"}
         </p>
         <p className="mt-1 max-w-[60ch] text-white/80">
-          Industrial service is {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month per site: a technician replaces every
-          filter there on schedule, with filters 25% off and no visit fees. Around Dayton and Springfield.
+          Industrial service is {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month per site: a technician replaces
+          every filter there on schedule, with filters 25% off and no visit fees. Around Dayton and Springfield.
         </p>
       </div>
-      <Link href="/#industrial-service" className="btn btn-primary shrink-0">
+      <Link href="/#industrial-service" className="btn shrink-0 btn-primary">
         See Industrial service
       </Link>
     </aside>

@@ -7,7 +7,7 @@ import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from "@/components/cart/cart-provider";
 import { formatCents } from "@/lib/money";
 import { MAX_LINE_QTY, SUBSCRIBE_DISCOUNT, unitPriceCents, type PurchaseMode } from "@/lib/cart/pricing";
-import { ratedLifeText } from "@/lib/catalog/divisions";
+import { intervalText } from "@/lib/subscriptions/schedule";
 import { airSku, FORMAT_LABEL } from "@/lib/catalog/sku";
 import type { VariantView } from "@/lib/data/catalog";
 
@@ -45,7 +45,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
   const once = v.priceCents;
   const sub = unitPriceCents(v.priceCents, "subscribe");
   const unit = mode === "subscribe" ? sub : once;
-  const every = ratedLifeText(product.ratedDays);
+  const every = intervalText(product.ratedDays);
 
   const specs: [string, string][] = [
     ...(v.widthIn ? [["Nominal size", `${v.widthIn} × ${v.heightIn} × ${v.depthIn} in`] as [string, string]] : []),
@@ -70,7 +70,11 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                   const current = l.slug === product.slug;
                   const target = v.widthIn ? airSku(v.widthIn, v.heightIn!, v.depthIn!, l.merv) : undefined;
                   return current ? (
-                    <span key={l.merv} aria-current="true" className="rounded-field bg-housing px-3 py-2 text-center text-sm font-semibold text-white">
+                    <span
+                      key={l.merv}
+                      aria-current="true"
+                      className="rounded-field bg-housing px-3 py-2 text-center text-sm font-semibold text-white"
+                    >
                       MERV {l.merv}
                     </span>
                   ) : (
@@ -97,7 +101,9 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                   aria-pressed={d === depth}
                   onClick={() => {
                     setDepth(d);
-                    const same = variants.find((x) => x.depthIn === d && x.widthIn === v.widthIn && x.heightIn === v.heightIn);
+                    const same = variants.find(
+                      (x) => x.depthIn === d && x.widthIn === v.widthIn && x.heightIn === v.heightIn,
+                    );
                     setSku((same ?? variants.find((x) => x.depthIn === d)!).sku);
                   }}
                   className={`min-w-16 rounded-field px-3 py-2 text-sm font-semibold ${d === depth ? "bg-housing text-white" : "border border-line hover:border-housing-500"}`}
@@ -119,7 +125,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                   role="radio"
                   aria-checked={x.sku === v.sku}
                   onClick={() => setSku(x.sku)}
-                  className={`font-condensed rounded-field px-2 py-2 text-base tabular-nums ${x.sku === v.sku ? "bg-clearwater font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
+                  className={`rounded-field px-2 py-2 text-base font-condensed tabular-nums ${x.sku === v.sku ? "bg-clearwater font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
                 >
                   {x.widthIn} × {x.heightIn}
                 </button>
@@ -138,7 +144,13 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                   className={`flex cursor-pointer items-center justify-between gap-3 rounded-field border px-3 py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-clearwater ${x.sku === v.sku ? "border-clearwater bg-clearwater-100" : "border-line hover:border-housing-500"}`}
                 >
                   <span className="flex items-center gap-2">
-                    <input type="radio" name={`variant-${uid}`} className="accent-clearwater" checked={x.sku === v.sku} onChange={() => setSku(x.sku)} />
+                    <input
+                      type="radio"
+                      name={`variant-${uid}`}
+                      className="accent-clearwater"
+                      checked={x.sku === v.sku}
+                      onChange={() => setSku(x.sku)}
+                    />
                     <span className="text-sm font-medium">{x.name}</span>
                   </span>
                   <span className="text-sm tabular-nums">{formatCents(x.priceCents)}</span>
@@ -150,11 +162,14 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
       )}
 
       {/* Rating plate: the specs of the selected option. */}
-      <dl className="bg-pleats mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-field border border-housing/15 px-4 py-3 text-sm" data-testid="spec-plate">
+      <dl
+        className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-field border border-housing/15 bg-pleats px-4 py-3 text-sm"
+        data-testid="spec-plate"
+      >
         {specs.map(([k, val], i) => (
           <div key={`${k}-${i}`} className="contents">
             <dt className="text-housing-500">{k}</dt>
-            <dd className="font-condensed text-right font-semibold tabular-nums">{val}</dd>
+            <dd className="text-right font-semibold font-condensed tabular-nums">{val}</dd>
           </div>
         ))}
       </dl>
@@ -164,7 +179,12 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
         <div className="mt-2 space-y-2">
           {(
             [
-              ["subscribe", `Subscribe, ships ${every}`, sub, `Save ${Math.round(SUBSCRIBE_DISCOUNT * 100)}%, free shipping. Skip or cancel any time.`],
+              [
+                "subscribe",
+                `Subscribe, ships ${every}`,
+                sub,
+                `Save ${Math.round(SUBSCRIBE_DISCOUNT * 100)}%, free shipping. Skip or cancel any time.`,
+              ],
               ["once", "One time", once, "Shipping added at checkout."],
             ] as const
           ).map(([m, label, price, note]) => (
@@ -172,12 +192,22 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
               key={m}
               className={`flex cursor-pointer items-start gap-3 rounded-field border px-3 py-3 has-focus-visible:outline-2 has-focus-visible:outline-clearwater ${mode === m ? "border-clearwater bg-clearwater-100" : "border-line hover:border-housing-500"}`}
             >
-              <input type="radio" name={`mode-${uid}`} className="mt-1 accent-clearwater" checked={mode === m} onChange={() => setMode(m)} />
+              <input
+                type="radio"
+                name={`mode-${uid}`}
+                className="mt-1 accent-clearwater"
+                checked={mode === m}
+                onChange={() => setMode(m)}
+              />
               <span className="flex-1">
                 <span className="flex justify-between gap-3 font-semibold">
                   {label}
                   <span className="tabular-nums">
-                    {m === "subscribe" && <span className="mr-2 text-sm font-normal text-housing-500 line-through">{formatCents(once)}</span>}
+                    {m === "subscribe" && (
+                      <span className="mr-2 text-sm font-normal text-housing-500 line-through">
+                        {formatCents(once)}
+                      </span>
+                    )}
                     {formatCents(price)}
                   </span>
                 </span>
@@ -190,7 +220,13 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
 
       <div className="mt-5 flex gap-2">
         <div className="flex items-center rounded-field border border-line">
-          <button type="button" className="grid size-11 place-items-center disabled:opacity-30" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="One fewer">
+          <button
+            type="button"
+            className="grid size-11 place-items-center disabled:opacity-30"
+            onClick={() => setQty((q) => Math.max(1, q - 1))}
+            disabled={qty <= 1}
+            aria-label="One fewer"
+          >
             <Minus className="size-4" />
           </button>
           <input
@@ -203,13 +239,19 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
             aria-label="Quantity"
             className="w-12 [appearance:textfield] bg-transparent text-center font-semibold tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
           />
-          <button type="button" className="grid size-11 place-items-center disabled:opacity-30" onClick={() => setQty((q) => Math.min(MAX_LINE_QTY, q + 1))} disabled={qty >= MAX_LINE_QTY} aria-label="One more">
+          <button
+            type="button"
+            className="grid size-11 place-items-center disabled:opacity-30"
+            onClick={() => setQty((q) => Math.min(MAX_LINE_QTY, q + 1))}
+            disabled={qty >= MAX_LINE_QTY}
+            aria-label="One more"
+          >
             <Plus className="size-4" />
           </button>
         </div>
         <button
           type="button"
-          className="btn btn-primary flex-1"
+          className="btn flex-1 btn-primary"
           onClick={() =>
             add({
               sku: v.sku,

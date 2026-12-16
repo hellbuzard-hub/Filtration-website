@@ -1,0 +1,15 @@
+# Generated
+src/generated/
+src/lib/service-area/zips.ts
+prisma/migrations/
+next-env.d.ts
+package-lock.json
+
+# Build output
+.next/
+out/
+build/
+coverage/
+
+# Written by `next dev`
+AGENTS.md

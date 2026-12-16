@@ -6,7 +6,10 @@ export function FindForm({ defaultValue, size = "lg" }: { defaultValue?: string;
     <form action="/find" method="get" role="search" className="flex flex-col gap-2 sm:flex-row">
       <label className="relative flex-1">
         <span className="sr-only">Appliance model, filter size or part number</span>
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-housing-500" aria-hidden />
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-housing-500"
+          aria-hidden
+        />
         <input
           name="q"
           type="search"

@@ -134,17 +134,11 @@ export const DIVISIONS: readonly DivisionInfo[] = [
 export const isDivisionId = (v: string): v is DivisionId => (DIVISION_IDS as readonly string[]).includes(v);
 export const divisionById = (id: DivisionId) => DIVISIONS.find((d) => d.id === id)!;
 
-const BY_CATEGORY = new Map(DIVISIONS.flatMap((d) => d.categories.map((c) => [c.id, { division: d, category: c }] as const)));
+const BY_CATEGORY = new Map(
+  DIVISIONS.flatMap((d) => d.categories.map((c) => [c.id, { division: d, category: c }] as const)),
+);
 
 /** The division and category entry a catalog category belongs to. */
 export function placeCategory(id: string) {
   return BY_CATEGORY.get(id as CategoryId);
-}
-
-/** "every 3 months", "every year", "every 2 years" for a rated life in days. */
-export function ratedLifeText(days: number) {
-  if (days % 365 === 0) return days === 365 ? "every year" : `every ${days / 365} years`;
-  const months = Math.round(days / 30);
-  if (months >= 1 && Math.abs(months * 30 - days) <= 5) return months === 1 ? "every month" : `every ${months} months`;
-  return `every ${days} days`;
 }

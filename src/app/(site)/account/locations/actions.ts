@@ -18,9 +18,10 @@ const MAX_LOCATIONS = 50;
 
 export async function createLocation(_prev: LocationFormState, formData: FormData): Promise<LocationFormState> {
   const session = await requireUser("/account/locations/new");
-  const values = Object.fromEntries(
-    FIELDS.map((k) => [k, String(formData.get(k) ?? "").slice(0, 200)]),
-  ) as Record<(typeof FIELDS)[number], string>;
+  const values = Object.fromEntries(FIELDS.map((k) => [k, String(formData.get(k) ?? "").slice(0, 200)])) as Record<
+    (typeof FIELDS)[number],
+    string
+  >;
 
   if (!rateLimit(`account:${session.user.id}`, LIMITS.accountWrite).ok) {
     return { error: "Too many changes at once. Wait a minute and try again.", values };

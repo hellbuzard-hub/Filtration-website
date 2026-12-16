@@ -12,7 +12,19 @@ test("reduces absolute URLs to their path (no open redirect)", () => {
 });
 
 test("rejects protocol-relative, backslash, scheme and control-character tricks", () => {
-  for (const bad of ["//evil.example", "/\\evil.example", "\\\\evil.example", "javascript:alert(1)", "data:text/html,x", "/a\nb", "admin", "", 42, null, "/" + "a".repeat(400)]) {
+  for (const bad of [
+    "//evil.example",
+    "/\\evil.example",
+    "\\\\evil.example",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "/a\nb",
+    "admin",
+    "",
+    42,
+    null,
+    "/" + "a".repeat(400),
+  ]) {
     assert.equal(safeCallbackUrl(bad), "/account", String(bad));
   }
 });

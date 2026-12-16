@@ -15,12 +15,6 @@ export async function requireAdmin() {
   return session;
 }
 
-/** For route handlers: returns the session or null instead of throwing. */
-export async function getAdminSession() {
-  const session = await auth();
-  return session?.user?.role === "ADMIN" ? session : null;
-}
-
 export async function requireUser(callbackUrl = "/account") {
   const session = await auth();
   if (!session?.user) redirect(`/account/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);

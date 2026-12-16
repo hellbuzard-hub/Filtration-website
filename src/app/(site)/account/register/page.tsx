@@ -8,7 +8,10 @@ export const metadata: Metadata = { title: "Create account", robots: { index: fa
 
 export default function RegisterPage({ searchParams }: PageProps<"/account/register">) {
   return (
-    <AuthShell title="Create your account" subtitle="Save your filters by home or site and get replacements on schedule.">
+    <AuthShell
+      title="Create your account"
+      subtitle="Save your filters by home or site and get replacements on schedule."
+    >
       <Suspense fallback={<FormSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>

@@ -1,13 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applianceHint, parseQuery } from "@/lib/catalog/query";
-import { placeCategory, ratedLifeText, CATEGORY_IDS } from "@/lib/catalog/divisions";
+import { placeCategory, CATEGORY_IDS } from "@/lib/catalog/divisions";
+import { intervalLabel, intervalText } from "@/lib/subscriptions/schedule";
 import { cartRequestSchema, MAX_LINE_QTY, normalizeItems, unitPriceCents } from "@/lib/cart/pricing";
 import { cartReducer, type CartLine } from "@/components/cart/cart-store";
 
 test("sizes parse in the ways people type them", () => {
   const expected = { kind: "size", width: 20, height: 25, depth: 1 };
-  for (const q of ["20x25x1", "20 x 25 x 1", "20×25×1", "25x20x1", "20 X 25 X 1 in", "20*25*1", "19.75 x 24.75 x 0.75"]) {
+  for (const q of [
+    "20x25x1",
+    "20 x 25 x 1",
+    "20×25×1",
+    "25x20x1",
+    "20 X 25 X 1 in",
+    "20*25*1",
+    "19.75 x 24.75 x 0.75",
+  ]) {
     assert.deepEqual(parseQuery(q), expected, q);
   }
   assert.deepEqual(parseQuery("16x25"), { kind: "size", width: 16, height: 25, depth: undefined });
@@ -37,10 +46,11 @@ test("refrigerator model numbers hint at the brand, part numbers don't", () => {
 
 test("every category belongs to a division, and rated life reads naturally", () => {
   for (const c of CATEGORY_IDS) assert.ok(placeCategory(c), c);
-  assert.equal(ratedLifeText(90), "every 3 months");
-  assert.equal(ratedLifeText(180), "every 6 months");
-  assert.equal(ratedLifeText(365), "every year");
-  assert.equal(ratedLifeText(730), "every 2 years");
+  assert.equal(intervalText(90), "every 3 months");
+  assert.equal(intervalText(180), "every 6 months");
+  assert.equal(intervalText(365), "every year");
+  assert.equal(intervalText(730), "every 2 years");
+  assert.equal(intervalLabel(270), "Every 9 months");
 });
 
 test("subscriptions take the Value discount; one-time pays list", () => {
@@ -49,7 +59,9 @@ test("subscriptions take the Value discount; one-time pays list", () => {
 });
 
 test("cart requests accept only SKU, quantity and mode", () => {
-  const ok = cartRequestSchema.safeParse({ items: [{ sku: "pf-af-20x25x1-m11", quantity: 2, mode: "once", priceCents: 1 }] });
+  const ok = cartRequestSchema.safeParse({
+    items: [{ sku: "pf-af-20x25x1-m11", quantity: 2, mode: "once", priceCents: 1 }],
+  });
   assert.ok(ok.success);
   assert.deepEqual(ok.data.items[0], { sku: "PF-AF-20X25X1-M11", quantity: 2, mode: "once" });
   for (const bad of [
@@ -96,10 +108,22 @@ test("cart: adding the same SKU and mode adds to the quantity", () => {
 });
 
 test("cart: switching mode reprices, and merges into an existing line", () => {
-  const s = cartReducer([line()], { type: "setMode", sku: "PF-RO-SET3", mode: "once", to: "subscribe", unitCents: 2974 });
+  const s = cartReducer([line()], {
+    type: "setMode",
+    sku: "PF-RO-SET3",
+    mode: "once",
+    to: "subscribe",
+    unitCents: 2974,
+  });
   assert.deepEqual([s[0].mode, s[0].unitCents], ["subscribe", 2974]);
   const two = [line({ quantity: 2 }), line({ mode: "subscribe", unitCents: 2974 })];
-  const merged = cartReducer(two, { type: "setMode", sku: "PF-RO-SET3", mode: "once", to: "subscribe", unitCents: 2974 });
+  const merged = cartReducer(two, {
+    type: "setMode",
+    sku: "PF-RO-SET3",
+    mode: "once",
+    to: "subscribe",
+    unitCents: 2974,
+  });
   assert.equal(merged.length, 1);
   assert.equal(merged[0].quantity, 3);
 });

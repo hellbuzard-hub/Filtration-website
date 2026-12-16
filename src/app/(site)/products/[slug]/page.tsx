@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 import { PurchasePanel, PurchasePanelWithParams } from "@/components/product/purchase-panel";
 import { getActiveProductSlugs, getAirLines, getProduct } from "@/lib/data/catalog";
-import { placeCategory, ratedLifeText } from "@/lib/catalog/divisions";
+import { placeCategory } from "@/lib/catalog/divisions";
+import { intervalLabel } from "@/lib/subscriptions/schedule";
 import { slugSchema } from "@/lib/validation";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
@@ -56,7 +57,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
       {/* Phones: title, buy panel, then details. Desktop: buy panel in its own column. */}
       <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
         <div className="lg:col-start-1">
-          <h1 className="font-plate max-w-[24ch] text-3xl leading-tight font-bold sm:text-4xl">{p.name}</h1>
+          <h1 className="max-w-[24ch] text-3xl leading-tight font-bold font-plate sm:text-4xl">{p.name}</h1>
           <p className="mt-4 max-w-[62ch] text-lg leading-relaxed text-housing-700">{p.description}</p>
         </div>
 
@@ -71,8 +72,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             <div className={p.fits.length === 0 ? "sm:col-span-2" : undefined}>
               <dt className="font-semibold">Replace</dt>
               <dd className="mt-1 text-housing-700">
-                {ratedLifeText(p.ratedDays)[0].toUpperCase() + ratedLifeText(p.ratedDays).slice(1)}, the manufacturer&apos;s
-                rating. On a subscription you can change the interval any time.
+                {intervalLabel(p.ratedDays)}, the manufacturer&apos;s rating. On a subscription you can change the
+                interval any time.
               </dd>
             </div>
             {p.fits.length > 0 && (
@@ -92,7 +93,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
                 <dt className="font-semibold">Replaces part numbers</dt>
                 <dd className="mt-2 flex flex-wrap gap-1.5">
                   {p.partNumbers.map((n) => (
-                    <span key={n} className="font-condensed rounded-field bg-media-deep px-2 py-0.5 tabular-nums">
+                    <span key={n} className="rounded-field bg-media-deep px-2 py-0.5 font-condensed tabular-nums">
                       {n}
                     </span>
                   ))}
@@ -110,13 +111,16 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             )}
           </dl>
 
-          <section aria-labelledby="sub-title" className="mt-10 max-w-2xl rounded-panel border border-line bg-white p-5 sm:p-6">
-            <h2 id="sub-title" className="font-plate text-lg font-bold">
+          <section
+            aria-labelledby="sub-title"
+            className="mt-10 max-w-2xl rounded-panel border border-line bg-white p-5 sm:p-6"
+          >
+            <h2 id="sub-title" className="text-lg font-bold font-plate">
               On a subscription
             </h2>
             <p className="mt-2 leading-relaxed text-housing-700">
-              We ship the next filter a week before it&apos;s due, and you skip, move or pause it from My filters. For addresses{" "}
-              {SERVICE_AREA_TEXT}, a driver can hand deliver it, or a technician can replace it for you.
+              We ship the next filter a week before it&apos;s due, and you skip, move or pause it from My filters. For
+              addresses {SERVICE_AREA_TEXT}, a driver can hand deliver it, or a technician can replace it for you.
             </p>
             <Link href="/#plans" className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline">
               Compare Value, Good and Best

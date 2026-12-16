@@ -1,4 +1,4 @@
-// The residential launch catalog, from docs/suppliers-and-sizes.md.
+// The launch catalog for the Air, Water and Industrial divisions, from docs/suppliers-and-sizes.md.
 // Seeded with `npm run db:seed` (idempotent: upserts by product slug and SKU).
 //
 // Prices are the proposed one-time prices in cents; subscriptions take the
@@ -119,7 +119,7 @@ export const suppliers: SupplierSeed[] = [
 // ─────────────────────────── Air filters ───────────────────────────
 
 /** Nominal sizes, inches. 57 sizes; each is sold in MERV 8, 11 and 13. */
-export const AIR_SIZES: Record<1 | 2 | 4 | 5, [number, number][]> = {
+const AIR_SIZES: Record<1 | 2 | 4 | 5, [number, number][]> = {
   1: [
     [10, 10],
     [10, 20],
@@ -215,8 +215,6 @@ const MERV_COPY: Record<8 | 11 | 13, { name: string; description: string; ratedD
     ratedDays: 90,
   },
 };
-
-export { airSku };
 
 const airProducts: ProductSeed[] = ([8, 11, 13] as const).map((merv) => ({
   slug: `pleated-air-filter-merv-${merv}`,

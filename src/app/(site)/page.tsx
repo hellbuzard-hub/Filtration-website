@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { Check, Droplets, Factory, House, Truck, Wind, Wrench } from "lucide-react";
+import { Check, Factory, House, Truck, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
 import { FindForm } from "@/components/layout/find-form";
+import { DIVISION_ICON } from "@/components/layout/division-icon";
+import { DIVISIONS, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
 import { deliveryCharge, INDUSTRIAL_SERVICE, PLANS } from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
@@ -31,62 +33,36 @@ const LOOKUPS = [
   },
 ];
 
-type Division = {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  summary: string;
-  lines: { name: string; detail: string }[];
+/** The product families in each division, as summarized on the home page. */
+const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
+  air: [
+    { name: "Furnace and AC filters", detail: "57 sizes, 1 to 5 in deep, MERV 8, 11 and 13" },
+    { name: "Commercial HVAC panels", detail: "2 and 4 in pleated panels for rooftop units and air handlers" },
+    { name: "Air purifier filters", detail: "HEPA and carbon sets for Levoit, Coway, Honeywell, Winix and Blueair" },
+  ],
+  water: [
+    { name: "Refrigerator water filters", detail: "23 part numbers for Whirlpool, GE, Samsung, LG and Frigidaire" },
+    {
+      name: "Whole-house sediment and carbon",
+      detail: "Big Blue 10 and 20 in: spun, pleated, string-wound, carbon block, catalytic",
+    },
+    {
+      name: "Reverse osmosis replacement kits",
+      detail: "3, 4 and 5-stage kits, complete kits with 50 to 100 GPD membranes",
+    },
+    {
+      name: "Under-sink, shower and pitcher",
+      detail: "Sediment and carbon cartridges, shower cartridges, pitcher 3-packs",
+    },
+    { name: "Commercial food service", detail: "Ice machine, coffee and steam oven cartridges, hood grease filters" },
+  ],
+  industrial: [
+    { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
+    { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
+    { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
+    { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
+  ],
 };
-
-/** The three divisions. Each line is a product family in the catalog. */
-const DIVISIONS: Division[] = [
-  {
-    id: "air",
-    name: "Air",
-    icon: Wind,
-    summary: "HVAC, furnace and commercial air",
-    lines: [
-      { name: "Furnace and AC filters", detail: "57 sizes, 1 to 5 in deep, MERV 8, 11 and 13" },
-      { name: "Commercial HVAC panels", detail: "2 and 4 in pleated panels for rooftop units and air handlers" },
-      { name: "Air purifier filters", detail: "HEPA and carbon sets for Levoit, Coway, Honeywell, Winix and Blueair" },
-    ],
-  },
-  {
-    id: "water",
-    name: "Water",
-    icon: Droplets,
-    summary: "Residential, commercial and food service",
-    lines: [
-      { name: "Refrigerator water filters", detail: "23 part numbers for Whirlpool, GE, Samsung, LG and Frigidaire" },
-      {
-        name: "Whole-house sediment and carbon",
-        detail: "Big Blue 10 and 20 in: spun, pleated, string-wound, carbon block, catalytic",
-      },
-      {
-        name: "Reverse osmosis replacement kits",
-        detail: "3, 4 and 5-stage kits, complete kits with 50 to 100 GPD membranes",
-      },
-      {
-        name: "Under-sink, shower and pitcher",
-        detail: "Sediment and carbon cartridges, shower cartridges, pitcher 3-packs",
-      },
-      { name: "Commercial food service", detail: "Ice machine, coffee and steam oven cartridges, hood grease filters" },
-    ],
-  },
-  {
-    id: "industrial",
-    name: "Industrial",
-    icon: Factory,
-    summary: "Hydraulic, oil and dust collection",
-    lines: [
-      { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
-      { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
-      { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
-      { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
-    ],
-  },
-];
 
 const CAPABILITIES: { spec: string; value: string }[] = [
   { spec: "Online sales", value: "Order any filter here, one time or on a subscription" },
@@ -127,7 +103,7 @@ export default function HomePage() {
       <section className="border-b border-line">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
           <div>
-            <h1 className="font-plate max-w-[18ch] text-4xl leading-[1.05] font-bold sm:text-5xl lg:text-6xl">
+            <h1 className="max-w-[18ch] text-4xl leading-[1.05] font-bold font-plate sm:text-5xl lg:text-6xl">
               Filters that arrive before you need them.
             </h1>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-housing-700">
@@ -152,14 +128,14 @@ export default function HomePage() {
       </section>
 
       <section aria-labelledby="lookup-title" className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-        <h2 id="lookup-title" className="font-plate text-2xl font-bold sm:text-3xl">
+        <h2 id="lookup-title" className="text-2xl font-bold font-plate sm:text-3xl">
           Three ways to find the right filter
         </h2>
         <div className="mt-8 grid gap-8 md:grid-cols-3">
           {LOOKUPS.map((l) => (
             <div key={l.title} className="border-t-2 border-housing pt-4">
               <h3 className="font-semibold">{l.title}</h3>
-              <p className="font-condensed mt-3 text-3xl font-semibold text-clearwater">{l.example}</p>
+              <p className="mt-3 text-3xl font-semibold text-clearwater font-condensed">{l.example}</p>
               <p className="mt-3 max-w-[40ch] text-sm leading-6 text-housing-500">{l.body}</p>
             </div>
           ))}
@@ -167,7 +143,7 @@ export default function HomePage() {
       </section>
 
       <section aria-labelledby="divisions-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-16 sm:px-6">
-        <h2 id="divisions-title" className="font-plate text-2xl font-bold sm:text-3xl">
+        <h2 id="divisions-title" className="text-2xl font-bold font-plate sm:text-3xl">
           One supplier for all your filtration
         </h2>
         {/* A supply manifold: one line in, three branches out. Decorative; hidden below lg. */}
@@ -182,26 +158,34 @@ export default function HomePage() {
           />
         </svg>
         <div className="mt-6 grid gap-px overflow-hidden rounded-panel border border-line bg-line lg:mt-0 lg:grid-cols-3">
-          {DIVISIONS.map(({ id, name, icon: Icon, summary, lines }) => (
-            <section key={id} id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7">
-              <Icon className="size-7 text-clearwater" aria-hidden />
-              <h3 id={`${id}-title`} className="font-plate mt-4 text-2xl font-bold">
-                {name}
-              </h3>
-              <p className="text-housing-500">{summary}</p>
-              <ul className="mt-6 mb-7 space-y-4 border-t border-line pt-5">
-                {lines.map((l) => (
-                  <li key={l.name}>
-                    <p className="font-semibold">{l.name}</p>
-                    <p className="mt-0.5 text-sm text-housing-500">{l.detail}</p>
-                  </li>
-                ))}
-              </ul>
-              <Link href={`/shop/${id}`} className="btn btn-outline mt-auto w-full">
-                Shop {name.toLowerCase()} filters
-              </Link>
-            </section>
-          ))}
+          {DIVISIONS.map(({ id, name, summary }) => {
+            const Icon = DIVISION_ICON[id];
+            return (
+              <section
+                key={id}
+                id={id}
+                aria-labelledby={`${id}-title`}
+                className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7"
+              >
+                <Icon className="size-7 text-clearwater" aria-hidden />
+                <h3 id={`${id}-title`} className="mt-4 text-2xl font-bold font-plate">
+                  {name}
+                </h3>
+                <p className="text-housing-500">{summary}</p>
+                <ul className="mt-6 mb-7 space-y-4 border-t border-line pt-5">
+                  {DIVISION_LINES[id].map((l) => (
+                    <li key={l.name}>
+                      <p className="font-semibold">{l.name}</p>
+                      <p className="mt-0.5 text-sm text-housing-500">{l.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+                <Link href={`/shop/${id}`} className="mt-auto btn w-full btn-outline">
+                  Shop {name.toLowerCase()} filters
+                </Link>
+              </section>
+            );
+          })}
         </div>
       </section>
 
@@ -209,7 +193,7 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
           <div>
             <Factory className="size-8 text-[#3fbcb6]" aria-hidden />
-            <h2 id="business-title" className="font-plate mt-4 text-2xl font-bold sm:text-3xl">
+            <h2 id="business-title" className="mt-4 text-2xl font-bold font-plate sm:text-3xl">
               Your filtration supply company
             </h2>
             <p className="mt-3 max-w-[44ch] text-white/70">
@@ -225,7 +209,7 @@ export default function HomePage() {
                   key={row.spec}
                   className={`grid gap-1 px-5 py-4 sm:grid-cols-[13rem_1fr] ${i ? "border-t border-white/15" : ""}`}
                 >
-                  <dt className="font-condensed text-sm font-semibold text-white/60">{row.spec}</dt>
+                  <dt className="text-sm font-semibold text-white/60 font-condensed">{row.spec}</dt>
                   <dd className="font-medium">{row.value}</dd>
                 </div>
               ))}
@@ -237,7 +221,7 @@ export default function HomePage() {
       <section id="foodservice" aria-labelledby="food-title" className="scroll-mt-20 border-b border-line bg-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.5fr]">
           <div>
-            <h2 id="food-title" className="font-plate text-2xl font-bold sm:text-3xl">
+            <h2 id="food-title" className="text-2xl font-bold font-plate sm:text-3xl">
               Commercial food service
             </h2>
             <p className="mt-3 max-w-[46ch] text-housing-500">
@@ -272,14 +256,14 @@ export default function HomePage() {
       >
         <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <h2 id="subs-title" className="font-plate text-2xl font-bold sm:text-3xl">
+            <h2 id="subs-title" className="text-2xl font-bold font-plate sm:text-3xl">
               How a filter subscription works
             </h2>
             <ol className="mt-8 space-y-7">
               {STEPS.map((s, i) => (
                 <li key={s.title} className="grid grid-cols-[2.5rem_1fr] gap-4">
                   <span
-                    className="font-plate grid size-10 place-items-center rounded-full border-2 border-housing text-sm font-bold"
+                    className="grid size-10 place-items-center rounded-full border-2 border-housing text-sm font-bold font-plate"
                     aria-hidden
                   >
                     {i + 1}
@@ -313,7 +297,7 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-            <Link href="/subscriptions/sample" className="btn btn-ink mt-6 w-full">
+            <Link href="/subscriptions/sample" className="mt-6 btn w-full btn-ink">
               Try a sample subscription hub
             </Link>
           </aside>
@@ -322,7 +306,7 @@ export default function HomePage() {
 
       <section id="plans" aria-labelledby="plans-title" className="border-t border-line bg-media-deep">
         <div className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6">
-          <h2 id="plans-title" className="font-plate text-2xl font-bold sm:text-3xl">
+          <h2 id="plans-title" className="text-2xl font-bold font-plate sm:text-3xl">
             Choose how filters reach you
           </h2>
           <p className="mt-3 max-w-[60ch] text-housing-500">
@@ -342,7 +326,7 @@ export default function HomePage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <h3 className="font-plate text-xl font-bold">{plan.name}</h3>
+                    <h3 className="text-xl font-bold font-plate">{plan.name}</h3>
                     <span
                       className={`flex items-center gap-1.5 text-sm font-semibold ${top ? "text-clearwater-100" : "text-clearwater-600"}`}
                     >
@@ -351,7 +335,7 @@ export default function HomePage() {
                     </span>
                   </div>
                   <p className={`mt-2 ${top ? "text-white/80" : "text-housing-500"}`}>{plan.summary}</p>
-                  <p className="mt-5 font-plate text-3xl font-bold tabular-nums">
+                  <p className="mt-5 text-3xl font-bold font-plate tabular-nums">
                     {formatCents(c.totalCents)}
                     <span
                       className={`ml-1 font-sans text-sm font-normal ${top ? "text-white/70" : "text-housing-500"}`}
@@ -388,10 +372,10 @@ export default function HomePage() {
           <section
             id="industrial-service"
             aria-labelledby="industrial-service-title"
-            className="mt-12 scroll-mt-20 grid gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
+            className="mt-12 grid scroll-mt-20 gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
           >
             <div>
-              <h3 id="industrial-service-title" className="font-plate flex items-center gap-3 text-2xl font-bold">
+              <h3 id="industrial-service-title" className="flex items-center gap-3 text-2xl font-bold font-plate">
                 <Factory className="size-6 text-clearwater" aria-hidden />
                 Industrial service
               </h3>
@@ -399,7 +383,7 @@ export default function HomePage() {
                 For restaurants, offices, plants and property managers: one monthly contract per site covers the labor
                 for every filter there.
               </p>
-              <p className="font-plate mt-5 text-3xl font-bold tabular-nums">
+              <p className="mt-5 text-3xl font-bold font-plate tabular-nums">
                 {formatCents(INDUSTRIAL_SERVICE.monthlyCents)}
                 <span className="ml-1 font-sans text-sm font-normal text-housing-500">per site, per month</span>
               </p>

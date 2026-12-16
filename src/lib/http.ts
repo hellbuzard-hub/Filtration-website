@@ -51,7 +51,12 @@ export async function readJson<S extends z.ZodType>(
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, response: jsonError(400, "Invalid request", { issues: parsed.error.issues.slice(0, 5).map((i) => ({ path: i.path.join("."), message: i.message })) }) };
+    return {
+      ok: false,
+      response: jsonError(400, "Invalid request", {
+        issues: parsed.error.issues.slice(0, 5).map((i) => ({ path: i.path.join("."), message: i.message })),
+      }),
+    };
   }
   return { ok: true, data: parsed.data };
 }

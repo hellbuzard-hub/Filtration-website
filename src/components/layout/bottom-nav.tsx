@@ -7,8 +7,18 @@ import { House, RefreshCcw, Search, Store } from "lucide-react";
 const ITEMS = [
   { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
   { href: "/find", label: "Find", icon: Search, match: (p: string) => p.startsWith("/find") },
-  { href: "/shop", label: "Shop", icon: Store, match: (p: string) => p.startsWith("/shop") || p.startsWith("/products") },
-  { href: "/account/subscriptions", label: "My filters", icon: RefreshCcw, match: (p: string) => p.startsWith("/account") },
+  {
+    href: "/shop",
+    label: "Shop",
+    icon: Store,
+    match: (p: string) => p.startsWith("/shop") || p.startsWith("/products"),
+  },
+  {
+    href: "/account/subscriptions",
+    label: "My filters",
+    icon: RefreshCcw,
+    match: (p: string) => p.startsWith("/account"),
+  },
 ];
 
 export function BottomNav() {

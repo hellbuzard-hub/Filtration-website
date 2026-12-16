@@ -74,7 +74,7 @@ export const PLANS: readonly Plan[] = [
  * Industrial service is a monthly contract per business site, not a per-filter
  * choice: while it's on, every filter at the site is on this plan.
  */
-export const INDUSTRIAL_PLAN: Plan = {
+const INDUSTRIAL_PLAN: Plan = {
   id: "industrial",
   name: "Industrial service",
   method: "Site service",
