@@ -4,6 +4,7 @@ import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
 import { FindForm } from "@/components/layout/find-form";
 import { formatCents } from "@/lib/money";
 import { deliveryCharge, PLANS } from "@/lib/subscriptions/plans";
+import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
 const PLAN_ICON = { value: Truck, good: House, best: Wrench } as const;
 // Worked example on every plan card: one 20 × 25 × 1 MERV 11 at $10.99.
@@ -173,8 +174,8 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-            <Link href="/account/subscriptions" className="btn btn-ink mt-6 w-full">
-              Open the subscription hub
+            <Link href="/subscriptions/sample" className="btn btn-ink mt-6 w-full">
+              Try a sample subscription hub
             </Link>
           </aside>
         </div>
@@ -231,8 +232,9 @@ export default function HomePage() {
             })}
           </ol>
           <p className="mt-6 max-w-[70ch] text-sm text-housing-500">
-            Hand delivery and hand replacement are offered in local service areas, listed before launch. Best covers up
-            to four filters per visit; each one beyond that adds {formatCents(PLANS[2].extraUnitCents)} for installation.
+            Hand delivery and hand replacement are offered {SERVICE_AREA_TEXT}; enter your ZIP code when you add a location
+            to check. Everywhere else, filters ship on Value. Best covers up to four filters per visit; each one beyond that
+            adds {formatCents(PLANS[2].extraUnitCents)} for installation.
           </p>
         </div>
       </section>

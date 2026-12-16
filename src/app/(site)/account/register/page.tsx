@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AuthShell, FormSkeleton } from "@/components/account/auth-shell";
+import { RegisterForm } from "@/components/account/auth-forms";
+import { safeCallbackUrl } from "@/lib/safe-redirect";
+
+export const metadata: Metadata = { title: "Create account", robots: { index: false } };
+
+export default function RegisterPage({ searchParams }: PageProps<"/account/register">) {
+  return (
+    <AuthShell title="Create your account" subtitle="Save your filters by home or site and get replacements on schedule.">
+      <Suspense fallback={<FormSkeleton />}>
+        <Form searchParams={searchParams} />
+      </Suspense>
+    </AuthShell>
+  );
+}
+
+async function Form({ searchParams }: Pick<PageProps<"/account/register">, "searchParams">) {
+  const { callbackUrl } = await searchParams;
+  return <RegisterForm callbackUrl={safeCallbackUrl(callbackUrl)} />;
+}

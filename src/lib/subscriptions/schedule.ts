@@ -1,7 +1,7 @@
 // Pure scheduling rules for filter subscriptions. No I/O: shared by the hub UI
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
-import { isPlanId, type PlanId } from "./plans";
+import { isPlanId, planAllowed, type PlanId } from "./plans";
 
 export const DAY_MS = 86_400_000;
 /** Ship this many days before the filter is due, so the new one is on hand. */
@@ -36,6 +36,8 @@ export type Location = {
   address: string;
   kind: "home" | "business";
   poNumber?: string;
+  /** Inside the hand delivery and replacement area (decided by ZIP code). */
+  handService: boolean;
   filters: SubscribedFilter[];
 };
 
@@ -80,8 +82,21 @@ export type HubAction =
 
 export const MAX_QUANTITY = 500;
 
-/** Applies one customer action to a filter. Invalid input leaves it unchanged. */
-export function applyAction(f: SubscribedFilter, action: HubAction, today: string): SubscribedFilter {
+export type ActionContext = {
+  /** The filter's location is inside the hand delivery and replacement area. */
+  handService: boolean;
+};
+
+/**
+ * Applies one customer action to a filter. Invalid input leaves it unchanged.
+ * Without a context, in-person plans are refused (safe default).
+ */
+export function applyAction(
+  f: SubscribedFilter,
+  action: HubAction,
+  today: string,
+  ctx: ActionContext = { handService: false },
+): SubscribedFilter {
   if (action.id !== f.id) return f;
   switch (action.type) {
     case "skip":
@@ -103,7 +118,7 @@ export function applyAction(f: SubscribedFilter, action: HubAction, today: strin
         ? { ...f, quantity: action.quantity }
         : f;
     case "setPlan":
-      return isPlanId(action.plan) ? { ...f, plan: action.plan } : f;
+      return isPlanId(action.plan) && planAllowed(action.plan, ctx.handService) ? { ...f, plan: action.plan } : f;
   }
 }
 

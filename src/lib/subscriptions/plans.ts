@@ -21,6 +21,8 @@ export type Plan = {
   includedUnits: number;
   /** Per filter above includedUnits (installation labor). */
   extraUnitCents: number;
+  /** Needs a driver or technician, so only offered inside the service area. */
+  inPerson: boolean;
 };
 
 export const PLANS: readonly Plan[] = [
@@ -34,6 +36,7 @@ export const PLANS: readonly Plan[] = [
     visitFeeCents: 0,
     includedUnits: 0,
     extraUnitCents: 0,
+    inPerson: false,
   },
   {
     id: "good",
@@ -45,6 +48,7 @@ export const PLANS: readonly Plan[] = [
     visitFeeCents: 599,
     includedUnits: 0,
     extraUnitCents: 0,
+    inPerson: true,
   },
   {
     id: "best",
@@ -61,11 +65,15 @@ export const PLANS: readonly Plan[] = [
     visitFeeCents: 1999,
     includedUnits: 4,
     extraUnitCents: 250,
+    inPerson: true,
   },
 ];
 
 export const planById = (id: PlanId) => PLANS.find((p) => p.id === id)!;
 export const isPlanId = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
+
+/** Whether a location may use a plan. In-person plans need the service area. */
+export const planAllowed = (id: PlanId, handService: boolean) => handService || !planById(id).inPerson;
 
 export type Charge = { filtersCents: number; serviceCents: number; totalCents: number };
 

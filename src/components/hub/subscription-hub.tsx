@@ -1,6 +1,7 @@
 "use client";
 
-import { useReducer, useState } from "react";
+import { useReducer, useState, useTransition } from "react";
+import Link from "next/link";
 import { Building2, CalendarClock, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
@@ -17,10 +18,17 @@ import {
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
-import { deliveryCharge, planById, PLANS, type PlanId } from "@/lib/subscriptions/plans";
+import { deliveryCharge, planAllowed, planById, PLANS, type PlanId } from "@/lib/subscriptions/plans";
+import { SERVICE_AREA_TEXT } from "@/lib/service-area";
+import type { HubActionResult } from "@/app/(site)/account/subscriptions/actions";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-const dateFmtYear = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dateFmtYear = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
 
@@ -69,15 +77,30 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
   }
 }
 
-export function SubscriptionHub({ initial, today }: { initial: Location[]; today: string }) {
-  const [state, dispatch] = useReducer(
-    (s: State, action: HubAction): State => {
+type Change = { action: HubAction; result?: HubActionResult };
+
+export function SubscriptionHub({
+  initial,
+  initialLocationId,
+  today,
+  persist,
+}: {
+  initial: Location[];
+  initialLocationId?: string;
+  today: string;
+  /** Saves a change on the server. Without it (the sample preview) changes stay in the page. */
+  persist?: (action: HubAction) => Promise<HubActionResult>;
+}) {
+  const [state, apply] = useReducer(
+    (s: State, { action, result }: Change): State => {
+      if (result && !result.ok) return { ...s, notices: { ...s.notices, [action.id]: result.error } };
       let notice = "";
       const locations = s.locations.map((loc) => ({
         ...loc,
         filters: loc.filters.map((f) => {
-          const next = applyAction(f, action, today);
-          if (f.id === action.id) notice = describe(f, next, action, today);
+          if (f.id !== action.id) return f;
+          const next = result ? result.filter : applyAction(f, action, today, { handService: loc.handService });
+          notice = describe(f, next, action, today);
           return next;
         }),
       }));
@@ -85,8 +108,32 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
     },
     { locations: initial, notices: {} },
   );
-  const [activeId, setActiveId] = useState(initial[0]?.id);
+  const [pending, startTransition] = useTransition();
+  const dispatch = (action: HubAction) => {
+    if (!persist) return apply({ action });
+    startTransition(async () => {
+      const result = await persist(action).catch(
+        (): HubActionResult => ({ ok: false, error: "That change didn't save. Check your connection and try again." }),
+      );
+      apply({ action, result });
+    });
+  };
+  const [activeId, setActiveId] = useState(initialLocationId ?? initial[0]?.id);
   const active = state.locations.find((l) => l.id === activeId) ?? state.locations[0];
+
+  if (!active) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <h1 className="font-plate text-3xl font-bold">Your filters</h1>
+        <p className="mt-3 text-housing-500">
+          Add the home or site your filters are at, then add each filter to start getting replacements on schedule.
+        </p>
+        <Link href="/account/locations/new" className="btn btn-primary mt-6">
+          Add a location
+        </Link>
+      </div>
+    );
+  }
 
   const all = state.locations.flatMap((l) => l.filters);
   const shipments = upcomingShipments(state.locations);
@@ -110,10 +157,30 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
         </div>
       </div>
 
-      <p role="note" className="mt-6 rounded-panel border border-dashed border-housing-500/50 bg-white px-4 py-3 text-sm text-housing-700">
-        This is a preview with sample filters. Changes you make here aren&apos;t saved yet; real subscriptions arrive with
-        accounts and payments.
-      </p>
+      {persist ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/account/subscriptions/new" className="btn btn-primary text-sm">
+            Add a filter
+          </Link>
+          <Link href="/account/locations/new" className="btn btn-outline text-sm">
+            Add a location
+          </Link>
+          <Link href="/account" className="btn btn-outline text-sm">
+            Account
+          </Link>
+        </div>
+      ) : (
+        <p
+          role="note"
+          className="mt-6 rounded-panel border border-dashed border-housing-500/50 bg-white px-4 py-3 text-sm text-housing-700"
+        >
+          This is a sample with made-up filters. Changes you make here aren&apos;t saved.{" "}
+          <Link href="/account/register" className="font-semibold text-clearwater-600 underline underline-offset-2">
+            Create an account
+          </Link>{" "}
+          to set up your own.
+        </p>
+      )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Filters by location">
@@ -130,7 +197,9 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
                   aria-controls={`panel-${loc.id}`}
                   onClick={() => setActiveId(loc.id)}
                   className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${
-                    selected ? "border-clearwater text-housing" : "border-transparent text-housing-500 hover:text-housing"
+                    selected
+                      ? "border-clearwater text-housing"
+                      : "border-transparent text-housing-500 hover:text-housing"
                   }`}
                 >
                   <Icon className="size-4" aria-hidden />
@@ -144,12 +213,30 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
           <div role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`} className="pt-5">
             <p className="text-sm text-housing-500">{active.address}</p>
             {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
+            {!active.handService && (
+              <p className="mt-2 text-sm text-housing-500">
+                Hand delivery and replacement are offered {SERVICE_AREA_TEXT}. Filters here ship on the Value plan.
+              </p>
+            )}
+            {active.filters.length === 0 && (
+              <p className="mt-4 text-housing-500">
+                No filters here yet.{" "}
+                <Link
+                  href="/account/subscriptions/new"
+                  className="font-semibold text-clearwater-600 underline underline-offset-2"
+                >
+                  Add a filter
+                </Link>
+              </p>
+            )}
             <ul className="mt-4 space-y-4">
               {active.filters.map((f) => (
                 <FilterCard
                   key={f.id}
                   filter={f}
                   business={active.kind === "business"}
+                  handService={active.handService}
+                  busy={pending}
                   today={today}
                   notice={state.notices[f.id]}
                   dispatch={dispatch}
@@ -165,7 +252,9 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
               <Truck className="size-4 text-clearwater" aria-hidden /> Upcoming deliveries
             </h2>
             {shipments.length === 0 ? (
-              <p className="mt-3 text-sm text-housing-500">Nothing scheduled. Resume a filter to plan its next delivery.</p>
+              <p className="mt-3 text-sm text-housing-500">
+                Nothing scheduled. Resume a filter to plan its next delivery.
+              </p>
             ) : (
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
                 {shipments.slice(0, 6).map((s) => {
@@ -173,7 +262,10 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
                   const total = s.items.reduce((n, { filter }) => n + charge(filter).totalCents, 0);
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
-                      <span className="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full bg-clearwater ring-4 ring-white" aria-hidden />
+                      <span
+                        className="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full bg-clearwater ring-4 ring-white"
+                        aria-hidden
+                      />
                       <p className="text-sm font-semibold">
                         {s.date === today ? "Today" : fmt(s.date, today)}{" "}
                         <span className="font-normal text-housing-500">to {loc.name}</span>
@@ -209,9 +301,15 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
               <caption className="sr-only">Charge per delivery for each active filter</caption>
               <thead className="text-xs text-housing-500">
                 <tr>
-                  <th scope="col" className="pb-2 font-medium">Filter</th>
-                  <th scope="col" className="pb-2 font-medium">Plan</th>
-                  <th scope="col" className="pb-2 text-right font-medium">Per delivery</th>
+                  <th scope="col" className="pb-2 font-medium">
+                    Filter
+                  </th>
+                  <th scope="col" className="pb-2 font-medium">
+                    Plan
+                  </th>
+                  <th scope="col" className="pb-2 text-right font-medium">
+                    Per delivery
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -219,7 +317,9 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
                   .filter((f) => !f.paused)
                   .map((f) => (
                     <tr key={f.id} className="border-t border-line align-top">
-                      <th scope="row" className="py-2 pr-2 font-normal">{f.label}</th>
+                      <th scope="row" className="py-2 pr-2 font-normal">
+                        {f.label}
+                      </th>
                       <td className="py-2 pr-2">{planById(f.plan).name}</td>
                       <td className="py-2 text-right tabular-nums">{formatCents(charge(f).totalCents)}</td>
                     </tr>
@@ -247,12 +347,16 @@ export function SubscriptionHub({ initial, today }: { initial: Location[]; today
 function FilterCard({
   filter: f,
   business,
+  handService,
+  busy,
   today,
   notice,
   dispatch,
 }: {
   filter: SubscribedFilter;
   business: boolean;
+  handService: boolean;
+  busy: boolean;
   today: string;
   notice?: string;
   dispatch: (a: HubAction) => void;
@@ -270,7 +374,9 @@ function FilterCard({
   const intervalId = `interval-${f.id}`;
 
   return (
-    <li className={`rounded-panel border bg-white p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "opacity-80" : ""}`}>
+    <li
+      className={`rounded-panel border bg-white p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "opacity-80" : ""}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <h3 className="font-semibold">{f.label}</h3>
@@ -278,7 +384,9 @@ function FilterCard({
             {f.product}. Part {f.sku}
           </p>
         </div>
-        <p className={`text-sm font-semibold ${urgent ? "text-sediment-700" : f.paused ? "text-housing-500" : "text-housing"}`}>
+        <p
+          className={`text-sm font-semibold ${urgent ? "text-sediment-700" : f.paused ? "text-housing-500" : "text-housing"}`}
+        >
           {statusText}
         </p>
       </div>
@@ -356,12 +464,17 @@ function FilterCard({
           {PLANS.map((p, i) => {
             const c = charge(f, p.id);
             const checked = f.plan === p.id;
+            const allowed = planAllowed(p.id, handService);
             const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
             return (
               <label
                 key={p.id}
-                className={`relative flex cursor-pointer flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${
-                  checked ? "border-housing bg-housing text-white" : "border-line bg-white hover:border-housing-500"
+                className={`relative flex flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${
+                  checked
+                    ? "border-housing bg-housing text-white"
+                    : allowed
+                      ? "cursor-pointer border-line bg-white hover:border-housing-500"
+                      : "cursor-not-allowed border-dashed border-line bg-media text-housing-500"
                 }`}
               >
                 <input
@@ -369,6 +482,7 @@ function FilterCard({
                   name={`plan-${f.id}`}
                   value={p.id}
                   checked={checked}
+                  disabled={!allowed || busy}
                   onChange={() => dispatch({ type: "setPlan", id: f.id, plan: p.id })}
                   className="sr-only"
                 />
@@ -389,14 +503,19 @@ function FilterCard({
                   <Icon className="size-3.5" aria-hidden />
                   {p.method}
                 </span>
-                <span className="mt-1.5 font-medium tabular-nums">
-                  {formatCents(c.totalCents)}
-                  {c.serviceCents > 0 && (
-                    <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
-                      {" "}incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
-                    </span>
-                  )}
-                </span>
+                {!allowed ? (
+                  <span className="mt-1.5">Not offered at this address</span>
+                ) : (
+                  <span className="mt-1.5 font-medium tabular-nums">
+                    {formatCents(c.totalCents)}
+                    {c.serviceCents > 0 && (
+                      <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
+                        {" "}
+                        incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
+                      </span>
+                    )}
+                  </span>
+                )}
               </label>
             );
           })}
@@ -406,7 +525,12 @@ function FilterCard({
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {f.paused ? (
-          <button type="button" className="btn btn-primary min-h-9 text-sm" onClick={() => dispatch({ type: "resume", id: f.id })}>
+          <button
+            type="button"
+            disabled={busy}
+            className="btn btn-primary min-h-9 text-sm"
+            onClick={() => dispatch({ type: "resume", id: f.id })}
+          >
             <Play className="size-4" aria-hidden /> Resume
           </button>
         ) : (
@@ -414,16 +538,26 @@ function FilterCard({
             <button
               type="button"
               className="btn btn-primary min-h-9 text-sm"
-              disabled={f.nextShipOn === today}
+              disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
               {f.plan === "best" ? <Wrench className="size-4" aria-hidden /> : <Truck className="size-4" aria-hidden />}
               {SEND_LABEL[f.plan]}
             </button>
-            <button type="button" className="btn btn-outline min-h-9 text-sm" onClick={() => dispatch({ type: "skip", id: f.id })}>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn btn-outline min-h-9 text-sm"
+              onClick={() => dispatch({ type: "skip", id: f.id })}
+            >
               <SkipForward className="size-4" aria-hidden /> Skip next
             </button>
-            <button type="button" className="btn btn-outline min-h-9 text-sm" onClick={() => dispatch({ type: "pause", id: f.id })}>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn btn-outline min-h-9 text-sm"
+              onClick={() => dispatch({ type: "pause", id: f.id })}
+            >
               <Pause className="size-4" aria-hidden /> Pause
             </button>
           </>

@@ -129,7 +129,7 @@ Subscription price is 15% off the one-time price (the hub already uses this). Ai
 | Good | Hand delivered, old filter taken for recycling | 15% off | $5.99 per delivery |
 | Best | Hand replaced: technician installs and checks seals | 20% off | $19.99 per visit for up to 4 filters, then $2.50 each |
 
-Hand delivery and replacement need local drivers or technicians, so they launch only in chosen service areas. Before launch, check the fees against real labor and drive time (a visit that takes 30 minutes with travel must cover wages and vehicle cost from the $19.99 fee plus the filter margin).
+Hand delivery and replacement need local drivers or technicians, so for now they are offered only within 25 miles of Dayton or Springfield, Ohio (133 ZIP codes; see the README). Before launch, check the fees against real labor and drive time (a visit that takes 30 minutes with travel must cover wages and vehicle cost from the $19.99 fee plus the filter margin).
 
 **Margin rule.** Keep at least 40% gross margin at the subscription price after shipping. For a 1-inch MERV 11 that means a landed cost of no more than about $5.60. If quotes come in higher, raise the price or ship in larger packs rather than cutting the discount.
 
