@@ -1,0 +1,329 @@
+"use client";
+
+import { useReducer, useState } from "react";
+import { Building2, CalendarClock, House, Pause, Play, SkipForward, Truck } from "lucide-react";
+import { PleatMeter } from "@/components/brand/pleat-cartridge";
+import { formatCents } from "@/lib/money";
+import {
+  applyAction,
+  daysBetween,
+  dueOn,
+  INTERVAL_OPTIONS,
+  lifeUsed,
+  MAX_QUANTITY,
+  status,
+  SUBSCRIBE_DISCOUNT,
+  upcomingShipments,
+  type HubAction,
+  type Location,
+  type SubscribedFilter,
+} from "@/lib/subscriptions/schedule";
+
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const dateFmtYear = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const fmt = (iso: string, today: string) =>
+  (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
+
+const INTERVAL_LABEL: Record<number, string> = {
+  30: "Every month",
+  60: "Every 2 months",
+  90: "Every 3 months",
+  180: "Every 6 months",
+  270: "Every 9 months",
+  365: "Every year",
+  730: "Every 2 years",
+};
+
+const subPrice = (f: SubscribedFilter) => Math.round(f.unitPriceCents * (1 - SUBSCRIBE_DISCOUNT));
+
+type State = { locations: Location[]; notices: Record<string, string> };
+
+function describe(before: SubscribedFilter, after: SubscribedFilter, action: HubAction, today: string): string {
+  if (before === after) return "No change.";
+  switch (action.type) {
+    case "skip": {
+      const late = daysBetween(dueOn(after), after.nextShipOn!);
+      return late > 0
+        ? `Skipped. Next shipment ${fmt(after.nextShipOn!, today)}, ${late} days after this filter is due.`
+        : `Skipped. Next shipment ${fmt(after.nextShipOn!, today)}.`;
+    }
+    case "shipNow":
+      return "Shipping today. You'll get tracking by email.";
+    case "setInterval":
+      return `Now ${INTERVAL_LABEL[after.intervalDays].toLowerCase()}. Next shipment ${fmt(after.nextShipOn ?? today, today)}.`;
+    case "pause":
+      return "Paused. Nothing will ship until you resume.";
+    case "resume":
+      return `Resumed. Next shipment ${fmt(after.nextShipOn!, today)}.`;
+    case "setQuantity":
+      return `Quantity set to ${after.quantity}.`;
+  }
+}
+
+export function SubscriptionHub({ initial, today }: { initial: Location[]; today: string }) {
+  const [state, dispatch] = useReducer(
+    (s: State, action: HubAction): State => {
+      let notice = "";
+      const locations = s.locations.map((loc) => ({
+        ...loc,
+        filters: loc.filters.map((f) => {
+          const next = applyAction(f, action, today);
+          if (f.id === action.id) notice = describe(f, next, action, today);
+          return next;
+        }),
+      }));
+      return { locations, notices: { ...s.notices, [action.id]: notice } };
+    },
+    { locations: initial, notices: {} },
+  );
+  const [activeId, setActiveId] = useState(initial[0]?.id);
+  const active = state.locations.find((l) => l.id === activeId) ?? state.locations[0];
+
+  const all = state.locations.flatMap((l) => l.filters);
+  const shipments = upcomingShipments(state.locations);
+  const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-plate text-3xl font-bold sm:text-4xl">Your filters</h1>
+          <p className="mt-2 text-housing-500">
+            {all.length} filters at {state.locations.length} locations.{" "}
+            {needsAttention > 0 ? `${needsAttention} due within two weeks.` : "Nothing due in the next two weeks."}
+          </p>
+        </div>
+      </div>
+
+      <p role="note" className="mt-6 rounded-panel border border-dashed border-housing-500/50 bg-white px-4 py-3 text-sm text-housing-700">
+        This is a preview with sample filters. Changes you make here aren&apos;t saved yet; real subscriptions arrive with
+        accounts and payments.
+      </p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
+        <section aria-label="Filters by location">
+          <div role="tablist" aria-label="Locations" className="flex gap-2 overflow-x-auto border-b border-line">
+            {state.locations.map((loc) => {
+              const selected = loc.id === active.id;
+              const Icon = loc.kind === "home" ? House : Building2;
+              return (
+                <button
+                  key={loc.id}
+                  role="tab"
+                  id={`tab-${loc.id}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${loc.id}`}
+                  onClick={() => setActiveId(loc.id)}
+                  className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${
+                    selected ? "border-clearwater text-housing" : "border-transparent text-housing-500 hover:text-housing"
+                  }`}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {loc.name}
+                  <span className="rounded-full bg-media-deep px-2 text-xs">{loc.filters.length}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`} className="pt-5">
+            <p className="text-sm text-housing-500">{active.address}</p>
+            {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
+            <ul className="mt-4 space-y-4">
+              {active.filters.map((f) => (
+                <FilterCard
+                  key={f.id}
+                  filter={f}
+                  business={active.kind === "business"}
+                  today={today}
+                  notice={state.notices[f.id]}
+                  dispatch={dispatch}
+                />
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <aside className="space-y-6">
+          <section aria-labelledby="upcoming-title" className="rounded-panel border border-line bg-white p-5">
+            <h2 id="upcoming-title" className="flex items-center gap-2 font-semibold">
+              <Truck className="size-4 text-clearwater" aria-hidden /> Upcoming deliveries
+            </h2>
+            {shipments.length === 0 ? (
+              <p className="mt-3 text-sm text-housing-500">Nothing scheduled. Resume a filter to plan its next delivery.</p>
+            ) : (
+              <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
+                {shipments.slice(0, 6).map((s) => {
+                  const loc = state.locations.find((l) => l.id === s.locationId)!;
+                  const total = s.items.reduce((n, { filter }) => n + subPrice(filter) * filter.quantity, 0);
+                  return (
+                    <li key={`${s.date}-${s.locationId}`} className="relative">
+                      <span className="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full bg-clearwater ring-4 ring-white" aria-hidden />
+                      <p className="text-sm font-semibold">
+                        {s.date === today ? "Today" : fmt(s.date, today)}{" "}
+                        <span className="font-normal text-housing-500">to {loc.name}</span>
+                      </p>
+                      <ul className="mt-1 text-sm text-housing-500">
+                        {s.items.map(({ filter }) => (
+                          <li key={filter.id}>
+                            {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
+                            {filter.label}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-sm tabular-nums">{formatCents(total)}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+
+          <section aria-labelledby="billing-title" className="rounded-panel border border-line bg-white p-5 text-sm">
+            <h2 id="billing-title" className="font-semibold">
+              Billing
+            </h2>
+            <p className="mt-2 text-housing-500">
+              Each delivery is charged when it ships, at {Math.round(SUBSCRIBE_DISCOUNT * 100)}% off the one-time price. Card
+              details are handled by Stripe and never stored by PureFlow.
+            </p>
+            <button type="button" className="btn btn-outline mt-4 w-full" disabled>
+              Manage payment method
+            </button>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function FilterCard({
+  filter: f,
+  business,
+  today,
+  notice,
+  dispatch,
+}: {
+  filter: SubscribedFilter;
+  business: boolean;
+  today: string;
+  notice?: string;
+  dispatch: (a: HubAction) => void;
+}) {
+  const st = status(f, today);
+  const due = dueOn(f);
+  const left = daysBetween(today, due);
+  const statusText =
+    st === "paused"
+      ? "Paused"
+      : st === "overdue"
+        ? `Overdue by ${-left} day${left === -1 ? "" : "s"}`
+        : `Replace by ${fmt(due, today)}, ${left} day${left === 1 ? "" : "s"} left`;
+  const urgent = st === "overdue" || st === "due-soon";
+  const intervalId = `interval-${f.id}`;
+
+  return (
+    <li className={`rounded-panel border bg-white p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "opacity-80" : ""}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
+          <h3 className="font-semibold">{f.label}</h3>
+          <p className="mt-0.5 text-sm text-housing-500">
+            {f.product}. Part {f.sku}
+          </p>
+        </div>
+        <p className={`text-sm font-semibold ${urgent ? "text-sediment-700" : f.paused ? "text-housing-500" : "text-housing"}`}>
+          {statusText}
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <PleatMeter used={lifeUsed(f, today)} due={urgent} />
+        <p className="sr-only">{Math.round(lifeUsed(f, today) * 100)}% of service life used</p>
+      </div>
+
+      <div className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+        <div>
+          <label htmlFor={intervalId} className="block text-housing-500">
+            Schedule
+          </label>
+          <select
+            id={intervalId}
+            value={f.intervalDays}
+            onChange={(e) => dispatch({ type: "setInterval", id: f.id, intervalDays: Number(e.target.value) })}
+            className="mt-1 h-9 w-full rounded-field border border-line bg-white px-2 font-medium"
+          >
+            {INTERVAL_OPTIONS.map((d) => (
+              <option key={d} value={d}>
+                {INTERVAL_LABEL[d]}
+                {d === f.ratedDays ? " (rated)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <p className="text-housing-500">Next shipment</p>
+          <p className="mt-1 flex h-9 items-center gap-1.5 font-medium">
+            <CalendarClock className="size-4 text-housing-500" aria-hidden />
+            {f.nextShipOn ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
+          </p>
+        </div>
+        <div>
+          {business ? (
+            <>
+              <label htmlFor={`qty-${f.id}`} className="block text-housing-500">
+                Quantity per delivery
+              </label>
+              <input
+                id={`qty-${f.id}`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_QUANTITY}
+                defaultValue={f.quantity}
+                onBlur={(e) => dispatch({ type: "setQuantity", id: f.id, quantity: Number(e.target.value) })}
+                className="mt-1 h-9 w-28 rounded-field border border-line px-2 font-medium tabular-nums"
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-housing-500">Per delivery</p>
+              <p className="mt-1 flex h-9 items-center font-medium tabular-nums">
+                {f.quantity > 1 ? `${f.quantity} × ` : ""}
+                {formatCents(subPrice(f))}
+                <s className="ml-2 font-normal text-housing-500">{formatCents(f.unitPriceCents)}</s>
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        {f.paused ? (
+          <button type="button" className="btn btn-primary min-h-9 text-sm" onClick={() => dispatch({ type: "resume", id: f.id })}>
+            <Play className="size-4" aria-hidden /> Resume
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary min-h-9 text-sm"
+              disabled={f.nextShipOn === today}
+              onClick={() => dispatch({ type: "shipNow", id: f.id })}
+            >
+              <Truck className="size-4" aria-hidden /> Ship now
+            </button>
+            <button type="button" className="btn btn-outline min-h-9 text-sm" onClick={() => dispatch({ type: "skip", id: f.id })}>
+              <SkipForward className="size-4" aria-hidden /> Skip next
+            </button>
+            <button type="button" className="btn btn-outline min-h-9 text-sm" onClick={() => dispatch({ type: "pause", id: f.id })}>
+              <Pause className="size-4" aria-hidden /> Pause
+            </button>
+          </>
+        )}
+        <p role="status" aria-live="polite" className="ml-auto text-sm text-clearwater-600">
+          {notice}
+        </p>
+      </div>
+    </li>
+  );
+}
