@@ -149,7 +149,7 @@ npm run db:seed                # catalog, suppliers, admin and optional demo cus
 npm run dev
 ```
 
-Checks: `npm run check` runs lint, typecheck and unit tests. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL on every push, and seeds twice to prove the seed is idempotent.
+Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL on every push, and seeds twice to prove the seed is idempotent.
 
 `npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
 

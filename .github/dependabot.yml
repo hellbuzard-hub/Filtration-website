@@ -1,0 +1,24 @@
+# Weekly dependency update pull requests. Minor and patch updates are grouped
+# into one pull request per ecosystem; major versions are left for planned
+# upgrades (Next.js, React and Prisma majors change APIs).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

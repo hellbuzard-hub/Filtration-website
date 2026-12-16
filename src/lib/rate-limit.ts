@@ -47,7 +47,7 @@ function sweep(now: number) {
 export const LIMITS = {
   auth: { limit: 5, windowMs: 60_000 }, // 5 login/register attempts per minute
   checkout: { limit: 10, windowMs: 60_000 },
-  cartValidate: { limit: 60, windowMs: 60_000 },
+  cartPrice: { limit: 60, windowMs: 60_000 },
   // Subscription changes and account edits, per user.
   accountWrite: { limit: 60, windowMs: 60_000 },
 } as const;

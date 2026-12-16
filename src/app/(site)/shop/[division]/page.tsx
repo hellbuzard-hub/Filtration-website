@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Droplets, Factory, Wind } from "lucide-react";
+import { DIVISION_ICON } from "@/components/layout/division-icon";
 import { FindForm } from "@/components/layout/find-form";
 import { ProductCard } from "@/components/product/product-card";
 import { getDivisionProducts } from "@/lib/data/catalog";
 import { DIVISION_IDS, DIVISIONS, divisionById, isDivisionId, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
 import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
-
-const ICON = { air: Wind, water: Droplets, industrial: Factory } as const;
 
 export function generateStaticParams() {
   return DIVISION_IDS.map((division) => ({ division }));
@@ -27,7 +25,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
   if (!isDivisionId(division)) notFound();
   const d = divisionById(division);
   const products = await getDivisionProducts(division);
-  const Icon = ICON[division];
+  const Icon = DIVISION_ICON[division];
 
   return (
     <>

@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { Check, Droplets, Factory, House, Truck, Wind, Wrench } from "lucide-react";
+import { Check, Factory, House, Truck, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
 import { FindForm } from "@/components/layout/find-form";
+import { DIVISION_ICON } from "@/components/layout/division-icon";
+import { DIVISIONS, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
 import { deliveryCharge, INDUSTRIAL_SERVICE, PLANS } from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
@@ -31,62 +33,36 @@ const LOOKUPS = [
   },
 ];
 
-type Division = {
-  id: string;
-  name: string;
-  icon: LucideIcon;
-  summary: string;
-  lines: { name: string; detail: string }[];
+/** The product families in each division, as summarized on the home page. */
+const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
+  air: [
+    { name: "Furnace and AC filters", detail: "57 sizes, 1 to 5 in deep, MERV 8, 11 and 13" },
+    { name: "Commercial HVAC panels", detail: "2 and 4 in pleated panels for rooftop units and air handlers" },
+    { name: "Air purifier filters", detail: "HEPA and carbon sets for Levoit, Coway, Honeywell, Winix and Blueair" },
+  ],
+  water: [
+    { name: "Refrigerator water filters", detail: "23 part numbers for Whirlpool, GE, Samsung, LG and Frigidaire" },
+    {
+      name: "Whole-house sediment and carbon",
+      detail: "Big Blue 10 and 20 in: spun, pleated, string-wound, carbon block, catalytic",
+    },
+    {
+      name: "Reverse osmosis replacement kits",
+      detail: "3, 4 and 5-stage kits, complete kits with 50 to 100 GPD membranes",
+    },
+    {
+      name: "Under-sink, shower and pitcher",
+      detail: "Sediment and carbon cartridges, shower cartridges, pitcher 3-packs",
+    },
+    { name: "Commercial food service", detail: "Ice machine, coffee and steam oven cartridges, hood grease filters" },
+  ],
+  industrial: [
+    { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
+    { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
+    { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
+    { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
+  ],
 };
-
-/** The three divisions. Each line is a product family in the catalog. */
-const DIVISIONS: Division[] = [
-  {
-    id: "air",
-    name: "Air",
-    icon: Wind,
-    summary: "HVAC, furnace and commercial air",
-    lines: [
-      { name: "Furnace and AC filters", detail: "57 sizes, 1 to 5 in deep, MERV 8, 11 and 13" },
-      { name: "Commercial HVAC panels", detail: "2 and 4 in pleated panels for rooftop units and air handlers" },
-      { name: "Air purifier filters", detail: "HEPA and carbon sets for Levoit, Coway, Honeywell, Winix and Blueair" },
-    ],
-  },
-  {
-    id: "water",
-    name: "Water",
-    icon: Droplets,
-    summary: "Residential, commercial and food service",
-    lines: [
-      { name: "Refrigerator water filters", detail: "23 part numbers for Whirlpool, GE, Samsung, LG and Frigidaire" },
-      {
-        name: "Whole-house sediment and carbon",
-        detail: "Big Blue 10 and 20 in: spun, pleated, string-wound, carbon block, catalytic",
-      },
-      {
-        name: "Reverse osmosis replacement kits",
-        detail: "3, 4 and 5-stage kits, complete kits with 50 to 100 GPD membranes",
-      },
-      {
-        name: "Under-sink, shower and pitcher",
-        detail: "Sediment and carbon cartridges, shower cartridges, pitcher 3-packs",
-      },
-      { name: "Commercial food service", detail: "Ice machine, coffee and steam oven cartridges, hood grease filters" },
-    ],
-  },
-  {
-    id: "industrial",
-    name: "Industrial",
-    icon: Factory,
-    summary: "Hydraulic, oil and dust collection",
-    lines: [
-      { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
-      { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
-      { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
-      { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
-    ],
-  },
-];
 
 const CAPABILITIES: { spec: string; value: string }[] = [
   { spec: "Online sales", value: "Order any filter here, one time or on a subscription" },
@@ -182,31 +158,34 @@ export default function HomePage() {
           />
         </svg>
         <div className="mt-6 grid gap-px overflow-hidden rounded-panel border border-line bg-line lg:mt-0 lg:grid-cols-3">
-          {DIVISIONS.map(({ id, name, icon: Icon, summary, lines }) => (
-            <section
-              key={id}
-              id={id}
-              aria-labelledby={`${id}-title`}
-              className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7"
-            >
-              <Icon className="size-7 text-clearwater" aria-hidden />
-              <h3 id={`${id}-title`} className="mt-4 text-2xl font-bold font-plate">
-                {name}
-              </h3>
-              <p className="text-housing-500">{summary}</p>
-              <ul className="mt-6 mb-7 space-y-4 border-t border-line pt-5">
-                {lines.map((l) => (
-                  <li key={l.name}>
-                    <p className="font-semibold">{l.name}</p>
-                    <p className="mt-0.5 text-sm text-housing-500">{l.detail}</p>
-                  </li>
-                ))}
-              </ul>
-              <Link href={`/shop/${id}`} className="mt-auto btn w-full btn-outline">
-                Shop {name.toLowerCase()} filters
-              </Link>
-            </section>
-          ))}
+          {DIVISIONS.map(({ id, name, summary }) => {
+            const Icon = DIVISION_ICON[id];
+            return (
+              <section
+                key={id}
+                id={id}
+                aria-labelledby={`${id}-title`}
+                className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7"
+              >
+                <Icon className="size-7 text-clearwater" aria-hidden />
+                <h3 id={`${id}-title`} className="mt-4 text-2xl font-bold font-plate">
+                  {name}
+                </h3>
+                <p className="text-housing-500">{summary}</p>
+                <ul className="mt-6 mb-7 space-y-4 border-t border-line pt-5">
+                  {DIVISION_LINES[id].map((l) => (
+                    <li key={l.name}>
+                      <p className="font-semibold">{l.name}</p>
+                      <p className="mt-0.5 text-sm text-housing-500">{l.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+                <Link href={`/shop/${id}`} className="mt-auto btn w-full btn-outline">
+                  Shop {name.toLowerCase()} filters
+                </Link>
+              </section>
+            );
+          })}
         </div>
       </section>
 

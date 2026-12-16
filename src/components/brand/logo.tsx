@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /** Cartridge in cross-section: four clean pleats and one loaded one. */
-export function LogoMark({ className = "size-8" }: { className?: string }) {
+function LogoMark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <rect x="2" y="5" width="28" height="22" rx="4" fill="#0e2a33" />

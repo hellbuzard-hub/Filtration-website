@@ -84,7 +84,7 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
 
 // ─────────── external store ───────────
 
-export const EMPTY: CartLine[] = [];
+const EMPTY: CartLine[] = [];
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; lines: CartLine[] } = { raw: null, lines: EMPTY };
 let memory: CartLine[] | null = null; // when localStorage is unavailable

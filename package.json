@@ -1,6 +1,7 @@
 {
   "name": "pureflow-filtration",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "description": "PureFlow Filtration storefront and filter subscription service",
   "private": true,
   "scripts": {
     "postinstall": "prisma generate",

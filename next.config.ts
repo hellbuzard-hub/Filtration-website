@@ -11,7 +11,7 @@ const isHttps = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
  * - Payments use hosted Stripe Checkout (a redirect), so no Stripe JS or iframes
  *   are loaded on our origin; checkout.stripe.com is only allowed as a
  *   navigation/form target.
- * - Product images are self-hosted (/public) — no third-party image hosts.
+ * - Images are served from this origin only: no third-party image hosts.
  * - 'unsafe-inline' for scripts is needed by Next's inline bootstrap when pages
  *   are statically rendered. Combined with SRI hashes on every bundled script
  *   (experimental.sri) and no third-party script origins, the remaining attack

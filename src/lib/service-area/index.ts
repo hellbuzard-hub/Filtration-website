@@ -1,6 +1,4 @@
-import { SERVICE_CENTERS, SERVICE_RADIUS_MILES, SERVICE_ZIPS } from "./zips";
-
-export { SERVICE_CENTERS, SERVICE_RADIUS_MILES };
+import { SERVICE_RADIUS_MILES, SERVICE_ZIPS } from "./zips";
 
 /** Plain-words description of where hand delivery and replacement run. */
 export const SERVICE_AREA_TEXT = `within ${SERVICE_RADIUS_MILES} miles of Dayton or Springfield, Ohio`;

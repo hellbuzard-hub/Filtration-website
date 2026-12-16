@@ -11,7 +11,7 @@ import { isSameOrigin, jsonError, limitByIp, readJson, tooManyRequests } from "@
  */
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return jsonError(403, "Forbidden");
-  const rl = limitByIp(req, "cart-price", LIMITS.cartValidate);
+  const rl = limitByIp(req, "cart-price", LIMITS.cartPrice);
   if (!rl.ok) return tooManyRequests(rl);
 
   const body = await readJson(req, cartRequestSchema);

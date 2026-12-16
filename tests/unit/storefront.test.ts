@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applianceHint, parseQuery } from "@/lib/catalog/query";
-import { placeCategory, ratedLifeText, CATEGORY_IDS } from "@/lib/catalog/divisions";
+import { placeCategory, CATEGORY_IDS } from "@/lib/catalog/divisions";
+import { intervalLabel, intervalText } from "@/lib/subscriptions/schedule";
 import { cartRequestSchema, MAX_LINE_QTY, normalizeItems, unitPriceCents } from "@/lib/cart/pricing";
 import { cartReducer, type CartLine } from "@/components/cart/cart-store";
 
@@ -45,10 +46,11 @@ test("refrigerator model numbers hint at the brand, part numbers don't", () => {
 
 test("every category belongs to a division, and rated life reads naturally", () => {
   for (const c of CATEGORY_IDS) assert.ok(placeCategory(c), c);
-  assert.equal(ratedLifeText(90), "every 3 months");
-  assert.equal(ratedLifeText(180), "every 6 months");
-  assert.equal(ratedLifeText(365), "every year");
-  assert.equal(ratedLifeText(730), "every 2 years");
+  assert.equal(intervalText(90), "every 3 months");
+  assert.equal(intervalText(180), "every 6 months");
+  assert.equal(intervalText(365), "every year");
+  assert.equal(intervalText(730), "every 2 years");
+  assert.equal(intervalLabel(270), "Every 9 months");
 });
 
 test("subscriptions take the Value discount; one-time pays list", () => {

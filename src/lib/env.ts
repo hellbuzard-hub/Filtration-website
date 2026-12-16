@@ -13,8 +13,6 @@ const serverSchema = z.object({
   STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
   NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
-  FREE_SHIPPING_THRESHOLD_CENTS: z.coerce.number().int().nonnegative().default(5000),
-  FLAT_SHIPPING_CENTS: z.coerce.number().int().nonnegative().default(699),
 });
 
 type ServerEnv = z.infer<typeof serverSchema>;

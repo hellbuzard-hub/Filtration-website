@@ -7,7 +7,7 @@ import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from "@/components/cart/cart-provider";
 import { formatCents } from "@/lib/money";
 import { MAX_LINE_QTY, SUBSCRIBE_DISCOUNT, unitPriceCents, type PurchaseMode } from "@/lib/cart/pricing";
-import { ratedLifeText } from "@/lib/catalog/divisions";
+import { intervalText } from "@/lib/subscriptions/schedule";
 import { airSku, FORMAT_LABEL } from "@/lib/catalog/sku";
 import type { VariantView } from "@/lib/data/catalog";
 
@@ -45,7 +45,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
   const once = v.priceCents;
   const sub = unitPriceCents(v.priceCents, "subscribe");
   const unit = mode === "subscribe" ? sub : once;
-  const every = ratedLifeText(product.ratedDays);
+  const every = intervalText(product.ratedDays);
 
   const specs: [string, string][] = [
     ...(v.widthIn ? [["Nominal size", `${v.widthIn} × ${v.heightIn} × ${v.depthIn} in`] as [string, string]] : []),

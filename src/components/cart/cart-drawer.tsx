@@ -7,7 +7,7 @@ import { useCart } from "./cart-provider";
 import { dispatch, getSnapshot } from "./cart-store";
 import { formatCents } from "@/lib/money";
 import { MAX_LINE_QTY, unitPriceCents, type PricedCart, type PurchaseMode } from "@/lib/cart/pricing";
-import { ratedLifeText } from "@/lib/catalog/divisions";
+import { intervalText } from "@/lib/subscriptions/schedule";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
 /** Slide-in cart built on <dialog>: focus trap, Esc and inert page come with it. */
@@ -153,7 +153,7 @@ export function CartDrawer() {
                             checked={l.mode === m}
                             onChange={() => setMode(m)}
                           />
-                          {m === "once" ? "One time" : `Subscribe, ${ratedLifeText(l.intervalDays)}`}
+                          {m === "once" ? "One time" : `Subscribe, ${intervalText(l.intervalDays)}`}
                         </label>
                       ))}
                     </div>

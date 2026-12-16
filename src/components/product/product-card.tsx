@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
 import { unitPriceCents } from "@/lib/cart/pricing";
-import { ratedLifeText } from "@/lib/catalog/divisions";
+import { intervalText } from "@/lib/subscriptions/schedule";
 import type { ProductSummary } from "@/lib/data/catalog";
 
 export function ProductCard({
@@ -28,7 +28,7 @@ export function ProductCard({
     >
       <span className="text-sm text-housing-500 font-condensed">{detail ?? product.spec}</span>
       <span className="mt-1 leading-snug font-semibold group-hover:underline">{product.name}</span>
-      <span className="mt-1 mb-5 text-sm text-housing-500">Replace {ratedLifeText(product.ratedDays)}</span>
+      <span className="mt-1 mb-5 text-sm text-housing-500">Replace {intervalText(product.ratedDays)}</span>
       <span className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
         <span className="text-sm text-housing-500">
           {from}

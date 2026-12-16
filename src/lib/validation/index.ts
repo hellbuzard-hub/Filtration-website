@@ -3,13 +3,6 @@
 import { z } from "zod";
 // ─────────── primitives ───────────
 
-/**
- * A path on this site such as `/products/x-1.svg`. Rejects `//host/...`
- * (protocol-relative, i.e. another origin), `..` segments, schemes and
- * anything outside a conservative character set.
- */
-export const isSameOriginPath = (s: string) => /^\/(?!\/)[\w\-./]+$/.test(s) && !s.includes("..");
-
 /** cuid-style ids produced by Prisma @default(cuid()). */
 export const idSchema = z
   .string()
@@ -131,7 +124,7 @@ export const locationSchema = z.object({
 });
 
 /** yyyy-mm-dd, a real date, not in the future and at most 5 years back. */
-export const pastDaySchema = (today: string) =>
+const pastDaySchema = (today: string) =>
   z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date")

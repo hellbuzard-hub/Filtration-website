@@ -10,6 +10,8 @@ import {
   daysBetween,
   dueOn,
   INTERVAL_OPTIONS,
+  intervalLabel,
+  intervalText,
   lifeUsed,
   MAX_QUANTITY,
   setIndustrialService,
@@ -40,16 +42,6 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 });
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
-
-const INTERVAL_LABEL: Record<number, string> = {
-  30: "Every month",
-  60: "Every 2 months",
-  90: "Every 3 months",
-  180: "Every 6 months",
-  270: "Every 9 months",
-  365: "Every year",
-  730: "Every 2 years",
-};
 
 const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
 
@@ -82,7 +74,7 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
         ? "Shipping today. You'll get tracking by email."
         : "Requested for today. We'll text you a time window within the hour.";
     case "setInterval":
-      return `Now ${INTERVAL_LABEL[after.intervalDays].toLowerCase()}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
+      return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
       return "Paused. Nothing will be sent until you resume.";
     case "resume":
@@ -487,7 +479,7 @@ function FilterCard({
           >
             {INTERVAL_OPTIONS.map((d) => (
               <option key={d} value={d}>
-                {INTERVAL_LABEL[d]}
+                {intervalLabel(d)}
                 {d === f.ratedDays ? " (rated)" : ""}
               </option>
             ))}

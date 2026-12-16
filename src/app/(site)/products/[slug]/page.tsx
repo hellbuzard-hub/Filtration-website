@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 import { PurchasePanel, PurchasePanelWithParams } from "@/components/product/purchase-panel";
 import { getActiveProductSlugs, getAirLines, getProduct } from "@/lib/data/catalog";
-import { placeCategory, ratedLifeText } from "@/lib/catalog/divisions";
+import { placeCategory } from "@/lib/catalog/divisions";
+import { intervalLabel } from "@/lib/subscriptions/schedule";
 import { slugSchema } from "@/lib/validation";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
@@ -71,8 +72,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             <div className={p.fits.length === 0 ? "sm:col-span-2" : undefined}>
               <dt className="font-semibold">Replace</dt>
               <dd className="mt-1 text-housing-700">
-                {ratedLifeText(p.ratedDays)[0].toUpperCase() + ratedLifeText(p.ratedDays).slice(1)}, the
-                manufacturer&apos;s rating. On a subscription you can change the interval any time.
+                {intervalLabel(p.ratedDays)}, the manufacturer&apos;s rating. On a subscription you can change the
+                interval any time.
               </dd>
             </div>
             {p.fits.length > 0 && (
