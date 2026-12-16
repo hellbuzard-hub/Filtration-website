@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveryCharge, PLANS, isPlanId } from "@/lib/subscriptions/plans";
+import { deliveryCharge, PLANS, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
 import { inServiceArea } from "@/lib/service-area";
-import { addDays, applyAction, type SubscribedFilter } from "@/lib/subscriptions/schedule";
+import { addDays, applyAction, setIndustrialService, type Location, type SubscribedFilter } from "@/lib/subscriptions/schedule";
 
 test("plans step up in price and service, Value to Best", () => {
   assert.deepEqual(PLANS.map((p) => p.id), ["value", "good", "best"]);
@@ -63,4 +63,28 @@ test("service area: 25 miles of Dayton or Springfield, Ohio, by ZIP", () => {
   assert.equal(inServiceArea(""), false);
   assert.equal(inServiceArea("4540"), false);
   assert.equal(inServiceArea(null), false);
+});
+
+test("Industrial service: 25% off, no fees, only at business sites in the area", () => {
+  assert.deepEqual(deliveryCharge(1000, 10, "industrial"), { filtersCents: 7500, serviceCents: 0, totalCents: 7500 });
+  // At an industrial site every filter is on the industrial plan and nothing else.
+  for (const id of ["value", "good", "best"] as const) assert.equal(planAllowed(id, { handService: true, industrial: true }), false);
+  assert.equal(planAllowed("industrial", { handService: true, industrial: true }), true);
+  // Nobody picks industrial per filter.
+  assert.equal(planAllowed("industrial", { handService: true }), false);
+
+  const f: SubscribedFilter = {
+    id: "a", label: "Ice machine", product: "i2000", sku: "X", quantity: 1, unitPriceCents: 11999,
+    ratedDays: 180, intervalDays: 180, installedOn: "2026-12-01", nextShipOn: "2027-05-23", paused: false, plan: "best",
+  };
+  const site: Location = { id: "s", name: "Diner", address: "", kind: "business", handService: true, filters: [f] };
+  const on = setIndustrialService(site, true);
+  assert.equal(on.industrialService, true);
+  assert.equal(on.filters[0].plan, "industrial");
+  const off = setIndustrialService(on, false);
+  assert.equal(off.filters[0].plan, "value");
+  assert.equal(setIndustrialService({ ...site, kind: "home" }, true).industrialService, undefined, "homes can't");
+  assert.equal(setIndustrialService({ ...site, handService: false }, true).industrialService, undefined, "outside area can't");
+  // A forged per-filter plan change can't leave industrial while the contract is on.
+  assert.equal(applyAction(on.filters[0], { type: "setPlan", id: "a", plan: "value" }, "2026-12-16", { handService: true, industrial: true }), on.filters[0]);
 });

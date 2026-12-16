@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, House, RefreshCcw, Search } from "lucide-react";
+import { Factory, House, RefreshCcw, Search } from "lucide-react";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
   { href: "/find", label: "Find", icon: Search, match: (p: string) => p.startsWith("/find") },
-  { href: "/#business", label: "Business", icon: Building2, match: () => false },
+  { href: "/#industrial", label: "Industrial", icon: Factory, match: () => false },
   { href: "/account/subscriptions", label: "My filters", icon: RefreshCcw, match: (p: string) => p.startsWith("/account") },
 ];
 

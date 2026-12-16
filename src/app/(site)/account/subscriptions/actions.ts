@@ -5,10 +5,19 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { inServiceArea } from "@/lib/service-area";
-import { applyAction, defaultShipOn, INTERVAL_OPTIONS, isoDay, MAX_QUANTITY, type SubscribedFilter } from "@/lib/subscriptions/schedule";
-import { PLAN_IDS, planAllowed } from "@/lib/subscriptions/plans";
-import { PLAN_TO_DB, subscriptionSelect, toDbDate, toHubFilter } from "@/lib/data/subscriptions";
+import { inServiceArea, SERVICE_AREA_TEXT } from "@/lib/service-area";
+import {
+  applyAction,
+  defaultShipOn,
+  INTERVAL_OPTIONS,
+  isoDay,
+  MAX_QUANTITY,
+  setIndustrialService,
+  type Location,
+  type SubscribedFilter,
+} from "@/lib/subscriptions/schedule";
+import { industrialServiceAvailable, INDUSTRIAL_SERVICE, PLAN_IDS, planAllowed } from "@/lib/subscriptions/plans";
+import { loadHub, PLAN_TO_DB, subscriptionSelect, toDbDate, toHubFilter } from "@/lib/data/subscriptions";
 import { idSchema, newSubscriptionSchema } from "@/lib/validation";
 
 // Every hub button posts here. The input is untrusted: validate its shape,
@@ -45,18 +54,23 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
   // Ownership check in the query itself: another customer's id finds nothing.
   const row = await db().subscription.findFirst({
     where: { id: action.id, location: { userId: session.user.id }, status: { in: ["ACTIVE", "PAUSED"] } },
-    select: { ...subscriptionSelect, location: { select: { postalCode: true } } },
+    select: { ...subscriptionSelect, location: { select: { postalCode: true, industrialService: true } } },
   });
   if (!row) return { ok: false, error: "We couldn't find that filter on your account." };
 
-  const handService = inServiceArea(row.location.postalCode);
-  if (action.type === "setPlan" && !planAllowed(action.plan, handService)) {
-    return { ok: false, error: "Hand delivery and replacement aren't offered at this address yet." };
+  const ctx = { handService: inServiceArea(row.location.postalCode), industrial: row.location.industrialService };
+  if (action.type === "setPlan" && !planAllowed(action.plan, ctx)) {
+    return {
+      ok: false,
+      error: ctx.industrial
+        ? "Filters at this site are covered by Industrial service. End the service to choose plans per filter."
+        : "That plan isn't offered at this address.",
+    };
   }
 
   const before = toHubFilter(row);
   const today = isoDay(Date.now());
-  const after = applyAction(before, action, today, { handService });
+  const after = applyAction(before, action, today, ctx);
   if (after === before) return { ok: true, filter: before };
 
   const saved = await db().subscription.update({
@@ -105,14 +119,16 @@ export async function createSubscription(_prev: NewSubscriptionState, formData: 
   }
   const location = await db().location.findFirst({
     where: { id: input.locationId, userId: session.user.id },
-    select: { id: true, postalCode: true, _count: { select: { subscriptions: true } } },
+    select: { id: true, postalCode: true, industrialService: true, _count: { select: { subscriptions: true } } },
   });
   if (!location) return { fieldErrors: { locationId: ["Choose one of your locations"] } };
   if (location._count.subscriptions >= MAX_PER_LOCATION) {
     return { error: `A location can have up to ${MAX_PER_LOCATION} filters. Contact us to add more.` };
   }
-  if (!planAllowed(input.plan, inServiceArea(location.postalCode))) {
-    return { fieldErrors: { plan: ["Hand delivery and replacement aren't offered at this address yet"] } };
+  // Industrial service sites put every filter on the industrial plan, whatever was sent.
+  const plan = location.industrialService ? "industrial" : input.plan;
+  if (!planAllowed(plan, { handService: inServiceArea(location.postalCode), industrial: location.industrialService })) {
+    return { fieldErrors: { plan: ["That plan isn't offered at this address"] } };
   }
   const variant = await db().variant.findFirst({
     where: { id: input.variantId, active: true, product: { active: true } },
@@ -126,11 +142,48 @@ export async function createSubscription(_prev: NewSubscriptionState, formData: 
       variantId: variant.id,
       label: input.label,
       quantity: input.quantity,
-      plan: PLAN_TO_DB[input.plan],
+      plan: PLAN_TO_DB[plan],
       intervalDays: input.intervalDays,
       installedOn: toDbDate(input.installedOn),
       nextShipOn: toDbDate(defaultShipOn(input, today)),
     },
   });
   redirect(`/account/subscriptions?location=${location.id}`);
+}
+
+// ─────────── Industrial service ───────────
+
+export type ServiceActionResult = { ok: true; location: Location } | { ok: false; error: string };
+
+/** Starts or ends a business location's Industrial service contract. */
+export async function updateIndustrialService(input: unknown): Promise<ServiceActionResult> {
+  const session = await auth();
+  if (!session?.user) return { ok: false, error: "Your session ended. Sign in again to make changes." };
+  if (!rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite).ok) {
+    return { ok: false, error: "Too many changes at once. Wait a minute and try again." };
+  }
+  const parsed = z.object({ locationId: idSchema, on: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That change isn't valid." };
+  const { locationId, on } = parsed.data;
+
+  const [loc] = await loadHub(session.user.id, locationId);
+  if (!loc) return { ok: false, error: "We couldn't find that location on your account." };
+  if (on && !industrialServiceAvailable(loc)) {
+    return { ok: false, error: `Industrial service is for business locations ${SERVICE_AREA_TEXT}.` };
+  }
+  if (on && loc.filters.reduce((n, f) => n + f.quantity, 0) > INDUSTRIAL_SERVICE.maxFilters) {
+    return { ok: false, error: "This site is larger than our standard contract. Contact us for a quote." };
+  }
+  const next = setIndustrialService(loc, on);
+  if (next === loc) return { ok: true, location: loc };
+
+  await db().$transaction([
+    db().location.update({ where: { id: loc.id }, data: { industrialService: on } }),
+    db().subscription.updateMany({
+      where: { locationId: loc.id, status: { in: ["ACTIVE", "PAUSED"] } },
+      data: { plan: on ? "INDUSTRIAL" : "VALUE" },
+    }),
+  ]);
+  const [saved] = await loadHub(session.user.id, loc.id);
+  return { ok: true, location: saved };
 }

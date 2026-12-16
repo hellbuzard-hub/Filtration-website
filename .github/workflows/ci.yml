@@ -16,20 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: pureflow
-          POSTGRES_PASSWORD: pureflow
-          POSTGRES_DB: pureflow
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U pureflow"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     # Throwaway values for an isolated CI database. No repository secrets are used.
     env:
       DATABASE_URL: postgresql://pureflow:pureflow@localhost:5432/pureflow
@@ -47,6 +33,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      # The runner image ships PostgreSQL; using it avoids pulling a Docker image.
+      - name: Start PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          for i in $(seq 1 30); do pg_isready -h localhost && break; sleep 1; done
+          sudo -u postgres psql -c "CREATE USER pureflow WITH PASSWORD 'pureflow' CREATEDB;"
+          sudo -u postgres createdb -O pureflow pureflow
 
       - name: Generate a per-run AUTH_SECRET
         run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"

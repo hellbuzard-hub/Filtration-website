@@ -3,7 +3,7 @@
 // will price deliveries with the same function once billing is live (step 4).
 // Prices are proposals until supplier quotes and local labor costs are in.
 
-export const PLAN_IDS = ["value", "good", "best"] as const;
+export const PLAN_IDS = ["value", "good", "best", "industrial"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
 export type Plan = {
@@ -25,6 +25,7 @@ export type Plan = {
   inPerson: boolean;
 };
 
+/** The three plans a customer picks per filter, cheapest first. */
 export const PLANS: readonly Plan[] = [
   {
     id: "value",
@@ -69,11 +70,59 @@ export const PLANS: readonly Plan[] = [
   },
 ];
 
-export const planById = (id: PlanId) => PLANS.find((p) => p.id === id)!;
+/**
+ * Industrial service is a monthly contract per business site, not a per-filter
+ * choice: while it's on, every filter at the site is on this plan.
+ */
+export const INDUSTRIAL_PLAN: Plan = {
+  id: "industrial",
+  name: "Industrial service",
+  method: "Site service",
+  summary: "A technician replaces it on schedule with every other filter at this site.",
+  includes: [],
+  discount: 0.25,
+  visitFeeCents: 0,
+  includedUnits: 0,
+  extraUnitCents: 0,
+  inPerson: true,
+};
+
+export const INDUSTRIAL_SERVICE = {
+  monthlyCents: 14900,
+  /** Larger sites are quoted. */
+  maxFilters: 150,
+  includes: [
+    "A technician replaces every filter at the site on schedule, in one visit where dates line up",
+    "25% off every filter, with no visit or installation fees",
+    "Kitchen hood grease filters swapped on your schedule",
+    "Service log for each visit, for inspections and audits",
+    "Next-business-day visit when something fails between visits",
+  ],
+} as const;
+
+export const planById = (id: PlanId) => (id === "industrial" ? INDUSTRIAL_PLAN : PLANS.find((p) => p.id === id)!);
 export const isPlanId = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
 
-/** Whether a location may use a plan. In-person plans need the service area. */
-export const planAllowed = (id: PlanId, handService: boolean) => handService || !planById(id).inPerson;
+export type PlanContext = {
+  /** The location is inside the hand delivery and replacement area. */
+  handService: boolean;
+  /** The location has an Industrial service contract. */
+  industrial?: boolean;
+};
+
+/**
+ * Whether a filter at a location may use a plan. Industrial sites use only the
+ * industrial plan; elsewhere in-person plans need the service area.
+ */
+export function planAllowed(id: PlanId, ctx: PlanContext) {
+  if (ctx.industrial) return id === "industrial";
+  if (id === "industrial") return false;
+  return ctx.handService || !planById(id).inPerson;
+}
+
+/** Industrial service can be added to business locations inside the service area. */
+export const industrialServiceAvailable = (loc: { kind: "home" | "business"; handService: boolean }) =>
+  loc.kind === "business" && loc.handService;
 
 export type Charge = { filtersCents: number; serviceCents: number; totalCents: number };
 

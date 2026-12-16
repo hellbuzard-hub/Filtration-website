@@ -50,6 +50,9 @@ model Location {
   region      String       @db.VarChar(2) // US state code
   postalCode  String       @db.VarChar(10)
   poNumber    String? // business locations only
+  /// Monthly Industrial service contract: technicians replace every filter here.
+  /// Business locations inside the service area only.
+  industrialService Boolean @default(false)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -69,6 +72,10 @@ enum Category {
   SHOWER
   PITCHER
   PURIFIER // air purifier filter sets
+  FOODSERVICE // ice machine, coffee, steam oven cartridges and hood grease filters
+  HYDRAULIC // hydraulic filters
+  LUBE_OIL // lube and compressor oil filters
+  DUST_COLLECTION // dust collector cartridges and bags
 }
 
 /// A product line, e.g. "Pleated air filter, MERV 11" or "Refrigerator
@@ -179,6 +186,7 @@ enum Plan {
   VALUE // shipped
   GOOD // hand delivered
   BEST // hand replaced by a technician
+  INDUSTRIAL // covered by the location's Industrial service contract
 }
 
 enum SubscriptionStatus {

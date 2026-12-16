@@ -8,7 +8,7 @@ import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { deliveryCharge, planAllowed, PLANS, type PlanId } from "@/lib/subscriptions/plans";
 import { INTERVAL_OPTIONS } from "@/lib/subscriptions/schedule";
 
-export type PickerLocation = { id: string; name: string; handService: boolean };
+export type PickerLocation = { id: string; name: string; handService: boolean; industrial: boolean };
 export type PickerProduct = {
   id: string;
   name: string;
@@ -25,6 +25,10 @@ const CATEGORY_LABEL: Record<string, string> = {
   SHOWER: "Shower filters",
   PITCHER: "Pitcher filters",
   PURIFIER: "Air purifier filters",
+  FOODSERVICE: "Commercial food service",
+  HYDRAULIC: "Hydraulic filters",
+  LUBE_OIL: "Lube and compressor oil filters",
+  DUST_COLLECTION: "Dust collection",
 };
 
 const INTERVAL_LABEL: Record<number, string> = {
@@ -86,13 +90,17 @@ export function NewSubscriptionForm({
   }, [products]);
 
   const handService = !!location?.handService;
-  const effectivePlan = planAllowed(plan, handService) ? plan : "value";
+  const industrial = !!location?.industrial;
+  const effectivePlan = planAllowed(plan, { handService }) ? plan : "value";
   const safeQty = Number.isInteger(quantity) && quantity >= 1 && quantity <= 500 ? quantity : 1;
 
   return (
     <form action={action} className="space-y-5">
       {state.error && (
-        <p role="alert" className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert">
+        <p
+          role="alert"
+          className="rounded-field border border-alert/40 bg-alert/5 px-4 py-3 text-sm font-medium text-alert"
+        >
           {state.error}
         </p>
       )}
@@ -243,50 +251,64 @@ export function NewSubscriptionForm({
         </div>
       </div>
 
-      <fieldset>
-        <legend className="text-sm font-semibold">Plan</legend>
-        <div className="mt-1 grid gap-2 sm:grid-cols-3">
-          {PLANS.map((p) => {
-            const allowed = planAllowed(p.id, handService);
-            const checked = effectivePlan === p.id;
-            return (
-              <label
-                key={p.id}
-                className={`flex flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-clearwater ${
-                  checked
-                    ? "border-housing bg-housing text-white"
-                    : allowed
-                      ? "cursor-pointer border-line bg-white"
-                      : "cursor-not-allowed border-dashed border-line bg-media text-housing-500"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="plan"
-                  value={p.id}
-                  checked={checked}
-                  disabled={!allowed}
-                  onChange={() => setPlan(p.id)}
-                  className="sr-only"
-                />
-                <span className="font-semibold">{p.name}</span>
-                <span className={checked ? "text-white/80" : "text-housing-500"}>{p.method}</span>
-                <span className="mt-1 tabular-nums">
-                  {!allowed
-                    ? "Not offered here"
-                    : variant
-                      ? `${formatCents(deliveryCharge(variant.priceCents, safeQty, p.id).totalCents)} per delivery`
-                      : ""}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {!handService && (
-          <p className="mt-2 text-sm text-housing-500">Hand delivery and replacement are offered {SERVICE_AREA_TEXT}.</p>
-        )}
-        <Err id="sub-plan-err" errors={fe?.plan} />
-      </fieldset>
+      {industrial ? (
+        <p className="rounded-field bg-media-deep px-3 py-2.5 text-sm">
+          <input type="hidden" name="plan" value="industrial" />
+          <span className="font-semibold">Covered by Industrial service.</span> A technician replaces this filter with
+          the rest of the site
+          {variant
+            ? `, at ${formatCents(deliveryCharge(variant.priceCents, safeQty, "industrial").totalCents)} per delivery`
+            : ""}
+          .
+        </p>
+      ) : (
+        <fieldset>
+          <legend className="text-sm font-semibold">Plan</legend>
+          <div className="mt-1 grid gap-2 sm:grid-cols-3">
+            {PLANS.map((p) => {
+              const allowed = planAllowed(p.id, { handService });
+              const checked = effectivePlan === p.id;
+              return (
+                <label
+                  key={p.id}
+                  className={`flex flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-clearwater ${
+                    checked
+                      ? "border-housing bg-housing text-white"
+                      : allowed
+                        ? "cursor-pointer border-line bg-white"
+                        : "cursor-not-allowed border-dashed border-line bg-media text-housing-500"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={p.id}
+                    checked={checked}
+                    disabled={!allowed}
+                    onChange={() => setPlan(p.id)}
+                    className="sr-only"
+                  />
+                  <span className="font-semibold">{p.name}</span>
+                  <span className={checked ? "text-white/80" : "text-housing-500"}>{p.method}</span>
+                  <span className="mt-1 tabular-nums">
+                    {!allowed
+                      ? "Not offered here"
+                      : variant
+                        ? `${formatCents(deliveryCharge(variant.priceCents, safeQty, p.id).totalCents)} per delivery`
+                        : ""}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {!handService && (
+            <p className="mt-2 text-sm text-housing-500">
+              Hand delivery and replacement are offered {SERVICE_AREA_TEXT}.
+            </p>
+          )}
+          <Err id="sub-plan-err" errors={fe?.plan} />
+        </fieldset>
+      )}
 
       <button type="submit" disabled={pending || !variant} className="btn btn-primary w-full">
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}

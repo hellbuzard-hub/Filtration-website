@@ -3,9 +3,11 @@ import { Search, User } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 
 const NAV = [
-  { href: "/#homes", label: "For homes" },
-  { href: "/#business", label: "For business" },
-  { href: "/#subscriptions", label: "How subscriptions work" },
+  { href: "/#air", label: "Air" },
+  { href: "/#water", label: "Water" },
+  { href: "/#industrial", label: "Industrial" },
+  { href: "/#foodservice", label: "Food service" },
+  { href: "/#plans", label: "Subscriptions" },
 ];
 
 export function SiteHeader() {

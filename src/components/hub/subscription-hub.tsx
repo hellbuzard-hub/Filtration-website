@@ -2,7 +2,7 @@
 
 import { useReducer, useState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, CalendarClock, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
+import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
 import {
@@ -12,15 +12,24 @@ import {
   INTERVAL_OPTIONS,
   lifeUsed,
   MAX_QUANTITY,
+  setIndustrialService,
   status,
   upcomingShipments,
   type HubAction,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
-import { deliveryCharge, planAllowed, planById, PLANS, type PlanId } from "@/lib/subscriptions/plans";
+import {
+  deliveryCharge,
+  industrialServiceAvailable,
+  INDUSTRIAL_SERVICE,
+  planAllowed,
+  planById,
+  PLANS,
+  type PlanId,
+} from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
-import type { HubActionResult } from "@/app/(site)/account/subscriptions/actions";
+import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const dateFmtYear = new Intl.DateTimeFormat("en-US", {
@@ -45,8 +54,18 @@ const INTERVAL_LABEL: Record<number, string> = {
 const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
 
 /** What the next delivery is called on each plan. */
-const NEXT_LABEL: Record<PlanId, string> = { value: "Next shipment", good: "Next delivery", best: "Next visit" };
-const SEND_LABEL: Record<PlanId, string> = { value: "Ship now", good: "Deliver now", best: "Book a visit now" };
+const NEXT_LABEL: Record<PlanId, string> = {
+  value: "Next shipment",
+  good: "Next delivery",
+  best: "Next visit",
+  industrial: "Next service visit",
+};
+const SEND_LABEL: Record<PlanId, string> = {
+  value: "Ship now",
+  good: "Deliver now",
+  best: "Book a visit now",
+  industrial: "Request a visit now",
+};
 
 type State = { locations: Location[]; notices: Record<string, string> };
 
@@ -77,29 +96,54 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
   }
 }
 
-type Change = { action: HubAction; result?: HubActionResult };
+type ServiceChange = { locationId: string; on: boolean };
+type Change =
+  | { kind: "filter"; action: HubAction; result?: HubActionResult }
+  | { kind: "service"; change: ServiceChange; result?: ServiceActionResult };
 
 export function SubscriptionHub({
   initial,
   initialLocationId,
   today,
   persist,
+  persistService,
 }: {
   initial: Location[];
   initialLocationId?: string;
   today: string;
   /** Saves a change on the server. Without it (the sample preview) changes stay in the page. */
   persist?: (action: HubAction) => Promise<HubActionResult>;
+  /** Starts or ends Industrial service on the server. */
+  persistService?: (change: ServiceChange) => Promise<ServiceActionResult>;
 }) {
   const [state, apply] = useReducer(
-    (s: State, { action, result }: Change): State => {
+    (s: State, change: Change): State => {
+      if (change.kind === "service") {
+        const key = `service:${change.change.locationId}`;
+        const { result } = change;
+        if (result && !result.ok) return { ...s, notices: { ...s.notices, [key]: result.error } };
+        const locations = s.locations.map((loc) =>
+          loc.id !== change.change.locationId
+            ? loc
+            : result
+              ? result.location
+              : setIndustrialService(loc, change.change.on),
+        );
+        const notice = change.change.on
+          ? "Industrial service started. Every filter here is now replaced by a technician."
+          : "Industrial service ended. Filters here moved to Value; choose Good or Best per filter.";
+        return { locations, notices: { ...s.notices, [key]: notice } };
+      }
+      const { action, result } = change;
       if (result && !result.ok) return { ...s, notices: { ...s.notices, [action.id]: result.error } };
       let notice = "";
       const locations = s.locations.map((loc) => ({
         ...loc,
         filters: loc.filters.map((f) => {
           if (f.id !== action.id) return f;
-          const next = result ? result.filter : applyAction(f, action, today, { handService: loc.handService });
+          const next = result
+            ? result.filter
+            : applyAction(f, action, today, { handService: loc.handService, industrial: loc.industrialService });
           notice = describe(f, next, action, today);
           return next;
         }),
@@ -109,13 +153,19 @@ export function SubscriptionHub({
     { locations: initial, notices: {} },
   );
   const [pending, startTransition] = useTransition();
+  const failed = "That change didn't save. Check your connection and try again.";
   const dispatch = (action: HubAction) => {
-    if (!persist) return apply({ action });
+    if (!persist) return apply({ kind: "filter", action });
     startTransition(async () => {
-      const result = await persist(action).catch(
-        (): HubActionResult => ({ ok: false, error: "That change didn't save. Check your connection and try again." }),
-      );
-      apply({ action, result });
+      const result = await persist(action).catch((): HubActionResult => ({ ok: false, error: failed }));
+      apply({ kind: "filter", action, result });
+    });
+  };
+  const toggleService = (change: ServiceChange) => {
+    if (!persistService) return apply({ kind: "service", change });
+    startTransition(async () => {
+      const result = await persistService(change).catch((): ServiceActionResult => ({ ok: false, error: failed }));
+      apply({ kind: "service", change, result });
     });
   };
   const [activeId, setActiveId] = useState(initialLocationId ?? initial[0]?.id);
@@ -138,11 +188,14 @@ export function SubscriptionHub({
   const all = state.locations.flatMap((l) => l.filters);
   const shipments = upcomingShipments(state.locations);
   // Every delivery in the window, so a monthly filter counts three times.
-  const next90 = all.reduce((n, f) => {
-    if (!f.nextShipOn) return n;
-    const ahead = 90 - daysBetween(today, f.nextShipOn);
-    return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
-  }, 0);
+  const next90 =
+    all.reduce((n, f) => {
+      if (!f.nextShipOn) return n;
+      const ahead = 90 - daysBetween(today, f.nextShipOn);
+      return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
+    }, 0) +
+    state.locations.filter((l) => l.industrialService).length * INDUSTRIAL_SERVICE.monthlyCents * 3;
+  const industrialSites = state.locations.filter((l) => l.industrialService);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
 
   return (
@@ -218,6 +271,14 @@ export function SubscriptionHub({
                 Hand delivery and replacement are offered {SERVICE_AREA_TEXT}. Filters here ship on the Value plan.
               </p>
             )}
+            {active.kind === "business" && (
+              <IndustrialServicePanel
+                location={active}
+                busy={pending}
+                notice={state.notices[`service:${active.id}`]}
+                onToggle={(on) => toggleService({ locationId: active.id, on })}
+              />
+            )}
             {active.filters.length === 0 && (
               <p className="mt-4 text-housing-500">
                 No filters here yet.{" "}
@@ -236,6 +297,7 @@ export function SubscriptionHub({
                   filter={f}
                   business={active.kind === "business"}
                   handService={active.handService}
+                  industrial={!!active.industrialService}
                   busy={pending}
                   today={today}
                   notice={state.notices[f.id]}
@@ -298,7 +360,9 @@ export function SubscriptionHub({
               stored by PureFlow.
             </p>
             <table className="mt-4 w-full text-left">
-              <caption className="sr-only">Charge per delivery for each active filter</caption>
+              <caption className="sr-only">
+                Charge per delivery for each active filter, and monthly site service
+              </caption>
               <thead className="text-xs text-housing-500">
                 <tr>
                   <th scope="col" className="pb-2 font-medium">
@@ -313,6 +377,15 @@ export function SubscriptionHub({
                 </tr>
               </thead>
               <tbody>
+                {industrialSites.map((l) => (
+                  <tr key={l.id} className="border-t border-line align-top">
+                    <th scope="row" className="py-2 pr-2 font-normal">
+                      {l.name}, site service
+                    </th>
+                    <td className="py-2 pr-2">Industrial</td>
+                    <td className="py-2 text-right tabular-nums">{formatCents(INDUSTRIAL_SERVICE.monthlyCents)}/mo</td>
+                  </tr>
+                ))}
                 {all
                   .filter((f) => !f.paused)
                   .map((f) => (
@@ -348,6 +421,7 @@ function FilterCard({
   filter: f,
   business,
   handService,
+  industrial,
   busy,
   today,
   notice,
@@ -356,6 +430,7 @@ function FilterCard({
   filter: SubscribedFilter;
   business: boolean;
   handService: boolean;
+  industrial: boolean;
   busy: boolean;
   today: string;
   notice?: string;
@@ -458,70 +533,81 @@ function FilterCard({
         </div>
       </div>
 
-      <fieldset className="mt-5">
-        <legend className="text-sm text-housing-500">Plan</legend>
-        <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
-          {PLANS.map((p, i) => {
-            const c = charge(f, p.id);
-            const checked = f.plan === p.id;
-            const allowed = planAllowed(p.id, handService);
-            const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
-            return (
-              <label
-                key={p.id}
-                className={`relative flex flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${
-                  checked
-                    ? "border-housing bg-housing text-white"
-                    : allowed
-                      ? "cursor-pointer border-line bg-white hover:border-housing-500"
-                      : "cursor-not-allowed border-dashed border-line bg-media text-housing-500"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={`plan-${f.id}`}
-                  value={p.id}
-                  checked={checked}
-                  disabled={!allowed || busy}
-                  onChange={() => dispatch({ type: "setPlan", id: f.id, plan: p.id })}
-                  className="sr-only"
-                />
-                <span className="flex items-center gap-2 font-semibold">
-                  {/* Rising pleat bars mark the step up from Value to Best. */}
-                  <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
-                    {[0, 1, 2].map((b) => (
-                      <span
-                        key={b}
-                        className={`w-[3px] rounded-full ${b <= i ? (checked ? "bg-clearwater-100" : "bg-clearwater") : checked ? "bg-white/25" : "bg-line"}`}
-                        style={{ height: `${(b + 1) * 33}%` }}
-                      />
-                    ))}
+      {industrial ? (
+        <p className="mt-5 flex items-start gap-2 rounded-field bg-media-deep px-3 py-2.5 text-sm">
+          <Factory className="mt-0.5 size-4 shrink-0 text-clearwater-600" aria-hidden />
+          <span>
+            <span className="font-semibold">Covered by Industrial service.</span> {planById("industrial").summary}
+          </span>
+        </p>
+      ) : (
+        <fieldset className="mt-5">
+          <legend className="text-sm text-housing-500">Plan</legend>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+            {PLANS.map((p, i) => {
+              const c = charge(f, p.id);
+              const checked = f.plan === p.id;
+              const allowed = planAllowed(p.id, { handService });
+              const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
+              return (
+                <label
+                  key={p.id}
+                  className={`relative flex flex-col rounded-field border px-3 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${
+                    checked
+                      ? "border-housing bg-housing text-white"
+                      : allowed
+                        ? "cursor-pointer border-line bg-white hover:border-housing-500"
+                        : "cursor-not-allowed border-dashed border-line bg-media text-housing-500"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`plan-${f.id}`}
+                    value={p.id}
+                    checked={checked}
+                    disabled={!allowed || busy}
+                    onChange={() => dispatch({ type: "setPlan", id: f.id, plan: p.id })}
+                    className="sr-only"
+                  />
+                  <span className="flex items-center gap-2 font-semibold">
+                    {/* Rising pleat bars mark the step up from Value to Best. */}
+                    <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
+                      {[0, 1, 2].map((b) => (
+                        <span
+                          key={b}
+                          className={`w-[3px] rounded-full ${b <= i ? (checked ? "bg-clearwater-100" : "bg-clearwater") : checked ? "bg-white/25" : "bg-line"}`}
+                          style={{ height: `${(b + 1) * 33}%` }}
+                        />
+                      ))}
+                    </span>
+                    {p.name}
                   </span>
-                  {p.name}
-                </span>
-                <span className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}>
-                  <Icon className="size-3.5" aria-hidden />
-                  {p.method}
-                </span>
-                {!allowed ? (
-                  <span className="mt-1.5">Not offered at this address</span>
-                ) : (
-                  <span className="mt-1.5 font-medium tabular-nums">
-                    {formatCents(c.totalCents)}
-                    {c.serviceCents > 0 && (
-                      <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
-                        {" "}
-                        incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
-                      </span>
-                    )}
+                  <span
+                    className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}
+                  >
+                    <Icon className="size-3.5" aria-hidden />
+                    {p.method}
                   </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-sm text-housing-500">{planById(f.plan).summary}</p>
-      </fieldset>
+                  {!allowed ? (
+                    <span className="mt-1.5">Not offered at this address</span>
+                  ) : (
+                    <span className="mt-1.5 font-medium tabular-nums">
+                      {formatCents(c.totalCents)}
+                      {c.serviceCents > 0 && (
+                        <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
+                          {" "}
+                          incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-sm text-housing-500">{planById(f.plan).summary}</p>
+        </fieldset>
+      )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {f.paused ? (
@@ -541,7 +627,11 @@ function FilterCard({
               disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
-              {f.plan === "best" ? <Wrench className="size-4" aria-hidden /> : <Truck className="size-4" aria-hidden />}
+              {f.plan === "best" || f.plan === "industrial" ? (
+                <Wrench className="size-4" aria-hidden />
+              ) : (
+                <Truck className="size-4" aria-hidden />
+              )}
               {SEND_LABEL[f.plan]}
             </button>
             <button
@@ -567,5 +657,67 @@ function FilterCard({
         </p>
       </div>
     </li>
+  );
+}
+
+function IndustrialServicePanel({
+  location,
+  busy,
+  notice,
+  onToggle,
+}: {
+  location: Location;
+  busy: boolean;
+  notice?: string;
+  onToggle: (on: boolean) => void;
+}) {
+  const on = !!location.industrialService;
+  const available = industrialServiceAvailable(location);
+  return (
+    <section
+      aria-labelledby={`svc-${location.id}`}
+      className={`mt-4 rounded-panel border p-5 text-sm ${on ? "border-housing bg-housing text-white" : "border-line bg-white"}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-[56ch]">
+          <h2 id={`svc-${location.id}`} className="flex items-center gap-2 text-base font-semibold">
+            <Factory className={`size-5 ${on ? "text-clearwater-100" : "text-clearwater"}`} aria-hidden />
+            <span>
+              Industrial service{on && <span className="font-normal"> is on at this site</span>}
+            </span>
+          </h2>
+          <p className={`mt-1 ${on ? "text-white/80" : "text-housing-500"}`}>
+            {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month for this site. Our technicians handle every filter
+            here, air, water and kitchen, on one schedule.
+          </p>
+        </div>
+        {available || on ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onToggle(!on)}
+            className={`btn min-h-9 text-sm ${on ? "border border-white/40 text-white hover:bg-white/10" : "btn-primary"}`}
+          >
+            {on ? "End industrial service" : "Start industrial service"}
+          </button>
+        ) : null}
+      </div>
+      <ul className={`mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2 ${on ? "text-white/90" : ""}`}>
+        {INDUSTRIAL_SERVICE.includes.map((item) => (
+          <li key={item} className="flex gap-2">
+            <span aria-hidden className={on ? "text-clearwater-100" : "text-clearwater"}>
+              •
+            </span>
+            {item}
+          </li>
+        ))}
+      </ul>
+      {!available && !on && (
+        <p className="mt-3 text-housing-500">Industrial service is offered at business sites {SERVICE_AREA_TEXT}.</p>
+      )}
+      <p role="status" aria-live="polite" className={`mt-2 ${on ? "text-clearwater-100" : "text-clearwater-600"}`}>
+        {notice}
+      </p>
+    </section>
   );
 }

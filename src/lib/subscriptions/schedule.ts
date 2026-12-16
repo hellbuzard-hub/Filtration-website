@@ -1,7 +1,7 @@
 // Pure scheduling rules for filter subscriptions. No I/O: shared by the hub UI
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
-import { isPlanId, planAllowed, type PlanId } from "./plans";
+import { isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
 
 export const DAY_MS = 86_400_000;
 /** Ship this many days before the filter is due, so the new one is on hand. */
@@ -38,6 +38,8 @@ export type Location = {
   poNumber?: string;
   /** Inside the hand delivery and replacement area (decided by ZIP code). */
   handService: boolean;
+  /** Has an Industrial service contract: every filter here is on the industrial plan. */
+  industrialService?: boolean;
   filters: SubscribedFilter[];
 };
 
@@ -82,10 +84,7 @@ export type HubAction =
 
 export const MAX_QUANTITY = 500;
 
-export type ActionContext = {
-  /** The filter's location is inside the hand delivery and replacement area. */
-  handService: boolean;
-};
+export type ActionContext = PlanContext;
 
 /**
  * Applies one customer action to a filter. Invalid input leaves it unchanged.
@@ -118,7 +117,7 @@ export function applyAction(
         ? { ...f, quantity: action.quantity }
         : f;
     case "setPlan":
-      return isPlanId(action.plan) && planAllowed(action.plan, ctx.handService) ? { ...f, plan: action.plan } : f;
+      return isPlanId(action.plan) && planAllowed(action.plan, ctx) ? { ...f, plan: action.plan } : f;
   }
 }
 
@@ -137,4 +136,16 @@ export function upcomingShipments(locations: Location[]): Shipment[] {
     }
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || a.locationId.localeCompare(b.locationId));
+}
+
+/**
+ * Turns a location's Industrial service on or off. On: every filter moves to
+ * the industrial plan. Off: every filter drops to Value, the plan open to any
+ * address; the customer can then pick Good or Best per filter.
+ */
+export function setIndustrialService(loc: Location, on: boolean): Location {
+  if (on && !(loc.kind === "business" && loc.handService)) return loc;
+  if (!!loc.industrialService === on) return loc;
+  const plan: PlanId = on ? "industrial" : "value";
+  return { ...loc, industrialService: on, filters: loc.filters.map((f) => ({ ...f, plan })) };
 }

@@ -4,7 +4,7 @@ import { SubscriptionHub } from "@/components/hub/subscription-hub";
 import { requireUser } from "@/lib/auth-guards";
 import { loadHub } from "@/lib/data/subscriptions";
 import { today } from "@/lib/today";
-import { updateSubscription } from "./actions";
+import { updateIndustrialService, updateSubscription } from "./actions";
 
 export const metadata: Metadata = { title: "Your filters", robots: { index: false } };
 
@@ -28,6 +28,7 @@ async function Hub({ searchParams }: Pick<PageProps<"/account/subscriptions">, "
       initialLocationId={initialId}
       today={day}
       persist={updateSubscription}
+      persistService={updateIndustrialService}
     />
   );
 }

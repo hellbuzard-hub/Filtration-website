@@ -27,7 +27,7 @@ async function Form() {
     db().location.findMany({
       where: { userId: session.user.id },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, postalCode: true },
+      select: { id: true, name: true, postalCode: true, industrialService: true },
     }),
     db().product.findMany({
       where: { active: true },
@@ -50,7 +50,12 @@ async function Form() {
   return (
     <NewSubscriptionForm
       today={day}
-      locations={locations.map((l) => ({ id: l.id, name: l.name, handService: inServiceArea(l.postalCode) }))}
+      locations={locations.map((l) => ({
+        id: l.id,
+        name: l.name,
+        handService: inServiceArea(l.postalCode),
+        industrial: l.industrialService,
+      }))}
       products={products.filter((p) => p.variants.length > 0)}
     />
   );

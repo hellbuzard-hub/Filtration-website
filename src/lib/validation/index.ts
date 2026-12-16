@@ -103,5 +103,5 @@ export const newSubscriptionSchema = (today: string) =>
     quantity: z.coerce.number().int("Whole numbers only").min(1).max(500),
     intervalDays: z.coerce.number().int(),
     installedOn: pastDaySchema(today),
-    plan: z.enum(["value", "good", "best"]),
+    plan: z.enum(["value", "good", "best", "industrial"]),
   });

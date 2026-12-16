@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(env("NEXT_PUBLIC_SITE_URL")),
   title: { default: "PureFlow Filtration: water and air filters on schedule", template: "%s · PureFlow Filtration" },
   description:
-    "Water and air filters for homes and facilities, matched to your equipment and delivered before they're due. Skip, move or pause any delivery.",
+    "One supplier for air, water and industrial filters: homes, restaurants and plants. Sold online, on subscription, and delivered and replaced by hand around Dayton and Springfield, Ohio.",
 };
 
 export const viewport: Viewport = {

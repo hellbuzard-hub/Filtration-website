@@ -98,7 +98,9 @@ const ok = (c, m) => {
   // Capture the hub's server action request so it can be replayed with tampered input.
   let captured;
   p.on("request", (r) => {
-    if (r.method() === "POST" && r.headers()["next-action"]) captured = { url: r.url(), headers: r.headers() };
+    // Only the hub's per-filter action: its body is a JSON action with a "type".
+    if (r.method() === "POST" && r.headers()["next-action"] && (r.postData() ?? "").includes('"type"'))
+      captured = { url: r.url(), headers: r.headers() };
   });
   await card.locator("label:has(input[value=good])").click();
   await card.locator('[role=status]:has-text("Switched to Good")').waitFor();
@@ -132,10 +134,48 @@ const ok = (c, m) => {
   ok((await send({ type: "skip", id: demoSub })).includes("couldn't find that filter"), "another customer's filter is refused");
   ok((await send({ type: "setPlan", id: demoSub, plan: "value" })).includes("couldn't find that filter"), "another customer's plan is refused");
   ok(snapshot(demoSub) === demoBefore, "another customer's filter unchanged in the database");
-  ok((await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("aren't offered at this address"), "forged Good outside the service area is refused");
+  ok((await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("isn't offered at this address"), "forged Good outside the service area is refused");
   ok((await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"), "unknown plan refused");
   ok((await send({ type: "setQuantity", id: officeSub, quantity: 10000 })).includes("isn't valid"), "out-of-range quantity refused");
   ok(snapshot(officeSub).endsWith("|VALUE|1"), "office filter unchanged in the database");
+
+  // ── Industrial service ──
+  await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
+  ok((await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === false, "food service filter added at the Dayton diner");
+  let capturedService;
+  p.on("request", (r) => {
+    if (r.method() === "POST" && r.headers()["next-action"] && (r.postData() ?? "").includes("locationId"))
+      capturedService = { url: r.url(), headers: r.headers() };
+  });
+  await v('button:has-text("Start industrial service")').click();
+  await v('[role=status]:has-text("Industrial service started")').waitFor();
+  const iceCard = v('li:has(h3:text-is("Ice machine"))');
+  ok((await iceCard.innerText()).includes("Covered by Industrial service"), "filters covered by Industrial service");
+  ok((await v("#billing-title").locator("..").innerText()).includes("Diner, site service"), "billing shows the monthly site service");
+  await p.reload();
+  await v('[role=tab]:has-text("Diner")').click();
+  await v('button:has-text("End industrial service")').waitFor();
+  ok(true, "Industrial service persists after reload");
+
+  const sendService = (payload) =>
+    p.evaluate(
+      async ({ url, headers, body }) => {
+        const h = { ...headers };
+        delete h["content-length"];
+        return (await fetch(url, { method: "POST", headers: h, body })).text();
+      },
+      { ...capturedService, body: JSON.stringify([payload]) },
+    );
+  const locId = (name) =>
+    psql(`select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${email}' and l.name = '${name}'`);
+  ok((await sendService({ locationId: locId("Home"), on: true })).includes("for business locations"), "forged Industrial service on a home is refused");
+  ok((await sendService({ locationId: locId("Office"), on: true })).includes("for business locations"), "forged Industrial service outside the area is refused");
+  const demoLoc = psql(`select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${demoEmail}' and l.name = 'Riverside Diner'`);
+  ok((await sendService({ locationId: demoLoc, on: false })).includes("couldn't find that location"), "another customer's site is refused");
+  ok(psql(`select "industrialService" from "Location" where id = '${demoLoc}'`) === "t", "another customer's site unchanged");
+  const iceId = subId(email, "Ice machine");
+  ok((await send({ type: "setPlan", id: iceId, plan: "value" })).includes("covered by Industrial service"), "forged plan change at an industrial site is refused");
+  ok(psql(`select plan from "Subscription" where id = '${iceId}'`) === "INDUSTRIAL", "industrial filter unchanged in the database");
 
   // ── Sign out, wrong password, demo account ──
   await p.goto(base + "/account");
@@ -151,7 +191,7 @@ const ok = (c, m) => {
   await v("button[type=submit]").click();
   await p.waitForURL(atHub);
   await v("[role=tab]").waitFor();
-  ok((await p.locator("[role=tab]").filter({ visible: true }).count()) === 2, "demo customer sees 2 locations");
+  ok((await p.locator("[role=tab]").filter({ visible: true }).count()) === 3, "demo customer sees 3 locations");
 
   ok(errors.length === 0, "no console errors " + JSON.stringify(errors));
   await b.close();

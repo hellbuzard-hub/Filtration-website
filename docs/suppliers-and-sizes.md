@@ -133,15 +133,33 @@ Hand delivery and replacement need local drivers or technicians, so for now they
 
 **Margin rule.** Keep at least 40% gross margin at the subscription price after shipping. For a 1-inch MERV 11 that means a landed cost of no more than about $5.60. If quotes come in higher, raise the price or ship in larger packs rather than cutting the discount.
 
-## 5. Next actions (need you)
+## 5. Commercial food service and industrial
+
+Added after the residential research, at the start of the Air / Water / Industrial structure.
+
+| Line | What we carry | Source | Status |
+| --- | --- | --- | --- |
+| Ice machine cartridges | Genuine Everpure i2000² (EV9612-22), i4000² (EV9612-32), 7FC-S (EV9692-71) | Pentair Everpure through a foodservice distributor (Fresh Water Systems, Ferguson or local) | Retail benchmarks: i2000² regular price about $120 at Fresh Water Systems (MSRP $220), $159 at Zoro; i4000² about $123 at KaTom. Our prices $119.99 to $159.99. Need dealer terms. |
+| Hood baffle grease filters | 430 stainless, 2 in deep, 8 sizes, 6-packs | Not chosen | Retail benchmarks: 6-packs of 20 × 20 about $98 to $120; single 20 × 20 about $60. Our 6-pack $99.99 to $139.99. |
+| Coffee, espresso, steam oven cartridges | Generic lines | Not chosen | Prices are estimates. |
+| Hydraulic, oil, dust collection | Starter range of standard sizes | Not chosen | Industrial buyers order by OEM part number; plan an industrial distributor (Donaldson, Parker, Hydac or Baldwin lines) for step 7. Prices are estimates. |
+
+**Industrial service** ($149 per site per month, filters 25% off) assumes a technician can cover a restaurant or small plant in one monthly route stop. Check it against real visit times before launch.
+
+## 6. Next actions (need you)
 
 1. Apply to the Nordic Pure wholesale program and ask for: the price list by size and MERV, drop-ship availability and fees, the odd sizes they make, and lead times.
 2. Apply to Waterdrop's drop-ship program and get the catalog with compatibility charts and certification reports.
 3. Request bulk pricing from US Water Filter Store as the second fridge-filter source.
 4. Choose a source for air purifier filters (none found yet).
 5. Verify every water product's certification in NSF's or IAPMO's public listings before launch.
+6. Get dealer terms for Everpure from a foodservice distributor, and choose sources for hood grease filters and coffee cartridges.
+7. Choose an industrial distributor for hydraulic, oil and dust collection filters.
+8. Confirm the Industrial service price against technician time per site.
 
 ## Sources
+
+- Food service: [Fresh Water Systems: Everpure i2000²](https://www.freshwatersystems.com/products/everpure-i2000-2-insurice-filter-cartridge-ev9612-22), [Zoro: Everpure EV9612-21](https://www.zoro.com/pentair-everpure-cartridge-water-filter-2000-for-everpure-part-ev9612-21-ev9612-21/i/G403554091/), [KaTom: Everpure i4000²](https://www.katom.com/149-EV961237.html), [KaTom: Everpure 7FC-S](https://www.katom.com/149-EV969271.html), [Wasserstrom: Everpure i4000²](https://www.wasserstrom.com/restaurant-supplies-equipment/everpure-ev961232-i40002-cartridge-370967?storeId=10051), [WebstaurantStore: ice machine cartridges](https://www.webstaurantstore.com/13381/water-filtration-systems-and-cartridges-for-ice-machines.html?page=2), [WebstaurantStore: hood filters](https://www.webstaurantstore.com/14823/exhaust-hood-filters-and-accessories.html?page=2), [Walmart: baffle filters](https://walmart.com/c/kp/baffle-filter)
 
 - [Filterbuy filter size chart](https://filterbuy.com/resources/filter-size-chart/), [Filterbuy size guide](https://www.filterbuy.com/resources/filter-size-guide), [Angi: HVAC filter sizes](https://angi.com/articles/hvac-filter-sizes.htm), [HVAC.com: common filter sizes](https://www.hvac.com/air-quality/common-air-filter-sizes-air-filters-size/), [Remember the Filter: 1 vs 2 vs 4 inch](https://www.rememberthefilter.com/blogs/news/1-inch-vs-2-inch-vs-4-inch-air-filters-which-thickness-is-right), [PickHVAC: standard sizes](https://www.pickhvac.com/standard-furnace-filter-sizes-how-measure-pick-merv-replace)
 - [Remember the Filter bulk cases](https://www.rememberthefilter.com/collections/bulk), [Filterbuy subscription](https://filterbuy.com/air-filter-subscription/), [Filterbuy 20×25×1 MERV 11](https://filterbuy.com/air-filters/20x25x1/merv-11/), [Honeywell 20×25×1 MERV 11 12-pack](https://www.honeywellstore.com/store/products/honeywell-20x25x1-high-efficiency-merv-11-air-filter-12-pack.htm)
