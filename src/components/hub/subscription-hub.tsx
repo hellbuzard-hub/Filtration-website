@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducer, useState, useTransition } from "react";
+import { useId, useReducer, useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
@@ -436,6 +436,9 @@ function FilterCard({
   notice?: string;
   dispatch: (a: HubAction) => void;
 }) {
+  // Unique radio names: Next.js keeps a hidden copy of the page mounted, and
+  // two mounted radio groups with one name break React's radio handling.
+  const uid = useId();
   const st = status(f, today);
   const due = dueOn(f);
   const left = daysBetween(today, due);
@@ -562,7 +565,7 @@ function FilterCard({
                 >
                   <input
                     type="radio"
-                    name={`plan-${f.id}`}
+                    name={`plan-${uid}-${f.id}`}
                     value={p.id}
                     checked={checked}
                     disabled={!allowed || busy}

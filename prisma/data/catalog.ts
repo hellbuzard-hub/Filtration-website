@@ -7,6 +7,7 @@
 // checked against the chosen supplier's compatibility chart before launch.
 
 import type { CartridgeFormat, Category } from "../../src/generated/prisma/enums";
+import { airSku } from "../../src/lib/catalog/sku";
 
 export type VariantSeed = {
   sku: string;
@@ -215,7 +216,7 @@ const MERV_COPY: Record<8 | 11 | 13, { name: string; description: string; ratedD
   },
 };
 
-export const airSku = (w: number, h: number, d: number, merv: number) => `PF-AF-${w}X${h}X${d}-M${merv}`;
+export { airSku };
 
 const airProducts: ProductSeed[] = ([8, 11, 13] as const).map((merv) => ({
   slug: `pleated-air-filter-merv-${merv}`,

@@ -9,8 +9,8 @@
 | 1 | Project setup, brand and design system, security headers, subscription hub design | ✅ done |
 | 1b | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md)) | ✅ done |
 | 2 | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
-| 3 | Storefront: Find my filter, division and product pages, cart | next |
-| 4 | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook | |
+| 3 | Storefront: Find my filter, division and product pages, cart | ✅ done |
+| 4 | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook | next |
 | 5 | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs | |
 | 6 | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing | |
 | 7 | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor | |
@@ -41,6 +41,19 @@
 - Spin-on hydraulic filters, spin-on lube and compressor oil filters, dust collector cartridges and polyester felt bags.
 
 Each variant records its main supplier; seven suppliers are seeded with their published terms and a status (prospect, applied, active). Costs stay empty until suppliers quote. Cross-reference part numbers are the commonly published ones and must be checked against the chosen supplier's chart before launch. Industrial and generic food service prices are estimates.
+
+## Storefront
+
+- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its starting price and subscription price. `/shop` links to all of them.
+- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the Value discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
+- **Find my filter** (`/find`) reads what the customer types:
+  - a size such as `16x25x1`, `20 × 25` or an actual size like `19.75 x 24.75 x 0.75`, rounded to the nominal size;
+  - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
+  - a refrigerator model number, which we can't map to a filter yet, so its brand prefix narrows the results to that brand's filters and the page says to check the part number;
+  - words, matched against names, descriptions and the equipment each filter fits.
+- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. Checkout arrives with payments in step 4.
+
+Catalog pages are prerendered at build time from the database and cached for an hour under the `catalog` tag, so `npm run build` needs a migrated, seeded database.
 
 ## Accounts
 
@@ -82,19 +95,28 @@ src/
 ├── app/
 │   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
 │   ├── api/auth/[...nextauth]/  # Auth.js
+│   ├── api/cart/price/          # prices a cart from the database
+│   ├── sitemap.ts, robots.ts
 │   └── (site)/                  # header, footer, mobile bottom nav
 │       ├── page.tsx             # home
-│       ├── find/                # Find my filter (search lands in step 3)
+│       ├── find/                # Find my filter
+│       ├── shop/                # divisions
+│       ├── products/[slug]/     # product pages
 │       ├── subscriptions/sample/  # sample hub, no account needed
 │       └── account/             # sign-in, sign-up, overview, locations, hub, add a filter
 ├── auth.ts, auth.config.ts, proxy.ts
 ├── components/
 │   ├── account/                 # sign-in, location and add-a-filter forms
 │   ├── brand/                   # logo, pleated cartridge graphics
+│   ├── cart/                    # cart store, provider, drawer, header button
+│   ├── product/                 # product card, option picker and buy panel
 │   ├── hub/                     # subscription hub
 │   └── layout/                  # header, footer, bottom nav, find form
 └── lib/
+    ├── data/catalog.ts          # cached catalog reads and search
     ├── data/subscriptions.ts    # database to hub mapping
+    ├── catalog/                 # divisions, search parsing, SKU helpers
+    ├── cart/                    # cart rules and server pricing
     ├── service-area/            # hand delivery and replacement ZIP codes
     ├── subscriptions/           # scheduling rules, plans, sample data
     ├── validation/              # shared zod schemas

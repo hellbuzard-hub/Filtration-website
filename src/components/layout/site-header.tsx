@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Search, User } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { CartButton } from "@/components/cart/cart-button";
 
 const NAV = [
-  { href: "/#air", label: "Air" },
-  { href: "/#water", label: "Water" },
-  { href: "/#industrial", label: "Industrial" },
-  { href: "/#foodservice", label: "Food service" },
+  { href: "/shop/air", label: "Air" },
+  { href: "/shop/water", label: "Water" },
+  { href: "/shop/industrial", label: "Industrial" },
+  { href: "/shop/water#foodservice", label: "Food service" },
   { href: "/#plans", label: "Subscriptions" },
 ];
 
@@ -29,6 +30,7 @@ export function SiteHeader() {
           <Link href="/account/subscriptions" className="btn btn-ink hidden min-h-10 text-sm md:inline-flex">
             <User className="size-4" aria-hidden /> My filters
           </Link>
+          <CartButton />
         </div>
       </div>
     </header>

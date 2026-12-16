@@ -5,26 +5,26 @@ const COLUMNS = [
   {
     title: "Air",
     links: [
-      ["Furnace and AC filters", "/#air"],
-      ["Commercial HVAC", "/#air"],
-      ["Air purifier filters", "/#air"],
+      ["Furnace and AC filters", "/shop/air#hvac"],
+      ["Commercial HVAC", "/shop/air#hvac"],
+      ["Air purifier filters", "/shop/air#purifier"],
     ],
   },
   {
     title: "Water",
     links: [
-      ["Refrigerator filters", "/#water"],
-      ["Whole-house sediment and carbon", "/#water"],
-      ["Reverse osmosis kits", "/#water"],
-      ["Commercial food service", "/#foodservice"],
+      ["Refrigerator filters", "/shop/water#fridge"],
+      ["Whole-house sediment and carbon", "/shop/water#whole-house"],
+      ["Reverse osmosis kits", "/shop/water#reverse-osmosis"],
+      ["Commercial food service", "/shop/water#foodservice"],
     ],
   },
   {
     title: "Industrial",
     links: [
-      ["Hydraulic filters", "/#industrial"],
-      ["Oil filters", "/#industrial"],
-      ["Dust collection", "/#industrial"],
+      ["Hydraulic filters", "/shop/industrial#hydraulic"],
+      ["Oil filters", "/shop/industrial#oil"],
+      ["Dust collection", "/shop/industrial#dust"],
       ["Industrial service", "/#industrial-service"],
     ],
   },

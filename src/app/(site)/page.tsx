@@ -183,13 +183,13 @@ export default function HomePage() {
         </svg>
         <div className="mt-6 grid gap-px overflow-hidden rounded-panel border border-line bg-line lg:mt-0 lg:grid-cols-3">
           {DIVISIONS.map(({ id, name, icon: Icon, summary, lines }) => (
-            <section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 bg-white p-6 sm:p-7">
+            <section key={id} id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7">
               <Icon className="size-7 text-clearwater" aria-hidden />
               <h3 id={`${id}-title`} className="font-plate mt-4 text-2xl font-bold">
                 {name}
               </h3>
               <p className="text-housing-500">{summary}</p>
-              <ul className="mt-6 space-y-4 border-t border-line pt-5">
+              <ul className="mt-6 mb-7 space-y-4 border-t border-line pt-5">
                 {lines.map((l) => (
                   <li key={l.name}>
                     <p className="font-semibold">{l.name}</p>
@@ -197,6 +197,9 @@ export default function HomePage() {
                   </li>
                 ))}
               </ul>
+              <Link href={`/shop/${id}`} className="btn btn-outline mt-auto w-full">
+                Shop {name.toLowerCase()} filters
+              </Link>
             </section>
           ))}
         </div>

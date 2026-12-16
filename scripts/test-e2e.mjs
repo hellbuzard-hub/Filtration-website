@@ -1,4 +1,5 @@
-// End-to-end check of accounts, locations, the service area and the hub.
+// End-to-end check of the storefront and cart, accounts, locations, the
+// service area and the hub.
 // Needs a running server (npm start), a migrated and seeded database with the
 // demo customer, and Playwright available to Node.
 //   BASE_URL=http://localhost:3123 node scripts/test-e2e.mjs
@@ -28,12 +29,81 @@ const ok = (c, m) => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
-  p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("console", (m) => m.type() === "error" && errors.push(`${p.url()}: ${m.text()}`));
+  p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));
   // Next.js keeps hidden copies of earlier pages mounted: only match visible elements.
   const v = (sel) => p.locator(sel).filter({ visible: true }).first();
   const atHub = (u) => u.pathname === "/account/subscriptions";
 
+  // ─────────── Storefront ───────────
+  const cards = () => p.locator("[data-testid=product-card]").filter({ visible: true });
+
+  await p.goto(base + "/shop/water");
+  await v("#fridge-title").waitFor();
+  ok((await p.locator("#fridge [data-testid=product-card]").count()) >= 20, "water division lists refrigerator filters");
+
+  await p.goto(base + "/find?q=20x25x1");
+  await v("#results-title").waitFor();
+  ok((await cards().count()) === 3 && (await cards().first().innerText()).includes("20 × 25 × 1 in, MERV"), "find by size shows each MERV");
+
+  await p.goto(base + "/find?q=w10295370a");
+  await v("#part-title").waitFor();
+  ok((await v("#part-title ~ ul a").getAttribute("href")) === "/products/fridge-filter-edr1rxd1", "find by cross-reference part number");
+
+  await p.goto(base + "/find?q=WRS325SDHZ");
+  await v("#brand-title").waitFor();
+  ok((await v("#brand-title").innerText()).includes("Whirlpool"), "fridge model number suggests that brand's filters");
+
+  await p.goto(base + "/find?q=17x23x3");
+  await v('[role=status]:has-text("No filters found")').waitFor();
+  ok(true, "unknown size says so");
+
+  await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
+  await v("[data-testid=spec-plate]").waitFor();
+  ok((await v("[role=radio][aria-checked=true]").innerText()).includes("16 × 25"), "product page opens on the size from the link");
+  await v('a:has-text("MERV 13")').click();
+  await p.waitForURL((u) => u.searchParams.get("sku") === "PF-AF-16X25X1-M13");
+  await v('[data-testid=spec-plate]:has-text("PF-AF-16X25X1-M13")').waitFor();
+  ok(true, "switching MERV keeps the size");
+
+  const list = Number(psql("SELECT \"priceCents\" FROM \"Variant\" WHERE sku = 'PF-AF-16X25X1-M13'"));
+  const sub = Math.round(list * 0.85);
+  await v('[aria-label="One more"]').click();
+  await v('button:has-text("Add to cart")').click();
+  await v("[data-testid=cart-line]").waitFor();
+  const money = (c) => "$" + (c / 100).toFixed(2);
+  await p.waitForFunction(
+    (t) => document.querySelector("[data-testid=cart-subtotal]")?.textContent === t,
+    money(sub * 2),
+  );
+  ok(true, `cart opens with 2 on subscription at ${money(sub)} each`);
+  await p.keyboard.press("Escape");
+
+  await p.evaluate(() => {
+    const k = "pureflow.cart.v1";
+    const c = JSON.parse(localStorage.getItem(k));
+    c[0].unitCents = 1;
+    localStorage.setItem(k, JSON.stringify(c));
+  });
+  await p.reload();
+  await v('[data-testid=cart-button][aria-label="Cart, 2 filters"]').waitFor();
+  ok(true, "cart survives a reload");
+  await v("[data-testid=cart-button]").click();
+  await v('dialog [role=status]:has-text("is now")').waitFor();
+  ok((await v("[data-testid=cart-subtotal]").innerText()) === money(sub * 2), "an edited price in the browser is replaced by the server price");
+
+  const api = (data, headers = { origin: base }) => p.request.post(base + "/api/cart/price", { data, headers });
+  const priced = await (await api({ items: [{ sku: "PF-AF-16X25X1-M13", quantity: 1, mode: "once", unitCents: 1 }, { sku: "PF-NOPE-1", quantity: 1, mode: "once" }] })).json();
+  ok(priced.subtotalCents === list && priced.removed.includes("PF-NOPE-1"), "price API uses database prices and drops unknown SKUs");
+  ok((await api({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }] }, {})).status() === 403, "price API refuses cross-site requests");
+  ok((await api({ items: [{ sku: "PF-RO-SET3", quantity: 1000, mode: "once" }] })).status() === 400, "price API refuses out-of-range quantities");
+
+  await v('dialog button:has-text("Remove")').click();
+  await v('dialog :text("Your cart is empty")').waitFor();
+  ok(true, "removing the last line empties the cart");
+  await p.keyboard.press("Escape");
+
+  // ─────────── Accounts and the hub ───────────
   await p.goto(base + "/account/subscriptions");
   await p.waitForURL((u) => u.pathname === "/account/login");
   ok(true, "hub requires sign-in");

@@ -1,0 +1,129 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ChevronRight } from "lucide-react";
+import { PurchasePanel, PurchasePanelWithParams } from "@/components/product/purchase-panel";
+import { getActiveProductSlugs, getAirLines, getProduct } from "@/lib/data/catalog";
+import { placeCategory, ratedLifeText } from "@/lib/catalog/divisions";
+import { slugSchema } from "@/lib/validation";
+import { SERVICE_AREA_TEXT } from "@/lib/service-area";
+
+export async function generateStaticParams() {
+  return (await getActiveProductSlugs()).map(({ slug }) => ({ slug }));
+}
+
+async function load(raw: string) {
+  const slug = slugSchema.safeParse(raw);
+  return slug.success ? getProduct(slug.data) : null;
+}
+
+export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
+  const p = await load((await params).slug);
+  if (!p) return { title: "Filter not found" };
+  return { title: p.name, description: p.description, alternates: { canonical: `/products/${p.slug}` } };
+}
+
+export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {
+  const p = await load((await params).slug);
+  if (!p) notFound();
+  const place = placeCategory(p.category);
+  const airLines = p.category === "AIR" ? await getAirLines() : undefined;
+  const panel = { product: p, variants: p.variants, airLines };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12">
+      {place && (
+        <nav aria-label="Breadcrumb" className="text-sm text-housing-500">
+          <ol className="flex flex-wrap items-center gap-1">
+            <li>
+              <Link href={`/shop/${place.division.id}`} className="hover:underline">
+                {place.division.name}
+              </Link>
+            </li>
+            <li aria-hidden>
+              <ChevronRight className="size-3.5" />
+            </li>
+            <li>
+              <Link href={`/shop/${place.division.id}#${place.category.anchor}`} className="hover:underline">
+                {place.category.name}
+              </Link>
+            </li>
+          </ol>
+        </nav>
+      )}
+
+      {/* Phones: title, buy panel, then details. Desktop: buy panel in its own column. */}
+      <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
+        <div className="lg:col-start-1">
+          <h1 className="font-plate max-w-[24ch] text-3xl leading-tight font-bold sm:text-4xl">{p.name}</h1>
+          <p className="mt-4 max-w-[62ch] text-lg leading-relaxed text-housing-700">{p.description}</p>
+        </div>
+
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <Suspense fallback={<PurchasePanel {...panel} />}>
+            <PurchasePanelWithParams {...panel} />
+          </Suspense>
+        </div>
+
+        <div className="lg:col-start-1">
+          <dl className="grid max-w-2xl gap-6 sm:grid-cols-2 lg:mt-8">
+            <div className={p.fits.length === 0 ? "sm:col-span-2" : undefined}>
+              <dt className="font-semibold">Replace</dt>
+              <dd className="mt-1 text-housing-700">
+                {ratedLifeText(p.ratedDays)[0].toUpperCase() + ratedLifeText(p.ratedDays).slice(1)}, the manufacturer&apos;s
+                rating. On a subscription you can change the interval any time.
+              </dd>
+            </div>
+            {p.fits.length > 0 && (
+              <div>
+                <dt className="font-semibold">Fits</dt>
+                <dd className="mt-1 text-housing-700">
+                  <ul className="space-y-0.5">
+                    {p.fits.map((f) => (
+                      <li key={f}>{f}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {p.partNumbers.length > 0 && (
+              <div className="sm:col-span-2">
+                <dt className="font-semibold">Replaces part numbers</dt>
+                <dd className="mt-2 flex flex-wrap gap-1.5">
+                  {p.partNumbers.map((n) => (
+                    <span key={n} className="font-condensed rounded-field bg-media-deep px-2 py-0.5 tabular-nums">
+                      {n}
+                    </span>
+                  ))}
+                </dd>
+                <p className="mt-2 text-sm text-housing-500">
+                  Check the number on the filter you have now. Compatible filters are not made by the appliance maker.
+                </p>
+              </div>
+            )}
+            {p.certifications.length > 0 && (
+              <div className="sm:col-span-2">
+                <dt className="font-semibold">Certified to</dt>
+                <dd className="mt-1 text-housing-700">{p.certifications.join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+
+          <section aria-labelledby="sub-title" className="mt-10 max-w-2xl rounded-panel border border-line bg-white p-5 sm:p-6">
+            <h2 id="sub-title" className="font-plate text-lg font-bold">
+              On a subscription
+            </h2>
+            <p className="mt-2 leading-relaxed text-housing-700">
+              We ship the next filter a week before it&apos;s due, and you skip, move or pause it from My filters. For addresses{" "}
+              {SERVICE_AREA_TEXT}, a driver can hand deliver it, or a technician can replace it for you.
+            </p>
+            <Link href="/#plans" className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline">
+              Compare Value, Good and Best
+            </Link>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
