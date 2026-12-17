@@ -18,7 +18,7 @@
     "build": "next build",
     "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
-    "cf:build": "node scripts/cf-guard.mjs pre && PUREFLOW_BUILD_TARGET=cloudflare opennextjs-cloudflare build && node scripts/cf-guard.mjs post",
+    "cf:build": "node scripts/cf-guard.mjs pre && PUREFLOW_BUILD_TARGET=cloudflare opennextjs-cloudflare build && npm run cf:dry-run && node scripts/cf-guard.mjs post",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:dry-run": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv",

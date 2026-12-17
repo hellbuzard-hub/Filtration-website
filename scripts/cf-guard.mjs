@@ -6,7 +6,8 @@
 // secrets when deployed and in .dev.vars for local previews, never in those files.
 //
 //   node scripts/cf-guard.mjs pre    before the build: those files hold only public settings
-//   node scripts/cf-guard.mjs post   after the build: no secret value or live key is in the output
+//   node scripts/cf-guard.mjs post   after the build and a dry run: nothing Wrangler would
+//                                    upload holds a secret value, a live key or a signing secret
 //
 // Only variable names and file paths are printed, never values.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -56,30 +57,34 @@ if (mode === "pre") {
   }
   console.log("cf-guard: no secrets in the env files the Workers build copies");
 } else if (mode === "post") {
-  const out = ".open-next";
-  if (!existsSync(out)) fail([`cf-guard: ${out} not found; run the build first`]);
+  // What Wrangler uploads: the bundled Worker (written by wrangler deploy --dry-run --outdir),
+  // its static assets, and the env file OpenNext builds in. Source maps aren't uploaded.
+  const uploaded = [".wrangler/dry-run", ".open-next/assets", ".open-next/cloudflare/next-env.mjs"];
+  for (const path of uploaded) {
+    if (!existsSync(path)) fail([`cf-guard: ${path} not found; run the build and the dry run first`]);
+  }
   const secrets = { ...(existsSync(".dev.vars") ? parse(readFileSync(".dev.vars")) : {}) };
   for (const name of SECRETS) if (process.env[name]) secrets[name] ??= process.env[name];
   const values = SECRETS.filter((name) => (secrets[name] ?? "").length >= 8).map((name) => [name, secrets[name]]);
 
   const found = new Map();
   const walk = (dir) => {
-    for (const entry of readdirSync(dir)) {
-      const path = join(dir, entry);
+    for (const entry of statSync(dir).isDirectory() ? readdirSync(dir) : [""]) {
+      const path = entry ? join(dir, entry) : dir;
       const stat = statSync(path);
       if (stat.isDirectory()) walk(path);
-      else if (stat.size < 50_000_000) {
+      else if (!path.endsWith(".map") && stat.size < 50_000_000) {
         const text = readFileSync(path, "latin1");
         for (const [name, value] of values) if (text.includes(value)) found.set(`${name}`, relative(".", path));
         for (const [label, re] of SHAPES) if (re.test(text)) found.set(label, relative(".", path));
       }
     }
   };
-  walk(out);
+  uploaded.forEach(walk);
   if (found.size)
     fail(["cf-guard: secrets in the build output:", ...[...found].map(([what, path]) => `  ${what} in ${path}`)]);
   console.log(
-    `cf-guard: no secrets in ${out} (checked ${values.length} configured values and ${SHAPES.length} shapes)`,
+    `cf-guard: no secrets in what Wrangler would upload (checked ${values.length} configured values and ${SHAPES.length} shapes)`,
   );
 } else {
   fail(["usage: node scripts/cf-guard.mjs pre|post"]);

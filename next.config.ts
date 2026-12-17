@@ -48,6 +48,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Turbopack's Wasm loader makes the file tracer list every file in the
+  // project, and OpenNext then bundles each traced .wasm, and @vercel/og if it
+  // is traced, into the Worker. The site uses neither: only the Prisma query
+  // compiler, which Turbopack copies into .next/server/chunks.
+  ...(forWorkers && {
+    outputFileTracingExcludes: { "/**": ["node_modules/**/*.wasm", "node_modules/next/dist/compiled/@vercel/og/**"] },
+  }),
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
