@@ -136,6 +136,7 @@ jobs:
           done
           node cloudflare/smoke.mjs "$NEXT_PUBLIC_SITE_URL"
           node cloudflare/smoke.mjs "$NEXT_PUBLIC_SITE_URL"
+          node --test cloudflare/preview-cart.mjs
 
       - name: Server log
         if: failure()
