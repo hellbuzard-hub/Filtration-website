@@ -22,13 +22,13 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique // always stored lower-cased
-  name         String?
-  passwordHash String
-  role         Role     @default(CUSTOMER)
+  id               String   @id @default(cuid())
+  email            String   @unique // always stored lower-cased
+  name             String?
+  passwordHash     String
+  role             Role     @default(CUSTOMER)
   /// Stripe customer, created the first time the customer pays or saves a card.
-  stripeCustomerId String? @unique
+  stripeCustomerId String?  @unique
   /// The card on file, charged for subscription shipments and Industrial
   /// service. Only Stripe's ids and display details: never card numbers.
   paymentMethodId  String?
@@ -36,8 +36,11 @@ model User {
   cardLast4        String?  @db.VarChar(4)
   cardExpMonth     Int?
   cardExpYear      Int?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  /// The mode the Stripe customer and card belong to: false for Stripe's test
+  /// mode (sandboxes), true for live. A card from the other mode is never charged.
+  stripeLivemode   Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   locations Location[]
   orders    Order[]
@@ -50,27 +53,29 @@ enum LocationKind {
 
 /// A home or site whose filters a customer subscribes to.
 model Location {
-  id          String       @id @default(cuid())
-  userId      String
-  name        String // "Home", "Riverside Plant"
-  kind        LocationKind @default(HOME)
-  line1       String
-  line2       String?
-  city        String
-  region      String       @db.VarChar(2) // US state code
-  postalCode  String       @db.VarChar(10)
-  poNumber    String? // business locations only
+  id                String       @id @default(cuid())
+  userId            String
+  name              String // "Home", "Riverside Plant"
+  kind              LocationKind @default(HOME)
+  line1             String
+  line2             String?
+  city              String
+  region            String       @db.VarChar(2) // US state code
+  postalCode        String       @db.VarChar(10)
+  poNumber          String? // business locations only
   /// Monthly Industrial service contract: technicians replace every filter here.
   /// Business locations inside the service area only.
-  industrialService Boolean @default(false)
+  industrialService Boolean      @default(false)
   /// First day of the current Industrial service contract; monthly charges fall
   /// on this day of each month. Null while the service is off.
-  serviceStartedOn  DateTime? @db.Date
+  serviceStartedOn  DateTime?    @db.Date
   /// Months of the current contract paid so far. The next charge is due on
   /// serviceStartedOn plus this many months.
-  servicePaidMonths Int       @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  servicePaidMonths Int          @default(0)
+  /// The Stripe mode the contract was started in; it's billed only in that mode.
+  serviceLivemode   Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   subscriptions Subscription[]
@@ -98,23 +103,23 @@ enum Category {
 /// A product line, e.g. "Pleated air filter, MERV 11" or "Refrigerator
 /// filter for EDR1RXD1". Sizes, formats and capacities are its variants.
 model Product {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  name        String
-  category    Category
-  description String
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  category       Category
+  description    String
   /// Manufacturer-rated service life in days: the default subscription interval.
-  ratedDays   Int
+  ratedDays      Int
   /// Certifications we hold a certificate for, e.g. "NSF/ANSI 42". Empty until verified.
   certifications String[]
   /// OEM and cross-reference part numbers this product replaces, upper-cased.
   /// "Find by part number" searches this list.
-  partNumbers String[]
+  partNumbers    String[]
   /// Appliances or systems it fits, as printed for customers ("Levoit Core 300").
-  fits        String[]
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  fits           String[]
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   variants Variant[]
 
@@ -131,15 +136,15 @@ enum CartridgeFormat {
 }
 
 model Variant {
-  id         String   @id @default(cuid())
+  id         String  @id @default(cuid())
   productId  String
-  sku        String   @unique
+  sku        String  @unique
   /// Shown in the size or option picker: "20 × 25 × 1", "10 × 4.5 in, 5 µm".
   name       String
   priceCents Int
   /// Filters in one unit sold (pitcher 3-packs, 2-pack sediment).
-  packSize   Int      @default(1)
-  active     Boolean  @default(true)
+  packSize   Int     @default(1)
+  active     Boolean @default(true)
 
   // Air filters: nominal size in inches. Find by size searches these.
   widthIn  Int?
@@ -148,14 +153,14 @@ model Variant {
   merv     Int?
 
   // Water cartridges and membranes.
-  format  CartridgeFormat?
-  micron  Decimal?         @db.Decimal(5, 1)
-  gpd     Int? // RO membrane capacity, gallons per day
+  format CartridgeFormat?
+  micron Decimal?         @db.Decimal(5, 1)
+  gpd    Int? // RO membrane capacity, gallons per day
 
   /// Main supplier, its part number and our landed cost (null until quoted).
-  supplierId     String?
-  supplierSku    String?
-  costCents      Int?
+  supplierId  String?
+  supplierSku String?
+  costCents   Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -227,6 +232,9 @@ model Subscription {
   /// Null while paused or cancelled.
   nextShipOn   DateTime?          @db.Date
   status       SubscriptionStatus @default(ACTIVE)
+  /// The Stripe mode it was started in; it's billed only in that mode, so
+  /// subscriptions made while testing in a sandbox never cause live charges.
+  livemode     Boolean            @default(false)
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
@@ -259,44 +267,55 @@ enum OrderStatus {
 }
 
 model Order {
-  id            String      @id @default(cuid())
+  id                      String      @id @default(cuid())
   /// Customer-facing order number. Starts at 1001.
-  number        Int         @unique @default(autoincrement())
+  number                  Int         @unique @default(autoincrement())
   /// Null for guest checkouts.
-  userId        String?
+  userId                  String?
   /// Where the order ships. Null for guest checkouts, which use shipTo.
-  locationId    String?
-  kind          OrderKind   @default(CHECKOUT)
-  status        OrderStatus @default(PENDING)
-  email         String?
-  subtotalCents Int
-  shippingCents Int         @default(0)
+  locationId              String?
+  kind                    OrderKind   @default(CHECKOUT)
+  status                  OrderStatus @default(PENDING)
+  email                   String?
+  subtotalCents           Int
+  shippingCents           Int         @default(0)
   /// Visit and installation fees, and Industrial service months.
-  serviceCents  Int         @default(0)
-  totalCents    Int
+  serviceCents            Int         @default(0)
+  totalCents              Int
   /// Shipping address as entered on Stripe Checkout (guest orders).
-  shipTo        Json?
-  stripeCheckoutSessionId String? @unique
-  stripePaymentIntentId   String? @unique
-  /// Renewal and service charges: one order per location and due date, so a
-  /// billing run that runs twice can't charge twice.
-  billingKey    String?     @unique
+  shipTo                  Json?
+  stripeCheckoutSessionId String?     @unique
+  stripePaymentIntentId   String?     @unique
+  /// Renewal and service charges: one order per location and due date in each
+  /// Stripe mode, so a billing run that runs twice can't charge twice.
+  billingKey              String?
   /// Charge attempts made against the card on file.
-  attempts      Int         @default(0)
+  attempts                Int         @default(0)
   /// The card used for the last attempt, so a new card is retried at once.
-  lastPaymentMethodId String?
+  lastPaymentMethodId     String?
   /// Shown to the customer when a charge fails: "Your card was declined."
-  failureMessage String?
-  /// Set when Stripe's amount didn't match ours. Check before shipping.
-  needsReview   Boolean     @default(false)
-  paidAt        DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  failureMessage          String?
+  /// Set when a payment needs a person to check it before the order ships
+  /// (amount, currency, customer or payment didn't match, or it was paid
+  /// after being cancelled). Subscriptions, card changes and renewal dates
+  /// wait until then.
+  needsReview             Boolean     @default(false)
+  /// Why needsReview was set, for staff: amount_mismatch, currency_mismatch,
+  /// customer_mismatch, payment_mismatch, paid_after_cancel, held_for_review,
+  /// charge_unknown, no_location, refund_mismatch. Never shown to customers.
+  reviewReason            String?
+  /// The Stripe mode the order was made in: false for test mode (sandboxes),
+  /// true for live. Only events and charges from the same mode change it.
+  livemode                Boolean     @default(false)
+  paidAt                  DateTime?
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
 
   user     User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   location Location?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
   lines    OrderLine[]
 
+  @@unique([livemode, billingKey])
   @@index([userId, createdAt])
   @@index([locationId, status])
   @@index([status, createdAt])
@@ -349,4 +368,23 @@ model RateLimit {
   resetAt DateTime @db.Timestamptz(3)
 
   @@index([resetAt])
+}
+
+/// Proof that Stripe reaches the webhook. An admin sends a test event: the
+/// site creates a Checkout session tagged with a random nonce and expires it at
+/// once, and Stripe's signed "checkout.session.expired" event brings the nonce
+/// back. Only that event, in the site's mode and signed with the current
+/// secret, verifies it. Payments open once the current secret has a verified
+/// check. secretHash is a SHA-256 hash; the secret itself is never stored.
+model WebhookCheck {
+  id         String    @id @default(cuid())
+  nonce      String    @unique
+  secretHash String
+  livemode   Boolean
+  sessionId  String?
+  eventId    String?
+  createdAt  DateTime  @default(now())
+  verifiedAt DateTime?
+
+  @@index([secretHash, livemode, verifiedAt])
 }

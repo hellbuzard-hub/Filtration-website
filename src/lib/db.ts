@@ -13,6 +13,8 @@ function createClient() {
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    // Error messages name the fields involved, never the values in the query.
+    errorFormat: "minimal",
   });
 }
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { db } from "./db";
+import { logError } from "@/lib/log";
 
 /**
  * Fixed-window rate limiter, counted in PostgreSQL so every server instance
@@ -39,7 +40,7 @@ export async function rateLimit(
     };
   } catch (err) {
     // A limiter fault shouldn't take sign-in and checkout down with it.
-    console.error("[rate-limit] check failed, allowing the request", err);
+    logError("[rate-limit] check failed, allowing the request", err);
     return { ok: true, remaining: 0, retryAfterSeconds: 0 };
   }
 }

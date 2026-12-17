@@ -5,8 +5,10 @@ import { requireUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { ensureCustomer } from "@/lib/payments/card";
+import { notReadyMessage, paymentReadiness } from "@/lib/payments/readiness";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { stripe, stripeConfigured } from "@/lib/stripe";
+import { stripe } from "@/lib/stripe";
+import { logError } from "@/lib/log";
 
 export type CardSetupState = { error?: string };
 
@@ -20,18 +22,19 @@ export async function startCardSetup(): Promise<CardSetupState> {
   if (!(await rateLimit(`card-setup:${session.user.id}`, LIMITS.checkout)).ok) {
     return { error: "Too many tries at once. Wait a minute and try again." };
   }
-  if (!stripeConfigured()) return { error: "Online payment isn't switched on yet." };
+  const payments = await paymentReadiness();
+  if (!payments.ready) return { error: notReadyMessage(payments.reason) };
 
   const user = await db().user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, email: true, name: true, stripeCustomerId: true },
+    select: { id: true, email: true, name: true, stripeCustomerId: true, stripeLivemode: true },
   });
   if (!user) return { error: "Your session ended. Sign in again." };
 
   const site = env("NEXT_PUBLIC_SITE_URL").replace(/\/$/, "");
   let url: string | null;
   try {
-    const customer = await ensureCustomer(user);
+    const customer = await ensureCustomer(user, payments.livemode);
     const checkout = await stripe().checkout.sessions.create({
       mode: "setup",
       currency: "usd",
@@ -44,7 +47,7 @@ export async function startCardSetup(): Promise<CardSetupState> {
     });
     url = checkout.url;
   } catch (err) {
-    console.error("[account] card setup failed", err);
+    logError("[account] card setup failed", err);
     url = null;
   }
   if (!url) return { error: "We couldn't open the card page. Try again in a moment." };

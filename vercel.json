@@ -8,5 +8,10 @@
       "path": "/api/billing/run",
       "requestMethod": "POST"
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "claude/pureflow-filtration-store": false
+    }
   }
 }

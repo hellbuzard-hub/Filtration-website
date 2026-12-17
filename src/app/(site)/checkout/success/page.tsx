@@ -8,8 +8,9 @@ import { ClearCart } from "@/components/checkout/clear-cart";
 import { OrderDetails } from "@/components/orders/order-details";
 import { lineViews, loadOrder, shipsTo } from "@/lib/data/orders";
 import { syncCheckoutSession } from "@/lib/payments/webhooks";
-import { stripeConfigured } from "@/lib/stripe";
+import { paymentConfig } from "@/lib/payments/readiness";
 import { idSchema } from "@/lib/validation";
+import { logError } from "@/lib/log";
 
 export const metadata: Metadata = { title: "Order received", robots: { index: false } };
 
@@ -44,12 +45,12 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/success">, "se
       (order.userId && order.userId === session?.user?.id));
   if (!order || !allowed) notFound();
 
-  if (order.status === "PENDING" && sessionId && stripeConfigured()) {
+  if (order.status === "PENDING" && sessionId && paymentConfig().ready) {
     try {
       await syncCheckoutSession(sessionId);
       order = (await loadOrder(order.id)) ?? order;
     } catch (err) {
-      console.error("[checkout] couldn't check the session", err);
+      logError("[checkout] couldn't check the session", err);
     }
   }
 
@@ -66,6 +67,8 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/success">, "se
   }
 
   const paid = order.status === "PAID" || order.status === "REFUNDED";
+  // Paid, but something didn't match: a person checks it before anything ships or starts.
+  const held = order.status === "PAID" && order.needsReview;
   const nextShip = order.lines
     .map((l) => l.subscription?.nextShipOn)
     .filter((d): d is Date => !!d)
@@ -83,12 +86,22 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/success">, "se
         )}
         <div>
           <h1 className="text-3xl font-bold font-plate" data-testid="order-heading">
-            {paid ? "Thanks, your order is in" : "We're confirming your payment"}
+            {held
+              ? "Payment received, we're checking your order"
+              : paid
+                ? "Thanks, your order is in"
+                : "We're confirming your payment"}
           </h1>
           <p className="mt-1 text-housing-500" data-testid="order-number">
             Order {order.number}
             {paid ? " is paid." : ". This usually takes a few seconds."}
           </p>
+          {held && (
+            <p className="mt-2 text-housing-700" data-testid="order-held">
+              Before it ships, a person checks this order. Nothing in it ships, and no subscription in it starts, until
+              that check is done. You don&apos;t need to pay again.
+            </p>
+          )}
         </div>
       </div>
 
@@ -98,7 +111,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/success">, "se
         </a>
       )}
 
-      {paid && nextShip && (
+      {paid && !held && nextShip && (
         <section className="mt-6 rounded-panel border border-clearwater/40 bg-clearwater-100 p-5">
           <h2 className="font-semibold">Your subscription is set up</h2>
           <p className="mt-1 text-sm text-housing-700">

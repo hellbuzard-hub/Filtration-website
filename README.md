@@ -93,18 +93,33 @@ Card details never reach this server: customers pay on Stripe Checkout, and the 
 - **A card on file** (`/account`, Payment) is added or replaced through Checkout in setup mode. A subscription bought at checkout saves its card for later charges.
 - **Renewals and Industrial service** are billed by `runBilling` (`src/lib/billing/`), once a day. Each location's subscriptions due on the same ship date become one renewal order, charged off session to the card on file; when it's paid, the next delivery moves forward one interval. Each Industrial service site is billed $149 a month from the day service started, one order per month. The order's unique billing key (`renewal:{location}:{date}` or `service:{location}:{month}`) and Stripe idempotency keys stop a second run from charging twice.
 - **Failed charges:** the customer sees a notice in the hub with the reason and a link to update the card. A failed order is tried again once a day up to 4 times, or at the next daily run after the customer changes the card. A charge whose outcome is unknown (a timeout, a Stripe outage) is left alone and flagged for review after a day rather than tried again.
-- **Refunds:** a full refund made in the Stripe dashboard marks the order refunded; a partial refund leaves it paid. Orders that need a person (a paid order that didn't match, a payment after a cancelled checkout, an unknown charge outcome) get `needsReview`, for the admin pages in step 5.
+- **Refunds:** a full refund made in the Stripe dashboard marks the order refunded; a partial refund leaves it paid. A refund that arrives before its payment is recorded is answered with 409, so Stripe sends it again later.
+- **Held for review:** a payment that doesn't match its order (another amount, currency, customer or payment, a payment after the checkout was cancelled, or an order already flagged) is kept and the order marked paid, but `needsReview` is set with a `reviewReason` and nothing else happens: no subscription starts, no card is saved, a renewal doesn't move the next delivery forward and Industrial service doesn't count the month as paid. The success page and the order history say a person is checking the order. Releasing a held order is for the admin pages in step 5.
+- **Sandbox and live are kept apart:** orders, subscriptions, Industrial sites and the saved Stripe customer record the mode they were made in. An event from the other mode is acknowledged and ignored, the billing run charges only what belongs to the current mode, and a card saved in one mode isn't offered in the other.
+- **Repeated and late events:** each event id is recorded once in the same transaction as its changes, every change is a conditional update on the order's current state, and a retried charge first settles the previous attempt's payment with Stripe, so a duplicate, a delay or a race can't charge or fulfil twice.
 - Order history is at `/account/orders`.
+
+### When payments are on
+
+Checkout, saving a card and the billing run all go through one readiness check (`src/lib/payments/readiness.ts`). Payments stay off, and customers see that payment isn't switched on yet, until:
+
+1. `STRIPE_SECRET_KEY` is a secret key (`sk_test_` or `sk_live_`) and `STRIPE_WEBHOOK_SECRET` a signing secret (`whsec_`);
+2. Stripe accepts the key and reports the same mode (checked with a balance request, kept 10 minutes);
+3. with a sandbox key, the database holds no live payments or customers;
+4. a webhook test event signed with the current signing secret has arrived. An admin sends it from `/admin/payments`: the site creates a Checkout session that asks for no payment, with a one-time code in its metadata, and expires it at once. Stripe then sends `checkout.session.expired`, and the webhook accepts it as proof only if the signature, mode, session, code and signing secret all match. Nothing is charged. A new signing secret needs a new test event.
+
+If Stripe can't be reached, checkout says to try again in a few minutes. The billing run also needs `ALLOW_SANDBOX_BILLING=true` to charge in sandbox, and never makes sandbox charges on the production deployment. Error logs carry the error type, code and request id, never the message, so card, customer and key details stay out of them. Checkout sessions expire 35 minutes after they are created, 5 minutes more than Stripe's 30-minute minimum, to allow for clock drift and request time.
 
 ### Payments setup
 
 1. In the Stripe dashboard (test mode until launch), copy the secret key into `STRIPE_SECRET_KEY`.
 2. Add a webhook endpoint at `https://<your-site>/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed` and `charge.refunded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. Locally, `stripe listen --forward-to localhost:3000/api/webhooks/stripe` prints one.
 3. Set `CRON_SECRET` (`openssl rand -hex 32`) and call `POST /api/billing/run` with `Authorization: Bearer <CRON_SECRET>` once a day, from the host's scheduler. `npm run billing:run` does the same from a shell.
+4. Sign in as an admin, open `/admin/payments` and send a test event. The page shows the mode, whether Stripe accepted the key, whether the webhook is verified, and whether checkout and the billing run are on.
 
-Without `STRIPE_SECRET_KEY`, the store works and checkout says payment isn't switched on yet.
+Without the keys or the test event, the store works and checkout says payment isn't switched on yet.
 
-**Testing without keys:** the browser checks run against [stripe-mock](https://github.com/stripe/stripe-mock), which accepts the same requests as Stripe and returns fixed responses. Install it with `go install github.com/stripe/stripe-mock@v0.208.0`, run `stripe-mock -http-port 12111`, and set `STRIPE_SECRET_KEY=sk_test_mock` and `STRIPE_API_BASE=http://localhost:12111`. The e2e script sends signed webhook events itself and stands in for Stripe's payment page. `STRIPE_API_BASE` is refused with a live key.
+**Testing without keys:** the browser checks run against [stripe-mock](https://github.com/stripe/stripe-mock), which accepts the same requests as Stripe and returns fixed responses. Install it with `go install github.com/stripe/stripe-mock@v0.208.0`, run `stripe-mock -http-port 12111`, and set `STRIPE_SECRET_KEY` to any `sk_test_` key of 16 or more characters after the prefix, `STRIPE_API_BASE=http://localhost:12111` and `ALLOW_SANDBOX_BILLING=true`. The e2e script sends the webhook test event and the other signed events itself and stands in for Stripe's payment page. `STRIPE_API_BASE` is refused with a live key.
 
 ## Folder structure
 
@@ -186,7 +201,7 @@ npm run db:seed                # catalog, suppliers, admin and optional demo cus
 npm run dev
 ```
 
-Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123; it needs stripe-mock, see [Payments setup](#payments-setup)). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL and stripe-mock on every push, and seeds twice to prove the seed is idempotent.
+Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app freshly started, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123; it needs stripe-mock, see [Payments setup](#payments-setup)). `npm run test:readiness` starts its own servers on port 3124 with missing, malformed, refused and unproved Stripe settings and checks that payments stay off. CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL and stripe-mock on every push, and seeds twice to prove the seed is idempotent.
 
 `npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
 
@@ -194,9 +209,9 @@ Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `
 
 The site runs on Vercel with a Neon PostgreSQL database added from the Vercel Marketplace, which sets `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, used for migrations).
 
-- `vercel.json` runs functions in Cleveland (`cle1`), next to a Neon database in AWS `us-east-2` (Ohio), and schedules the daily billing run at 6:00 New York time. The schedule calls `POST /api/billing/run`; Vercel sends `CRON_SECRET` with it, and the route refuses any call without it.
+- `vercel.json` runs functions in Cleveland (`cle1`), next to a Neon database in AWS `us-east-2` (Ohio), and schedules the daily billing run at 6:00 New York time. It also turns off automatic preview deployments of the `claude/pureflow-filtration-store` work branch: previews share the production database without migrating it, so that branch's new columns would be missing there. The schedule calls `POST /api/billing/run`; Vercel sends `CRON_SECRET` with it, and the route refuses any call without it.
 - The build command is `npm run vercel-build` (`scripts/vercel-build.mjs`). On production builds it applies pending migrations and runs the seed before `next build`, because catalog pages are prerendered from the database. Preview builds skip both, since they share the production database unless Neon preview branches are switched on.
-- Environment variables to set in the Vercel project: `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` (the production address, with `https://`) and, once payments are switched on, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` create the admin on the next production build. Never set the `SEED_DEMO_*` variables or `STRIPE_API_BASE` there.
+- Environment variables to set in the Vercel project: `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` (the production address, with `https://`) and, once payments are switched on, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` create the admin on the next production build. Never set the `SEED_DEMO_*` variables, `STRIPE_API_BASE` or `ALLOW_SANDBOX_BILLING` there.
 - Node 22 (`engines` in `package.json`), the version CI tests.
 
 ## Contributing
