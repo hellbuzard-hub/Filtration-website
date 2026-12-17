@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth-guards";
 import { loadBillingStatus } from "@/lib/data/billing";
 import { loadHub } from "@/lib/data/subscriptions";
 import { today } from "@/lib/today";
-import { updateIndustrialService, updateSubscription } from "./actions";
+import { cancelSubscription, updateIndustrialService, updateSubscription } from "./actions";
 
 export const metadata: Metadata = { title: "Your filters", robots: { index: false } };
 
@@ -35,6 +35,7 @@ async function Hub({ searchParams }: Pick<PageProps<"/account/subscriptions">, "
       today={day}
       persist={updateSubscription}
       persistService={updateIndustrialService}
+      persistCancel={cancelSubscription}
       billing={billing}
     />
   );

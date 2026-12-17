@@ -9,6 +9,7 @@ import {
   serviceDueOn,
   serviceKey,
   shouldRetry,
+  withoutSubscription,
   type DueItem,
 } from "@/lib/billing/rules";
 import { FLAT_SHIPPING_CENTS, FREE_SHIPPING_MIN_CENTS, shippingCents } from "@/lib/cart/shipping";
@@ -113,6 +114,31 @@ test("renewals charge each plan's price and visit fees, with free shipping", () 
   assert.equal(d.subtotalCents, 3400 + 4800);
   assert.equal(d.serviceCents, 2499);
   assert.equal(d.totalCents, 3400 + 4800 + 2499);
+});
+
+test("a cancelled filter comes out of an unpaid shipment, and an empty one has nothing to send", () => {
+  const [shipment] = dueShipments(
+    [
+      item({ subscriptionId: "v", plan: "value", quantity: 2, listCents: 2000 }),
+      item({ subscriptionId: "b", plan: "best", quantity: 6, listCents: 1000 }),
+    ],
+    "2026-12-16",
+  );
+  const d = renewalDraft(shipment);
+  const left = withoutSubscription(d.lines, "v");
+  assert.deepEqual(
+    left?.lines.map((l) => l.subscriptionId),
+    ["b"],
+  );
+  assert.deepEqual(
+    [left?.subtotalCents, left?.serviceCents, left?.totalCents],
+    [4800, 2499, 4800 + 2499],
+    "the same totals a shipment of only the Best filter would have",
+  );
+  assert.equal(left?.totalCents, renewalDraft({ ...shipment, items: shipment.items.slice(1) }).totalCents);
+  assert.equal(withoutSubscription(d.lines, "other")?.totalCents, d.totalCents, "another filter's id changes nothing");
+  assert.equal(withoutSubscription(withoutSubscription(d.lines, "v")!.lines, "b"), null);
+  assert.equal(withoutSubscription(d.lines, "b", 699)?.totalCents, 3400 + 699, "shipping, if any, is kept");
 });
 
 test("industrial service bills monthly from the start date", () => {

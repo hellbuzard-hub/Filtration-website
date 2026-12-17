@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -22,6 +23,7 @@ import { idSchema, newSubscriptionSchema } from "@/lib/validation";
 import { billServiceNow } from "@/lib/billing/run";
 import { paymentLivemode } from "@/lib/payments/readiness";
 import { logError } from "@/lib/log";
+import { cancelFilter } from "@/lib/subscriptions/cancel";
 
 // Every hub button posts here. The input is untrusted: validate its shape,
 // check the subscription belongs to the signed-in customer, then apply the same
@@ -59,10 +61,11 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
 
   // Ownership check in the query itself: another customer's id finds nothing.
   const row = await db().subscription.findFirst({
-    where: { id: action.id, location: { userId: session.user.id }, status: { in: ["ACTIVE", "PAUSED"] } },
+    where: { id: action.id, location: { userId: session.user.id } },
     select: { ...subscriptionSelect, location: { select: { postalCode: true, industrialService: true } } },
   });
   if (!row) return { ok: false, error: "We couldn't find that filter on your account." };
+  if (row.status === "CANCELLED") return { ok: false, error: CANCELLED_ELSEWHERE };
 
   const ctx = { handService: inServiceArea(row.location.postalCode), industrial: row.location.industrialService };
   if (action.type === "setPlan" && !planAllowed(action.plan, ctx)) {
@@ -79,18 +82,63 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
   const after = applyAction(before, action, today, ctx);
   if (after === before) return { ok: true, filter: before };
 
-  const saved = await db().subscription.update({
-    where: { id: row.id },
-    data: {
-      quantity: after.quantity,
-      plan: PLAN_TO_DB[after.plan],
-      intervalDays: after.intervalDays,
-      nextShipOn: after.nextShipOn ? toDbDate(after.nextShipOn) : null,
-      status: after.paused ? "PAUSED" : "ACTIVE",
-    },
-    select: subscriptionSelect,
+  // Only while it's still active or paused: an edit from a page opened before
+  // the filter was cancelled can't bring it back.
+  const saved = await db().$transaction(async (tx) => {
+    const changed = await tx.subscription.updateMany({
+      where: { id: row.id, status: { in: ["ACTIVE", "PAUSED"] } },
+      data: {
+        quantity: after.quantity,
+        plan: PLAN_TO_DB[after.plan],
+        intervalDays: after.intervalDays,
+        nextShipOn: after.nextShipOn ? toDbDate(after.nextShipOn) : null,
+        status: after.paused ? "PAUSED" : "ACTIVE",
+      },
+    });
+    return changed.count ? tx.subscription.findUnique({ where: { id: row.id }, select: subscriptionSelect }) : null;
   });
+  if (!saved) return { ok: false, error: CANCELLED_ELSEWHERE };
   return { ok: true, filter: toHubFilter(saved) };
+}
+
+const CANCELLED_ELSEWHERE = "This filter was cancelled. Reload the page to see your filters.";
+
+// ─────────── Cancel a filter ───────────
+
+export type CancelActionResult = { ok: true; id: string } | { ok: false; error: string };
+
+const cancelSchema = z.object({ id: idSchema, label: z.string().min(1).max(200) });
+
+/**
+ * Cancels one filter for good. The page sends the filter's id and the label
+ * the customer confirmed; both have to match one of the customer's own
+ * filters. See cancelFilter for what happens to its shipments.
+ */
+export async function cancelSubscription(input: unknown): Promise<CancelActionResult> {
+  const session = await auth();
+  if (!session?.user) return { ok: false, error: "Your session ended. Sign in again to make changes." };
+  if (!(await rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite)).ok) {
+    return { ok: false, error: "Too many changes at once. Wait a minute and try again." };
+  }
+  const parsed = cancelSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That change isn't valid." };
+  const { id, label } = parsed.data;
+
+  const outcome = await cancelFilter(session.user.id, id, label);
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      error:
+        outcome.reason === "already_cancelled"
+          ? CANCELLED_ELSEWHERE
+          : outcome.reason === "not_this_filter"
+            ? "This filter changed since the page loaded. Reload the page and try again."
+            : "We couldn't find that filter on your account.",
+    };
+  }
+  // Shows the billing notice without any shipment this cancelled.
+  refresh();
+  return { ok: true, id };
 }
 
 // ─────────── Add a filter ───────────
@@ -130,7 +178,12 @@ export async function createSubscription(
   }
   const location = await db().location.findFirst({
     where: { id: input.locationId, userId: session.user.id },
-    select: { id: true, postalCode: true, industrialService: true, _count: { select: { subscriptions: true } } },
+    select: {
+      id: true,
+      postalCode: true,
+      industrialService: true,
+      _count: { select: { subscriptions: { where: { status: { in: ["ACTIVE", "PAUSED"] } } } } },
+    },
   });
   if (!location) return { fieldErrors: { locationId: ["Choose one of your locations"] } };
   if (location._count.subscriptions >= MAX_PER_LOCATION) {

@@ -83,6 +83,20 @@ export function renewalDraft(shipment: DueShipment): Draft {
   );
 }
 
+type PricedLine = { subscriptionId: string | null; unitCents: number; quantity: number; serviceCents: number };
+
+/**
+ * An unpaid shipment with one cancelled filter taken out: the lines left and
+ * their totals, worked out as renewalDraft does. Null when nothing is left to send.
+ */
+export function withoutSubscription<L extends PricedLine>(lines: L[], subscriptionId: string, shippingCents = 0) {
+  const kept = lines.filter((l) => l.subscriptionId !== subscriptionId);
+  if (kept.length === 0) return null;
+  const subtotalCents = kept.reduce((n, l) => n + l.unitCents * l.quantity, 0);
+  const serviceCents = kept.reduce((n, l) => n + l.serviceCents, 0);
+  return { lines: kept, subtotalCents, serviceCents, totalCents: subtotalCents + serviceCents + shippingCents };
+}
+
 export const SERVICE_SKU = "SERVICE-INDUSTRIAL";
 
 const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });

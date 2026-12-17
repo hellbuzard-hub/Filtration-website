@@ -23,7 +23,8 @@ const topics = [
   },
   {
     title: "Change a delivery",
-    detail: "Choose a location and filter to skip a shipment, pause deliveries or change the replacement interval.",
+    detail:
+      "Choose a location and filter to skip a shipment, pause deliveries, change the replacement interval or cancel the filter.",
     href: "/account/subscriptions",
     action: "Manage my filters",
   },
@@ -47,6 +48,28 @@ export default function SupportPage() {
           </section>
         ))}
       </div>
+      <section className="mt-10 max-w-2xl" aria-labelledby="cancel-title">
+        <h2 id="cancel-title" className="text-xl font-bold">
+          Cancel a filter
+        </h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 leading-relaxed text-housing-500">
+          <li>
+            Sign in and open{" "}
+            <Link href="/account/subscriptions" className="font-semibold text-housing underline">
+              My filters
+            </Link>
+            .
+          </li>
+          <li>Choose the location, then select Cancel filter on the filter you no longer need.</li>
+          <li>Check the filter&apos;s name and part number, then select Cancel this filter.</li>
+        </ol>
+        <p className="mt-2 leading-relaxed text-housing-500">
+          Nothing more is scheduled or charged for a cancelled filter. Orders already paid, and a charge already under
+          way, aren&apos;t changed, and your other filters stay as they are. At a site with Industrial service,
+          cancelling a filter doesn&apos;t end the site&apos;s service. To stop deliveries for a while instead, select
+          Pause.
+        </p>
+      </section>
       <section className="mt-10 max-w-2xl">
         <h2 className="text-xl font-bold">Standard shipping</h2>
         <p className="mt-2 leading-relaxed text-housing-500">{SHIPPING_TEXT}</p>

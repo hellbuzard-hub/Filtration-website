@@ -967,6 +967,294 @@ const ok = (c, m) => {
     "industrial filter unchanged in the database",
   );
 
+  // ─────────── Cancelling a filter ───────────
+  psql(`DELETE FROM "RateLimit"`);
+  const furnaceSub = subId(email, "Furnace return");
+  const subRow = (id) => psql(`select status, coalesce("nextShipOn"::text, '') from "Subscription" where id = '${id}'`);
+  const orderLines = (id) =>
+    psql(`select coalesce("subscriptionId", '') from "OrderLine" where "orderId" = '${id}' order by "subscriptionId"`);
+  const lineTotal = (orderId, subscription) =>
+    Number(
+      psql(
+        `select "totalCents" from "OrderLine" where "orderId" = '${orderId}' and "subscriptionId" = '${subscription}'`,
+      ),
+    );
+  // Shipments of the refrigerator filter in each state a cancellation meets. stripe-mock
+  // declines every first try, so each run leaves a failed charge.
+  const renewalAt = async (due, subs) => {
+    psql(`update "Subscription" set "nextShipOn" = '${due}' where id in (${subs.map((s) => `'${s}'`).join(",")})`);
+    await runBilling(cronSecret);
+    return orderRow(psql(`select id from "Order" where "billingKey" = 'renewal:${homeId}:${due}'`));
+  };
+  const [d1, d2, d3, d4] = [-40, -41, -42, -43].map((n) => addDays(today, n));
+  const furnaceNext = psql(`select "nextShipOn" from "Subscription" where id = '${furnaceSub}'`);
+  // Two charges in flight: started before the cancellation, waiting on Stripe.
+  const inFlightPaid = await renewalAt(d4, [fridgeSub]);
+  const inFlightDeclined = await renewalAt(d3, [fridgeSub]);
+  psql(`update "Order" set status = 'PENDING' where id in ('${inFlightPaid.id}', '${inFlightDeclined.id}')`);
+  // Declined and waiting to retry: one with only this filter, one with another filter too.
+  const alone = await renewalAt(d2, [fridgeSub]);
+  // Both stay due on d1 until a charge for that shipment succeeds.
+  const mixed = await renewalAt(d1, [fridgeSub, furnaceSub]);
+  ok(
+    [inFlightPaid, inFlightDeclined, alone, mixed].every((o) => o.kind === "RENEWAL" && o.pi) &&
+      alone.status === "PAYMENT_FAILED" &&
+      mixed.status === "PAYMENT_FAILED" &&
+      orderLines(mixed.id).split("\n").length === 2,
+    "set up: two charges in flight, two declined shipments waiting to retry",
+  );
+  const furnaceLine = lineTotal(mixed.id, furnaceSub);
+  const paidBefore = psql(
+    `select string_agg(o.id || ':' || o.status || ':' || o."totalCents" || ':' || o."needsReview", ',' order by o.id) from "Order" o where o.status = 'PAID' and exists (select 1 from "OrderLine" l where l."orderId" = o.id and l."subscriptionId" = '${fridgeSub}')`,
+  );
+  const others = () =>
+    [furnaceSub, officeSub, subId(email, "Ice machine"), demoSub]
+      .map((id) => subRow(id) + "|" + snapshot(id))
+      .join(",");
+  const othersBefore = others();
+  const dinerContract = () =>
+    psql(
+      `select "industrialService", "serviceStartedOn", "servicePaidMonths" from "Location" where id = '${locId("Diner")}'`,
+    );
+  const dinerBefore = dinerContract();
+  const lastOrderBeforeCancel = Number(psql(`select max(number) from "Order"`));
+
+  // A second tab, opened before the cancellation and never reloaded.
+  const staleContext = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  await staleContext.addCookies(await p.context().cookies());
+  const stale = await staleContext.newPage();
+  await stale.goto(base + "/account/subscriptions");
+  await stale.locator('[role=tab]:has-text("Home")').filter({ visible: true }).first().click();
+  const staleCard = stale.locator('li:has(h3:text-is("Refrigerator"))').filter({ visible: true }).first();
+  await staleCard.waitFor();
+
+  let capturedCancel;
+  p.on("request", (r) => {
+    const body = r.postData() ?? "";
+    if (r.method() === "POST" && r.headers()["next-action"] && body.includes('"label"') && !body.includes('"type"'))
+      capturedCancel = { url: r.url(), headers: r.headers() };
+  });
+  await p.goto(base + "/account/subscriptions");
+  await v('[role=tab]:has-text("Home")').click();
+  await v('[data-testid=billing-failed]:has-text("Some payments didn\'t go through")').waitFor();
+  const fridgeCard = v('li:has(h3:text-is("Refrigerator"))');
+  const focused = () => p.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+  await fridgeCard.locator('button:has-text("Cancel filter")').click();
+  const confirm = fridgeCard.locator("[data-testid=cancel-confirm]");
+  await confirm.waitFor();
+  const question = await confirm.innerText();
+  ok(
+    question.includes("Cancel Refrigerator?") &&
+      question.includes("PF-RF-EDR1RXD1") &&
+      !question.includes("Industrial service") &&
+      (await focused()) === "Keep filter",
+    "cancelling asks first, naming the filter and its part, with focus on Keep filter",
+  );
+  await p.keyboard.press("Escape");
+  await confirm.waitFor({ state: "detached" });
+  ok((await focused()) === "Cancel filter", "Escape closes the question and returns focus");
+  await fridgeCard.locator('button:has-text("Cancel filter")').click();
+  await fridgeCard.locator('button:has-text("Keep filter")').click();
+  await confirm.waitFor({ state: "detached" });
+  ok(subRow(fridgeSub).startsWith("ACTIVE|"), "Keep filter changes nothing");
+
+  await fridgeCard.locator('button:has-text("Cancel filter")').click();
+  await fridgeCard.locator('button:has-text("Cancel this filter")').click();
+  await v('[data-testid=cancel-notice]:has-text("Refrigerator cancelled")').waitFor();
+  ok(
+    (await p.locator('li:has(h3:text-is("Refrigerator"))').filter({ visible: true }).count()) === 0 &&
+      (await focused()).startsWith("Refrigerator cancelled"),
+    "the filter leaves the page and focus moves to the notice",
+  );
+  ok(subRow(fridgeSub) === "CANCELLED|", "cancelled for good, with no next shipment");
+  const failedNotice = await v("[data-testid=billing-failed]").innerText();
+  ok(
+    failedNotice.includes("A payment didn't go through") &&
+      failedNotice.includes(`Order ${mixed.number}`) &&
+      !failedNotice.includes(`Order ${alone.number}`),
+    "the payment notice updates without the dropped shipment",
+  );
+  ok(
+    orderRow(alone.id).status === "CANCELLED",
+    "a declined shipment of only this filter is cancelled, so it's never retried",
+  );
+  const repriced = orderRow(mixed.id);
+  ok(
+    repriced.status === "PAYMENT_FAILED" && repriced.total === furnaceLine && orderLines(mixed.id) === furnaceSub,
+    "a declined shipment with another filter drops this one and is repriced",
+  );
+  ok(
+    [inFlightPaid, inFlightDeclined].every((o) => {
+      const now = orderRow(o.id);
+      return now.status === "PENDING" && now.total === o.total && orderLines(o.id) === fridgeSub;
+    }),
+    "charges already in flight are left alone",
+  );
+  ok(
+    psql(
+      `select string_agg(o.id || ':' || o.status || ':' || o."totalCents" || ':' || o."needsReview", ',' order by o.id) from "Order" o where o.status = 'PAID' and exists (select 1 from "OrderLine" l where l."orderId" = o.id and l."subscriptionId" = '${fridgeSub}')`,
+    ) === paidBefore,
+    "paid orders with this filter are unchanged",
+  );
+  ok(others() === othersBefore, "other filters, and other customers' filters, are unchanged");
+  await p.reload();
+  await v('[role=tab]:has-text("Home")').click();
+  await v('li:has(h3:text-is("Furnace return"))').waitFor();
+  ok(
+    (await p.locator('li:has(h3:text-is("Refrigerator"))').filter({ visible: true }).count()) === 0,
+    "still gone after reload",
+  );
+
+  // The stale tab still shows the filter. Nothing it sends brings it back.
+  await staleCard.locator('button:has-text("Skip next")').click();
+  await staleCard.locator('[role=status]:has-text("This filter was cancelled")').waitFor();
+  ok(subRow(fridgeSub) === "CANCELLED|", "a skip from a tab opened before cancelling is refused");
+  for (const action of [
+    { type: "resume", id: fridgeSub },
+    { type: "pause", id: fridgeSub },
+    { type: "shipNow", id: fridgeSub },
+    { type: "setInterval", id: fridgeSub, intervalDays: 90 },
+    { type: "setPlan", id: fridgeSub, plan: "good" },
+  ]) {
+    ok((await send(action)).includes("This filter was cancelled"), `a replayed ${action.type} is refused`);
+  }
+  ok(subRow(fridgeSub) === "CANCELLED|", "still cancelled, with no next shipment");
+  await staleContext.close();
+
+  // ── Server-side checks on the cancel action ──
+  const sendCancel = (payload) =>
+    p.evaluate(
+      async ({ url, headers, body }) => {
+        const h = { ...headers };
+        delete h["content-length"];
+        return (await fetch(url, { method: "POST", headers: h, body })).text();
+      },
+      { ...capturedCancel, body: JSON.stringify([payload]) },
+    );
+  ok(
+    (await sendCancel({ id: fridgeSub, label: "Refrigerator" })).includes("This filter was cancelled"),
+    "cancelling twice is refused",
+  );
+  ok(
+    (await sendCancel({ id: demoSub, label: "Furnace return" })).includes("couldn't find that filter") &&
+      subRow(demoSub).startsWith("ACTIVE|"),
+    "another customer's filter can't be cancelled",
+  );
+  ok(
+    (await sendCancel({ id: furnaceSub, label: "Refrigerator" })).includes("changed since the page loaded") &&
+      subRow(furnaceSub).startsWith("ACTIVE|"),
+    "the label has to match the filter being cancelled",
+  );
+  ok(
+    (await sendCancel({ id: furnaceSub })).includes("isn't valid") && subRow(furnaceSub).startsWith("ACTIVE|"),
+    "a cancel without the confirmed filter is refused",
+  );
+  // Two tabs cancelling the same filter at once: one cancels it, the other is told.
+  const racing = await Promise.all([1, 2, 3].map(() => sendCancel({ id: officeSub, label: "RTU-1" })));
+  ok(
+    racing.filter((r) => r.includes('"ok":true')).length === 1 &&
+      racing.filter((r) => r.includes("This filter was cancelled")).length === 2 &&
+      subRow(officeSub) === "CANCELLED|",
+    "three cancels at once cancel it once",
+  );
+
+  // ── Billing after cancelling ──
+  const sinceCancel = () =>
+    psql(
+      `select count(*) from "OrderLine" l join "Order" o on o.id = l."orderId" where l."subscriptionId" in ('${fridgeSub}', '${officeSub}') and o.number > ${lastOrderBeforeCancel}`,
+    );
+  psql(`update "Order" set "updatedAt" = now() - interval '1 day' where id in ('${mixed.id}', '${alone.id}')`);
+  ok((await runBilling(cronSecret)).status === 200, "billing run completes");
+  const retriedMixed = orderRow(mixed.id);
+  ok(
+    psql(`select attempts from "Order" where id = '${mixed.id}'`) === "2" &&
+      retriedMixed.total === furnaceLine &&
+      orderLines(mixed.id) === furnaceSub,
+    "the retry charges only the filter still active",
+  );
+  ok(
+    psql(`select attempts from "Order" where id = '${alone.id}'`) === "1" &&
+      orderRow(alone.id).status === "CANCELLED" &&
+      sinceCancel() === "0",
+    "cancelled filters aren't billed again",
+  );
+  psql(`update "Subscription" set "nextShipOn" = '${furnaceNext}' where id = '${furnaceSub}'`);
+
+  // The charges in flight settle: one paid, one declined.
+  await deliver("payment_intent.succeeded", {
+    id: inFlightPaid.pi,
+    object: "payment_intent",
+    status: "succeeded",
+    amount: inFlightPaid.total,
+    amount_received: inFlightPaid.total,
+    currency: "usd",
+    customer,
+    metadata: { orderId: inFlightPaid.id, attempt: "1" },
+  });
+  ok(
+    orderRow(inFlightPaid.id).status === "PAID" &&
+      review(inFlightPaid.id) === "f|" &&
+      subRow(fridgeSub) === "CANCELLED|",
+    "a charge in flight that succeeds is kept, and the filter stays cancelled with no next shipment",
+  );
+  await deliver("payment_intent.payment_failed", {
+    id: inFlightDeclined.pi,
+    object: "payment_intent",
+    status: "requires_payment_method",
+    amount: inFlightDeclined.total,
+    currency: "usd",
+    customer,
+    metadata: { orderId: inFlightDeclined.id, attempt: "1" },
+    last_payment_error: { type: "card_error", code: "card_declined", message: "Your card was declined." },
+  });
+  ok(
+    orderRow(inFlightDeclined.id).status === "CANCELLED",
+    "a charge in flight that's declined isn't retried for a cancelled filter",
+  );
+
+  // ── Industrial site: cancelling one filter leaves the contract ──
+  await p.goto(base + "/account/subscriptions");
+  await v('[role=tab]:has-text("Diner")').click();
+  const ice = v('li:has(h3:text-is("Ice machine"))');
+  await ice.locator('button:has-text("Cancel filter")').click();
+  ok(
+    (await ice.locator("[data-testid=cancel-confirm]").innerText()).includes(
+      "Industrial service at this site continues",
+    ),
+    "at an industrial site the question says the service continues",
+  );
+  await ice.locator('button:has-text("Cancel this filter")').click();
+  await v('[data-testid=cancel-notice]:has-text("Ice machine cancelled")').waitFor();
+  ok(
+    subRow(subId(email, "Ice machine")) === "CANCELLED|" &&
+      dinerContract() === dinerBefore &&
+      psql(`select status from "Order" where id = '${service.id}'`) === "PAID",
+    "the site's Industrial service contract and its paid month are unchanged",
+  );
+  await p.reload();
+  await v('[role=tab]:has-text("Diner")').click();
+  await v('button:has-text("End industrial service")').waitFor();
+  ok(true, "Industrial service still on after reload");
+
+  // ── The sample hub works the same, without saving ──
+  let sampleActions = 0;
+  const countActions = (r) => r.method() === "POST" && r.headers()["next-action"] && sampleActions++;
+  p.on("request", countActions);
+  await p.goto(base + "/subscriptions/sample");
+  const sampleCard = v('li:has(h3:text-is("Kitchen refrigerator"))');
+  await sampleCard.locator('button:has-text("Cancel filter")').click();
+  await sampleCard.locator('button:has-text("Cancel this filter")').click();
+  await v('[data-testid=cancel-notice]:has-text("Kitchen refrigerator cancelled")').waitFor();
+  ok(
+    (await p.locator('li:has(h3:text-is("Kitchen refrigerator"))').filter({ visible: true }).count()) === 0 &&
+      sampleActions === 0,
+    "the sample hub cancels on the page only",
+  );
+  await p.reload();
+  await v('li:has(h3:text-is("Kitchen refrigerator"))').waitFor();
+  ok(true, "the sample is back after reload");
+  p.off("request", countActions);
+
   // ── Sign out, wrong password, demo account ──
   await p.goto(base + "/account");
   await v('button:has-text("Sign out")').click();
