@@ -17,3 +17,10 @@ export function deploymentStage(): DeploymentStage | null {
   if (stage === "production" || process.env.VERCEL_ENV === "production") return "production";
   return STAGES.has(stage) ? (stage as DeploymentStage) : null;
 }
+
+/** The runtime serving this request: Cloudflare's workerd, or Node.js (Vercel, next start). */
+export type RuntimeHost = "workers" | "node";
+
+export function runtimeHost(): RuntimeHost {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers" ? "workers" : "node";
+}
