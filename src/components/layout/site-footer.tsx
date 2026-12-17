@@ -35,6 +35,7 @@ const COLUMNS = [
       ["Find my filter", "/find"],
       ["How subscriptions work", "/#subscriptions"],
       ["Plans", "/#plans"],
+      ["Customer support", "/support"],
     ],
   },
 ] as const;
