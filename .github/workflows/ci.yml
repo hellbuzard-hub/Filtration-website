@@ -49,12 +49,16 @@ jobs:
 
       - name: Generate per-run secrets
         run: |
-          echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "STRIPE_WEBHOOK_SECRET=whsec_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          set_test_value() {
+            echo "::add-mask::$2"
+            echo "$1=$2" >> "$GITHUB_ENV"
+          }
+          set_test_value AUTH_SECRET "$(openssl rand -hex 32)"
+          set_test_value CRON_SECRET "$(openssl rand -hex 32)"
+          set_test_value STRIPE_WEBHOOK_SECRET "whsec_$(openssl rand -hex 24)"
           # A made-up sandbox key for stripe-mock, which splits keys on "_" and
           # accepts only sk_test_ followed by letters and digits.
-          echo "STRIPE_SECRET_KEY=sk_test_$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          set_test_value STRIPE_SECRET_KEY "sk_test_$(openssl rand -hex 16)"
 
       - run: npm ci
 
@@ -114,18 +118,28 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
         run: npm run cf:build
 
-      - name: Exercise the local Worker twice with disposable data
-        timeout-minutes: 4
+      - name: Test the local Worker with a fresh database and simulated payments
+        timeout-minutes: 6
         env:
+          DATABASE_URL: postgresql://pureflow:pureflow@127.0.0.1:5432/pureflow_worker
+          BASE_URL: http://localhost:8787
+          STRIPE_API_BASE: http://127.0.0.1:12111
+          PUREFLOW_ENV: staging
           NEXT_PUBLIC_SITE_URL: http://localhost:8787
           SUPPORT_EMAIL: support@example.com
           WRANGLER_SEND_METRICS: "false"
         run: |
           set -eu
           umask 077
-          unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_API_BASE ALLOW_SANDBOX_BILLING CRON_SECRET
-          printf '%s\n' "DATABASE_URL=$DATABASE_URL" "AUTH_SECRET=$AUTH_SECRET" \
-            "SUPPORT_EMAIL=$SUPPORT_EMAIL" "NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL" > .dev.vars
+          sudo -u postgres createdb -O pureflow pureflow_worker
+          npm run db:deploy
+          npm run db:seed
+          test "$STRIPE_API_BASE" = "http://127.0.0.1:12111"
+          test "$BASE_URL" = "$NEXT_PUBLIC_SITE_URL"
+          for key in DATABASE_URL AUTH_SECRET SUPPORT_EMAIL NEXT_PUBLIC_SITE_URL PUREFLOW_ENV \
+            STRIPE_API_BASE STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET ALLOW_SANDBOX_BILLING CRON_SECRET; do
+            printf '%s=%s\n' "$key" "${!key}"
+          done > .dev.vars
           ./node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 8787 > worker.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; rm -f .dev.vars' EXIT
@@ -137,6 +151,7 @@ jobs:
           node cloudflare/smoke.mjs "$NEXT_PUBLIC_SITE_URL"
           node cloudflare/smoke.mjs "$NEXT_PUBLIC_SITE_URL"
           node --test cloudflare/preview-cart.mjs
+          npm run test:e2e
 
       - name: Server log
         if: failure()
