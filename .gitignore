@@ -35,3 +35,9 @@ npm-debug.log*
 
 # Vercel
 .vercel
+
+# Cloudflare Workers and OpenNext
+.dev.vars*
+.wrangler/
+.open-next/
+worker-configuration.d.ts
