@@ -5,6 +5,10 @@
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": false,
+  // Staging: live Stripe keys and live webhook events are refused here (src/lib/deployment.ts).
+  "vars": {
+    "PUREFLOW_ENV": "staging",
+  },
   "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",

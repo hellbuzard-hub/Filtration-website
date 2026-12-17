@@ -1,7 +1,9 @@
 // End-to-end check of the storefront and cart, checkout and payments,
 // accounts, locations, the service area and the hub.
-// Needs a running server (npm start), a migrated and seeded database with the
-// demo customer, and Playwright available to Node.
+// Needs a freshly started server (npm start), a migrated and seeded database
+// with the demo customer, and Playwright available to Node. The server keeps a
+// verified webhook in memory, and the test starts by checking payments are off,
+// so restart the server before running it again.
 //   BASE_URL=http://localhost:3123 node scripts/test-e2e.mjs
 // It registers a throwaway customer. Rate limits are counted in the database,
 // so it clears them first: sign-up is limited to 5 a minute per IP.
@@ -20,8 +22,12 @@ config({ quiet: true });
 const base = process.env.BASE_URL || "http://localhost:3123";
 const demoEmail = process.env.SEED_DEMO_EMAIL;
 const demoPassword = process.env.SEED_DEMO_PASSWORD;
+const adminEmail = process.env.SEED_ADMIN_EMAIL;
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 const dbUrl = (process.env.DATABASE_URL || "").replace(/\?.*$/, "");
-if (!demoEmail || !demoPassword || !dbUrl) throw new Error("Set DATABASE_URL, SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD");
+if (!demoEmail || !demoPassword || !adminEmail || !adminPassword || !dbUrl) {
+  throw new Error("Set DATABASE_URL, SEED_DEMO_EMAIL, SEED_DEMO_PASSWORD, SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD");
+}
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 const cronSecret = process.env.CRON_SECRET;
 if (!webhookSecret || !cronSecret)
@@ -32,7 +38,7 @@ const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400
 
 // Stripe's webhook signature: HMAC-SHA256 of "timestamp.payload" with the endpoint secret.
 let eventSeq = 0;
-async function deliver(type, object, { id, secret = webhookSecret } = {}) {
+async function deliver(type, object, { id, secret = webhookSecret, livemode = false } = {}) {
   id ??= `evt_e2e_${Date.now()}_${++eventSeq}`;
   const payload = JSON.stringify({
     id,
@@ -40,7 +46,7 @@ async function deliver(type, object, { id, secret = webhookSecret } = {}) {
     type,
     api_version: "2026-11-18.endive",
     created: Math.floor(Date.now() / 1000),
-    livemode: false,
+    livemode,
     pending_webhooks: 1,
     request: { id: null, idempotency_key: null },
     data: { object },
@@ -95,6 +101,8 @@ const ok = (c, m) => {
 
 (async () => {
   psql(`DELETE FROM "RateLimit"`);
+  // Payments start unverified: the webhook test event has to be sent and arrive.
+  psql(`DELETE FROM "WebhookCheck"`);
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -218,6 +226,65 @@ const ok = (c, m) => {
     "webhook with a wrong signature is refused",
   );
 
+  // ── Payments open only after Stripe delivers the webhook test event ──
+  const tryCheckout = () =>
+    fetch(base + "/api/checkout", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }], expectedTotalCents: 1 }),
+    });
+  const closed = await tryCheckout();
+  ok(
+    closed.status === 503 && (await closed.json()).error.startsWith("Online payment isn't switched on yet."),
+    "checkout stays off until the webhook is verified",
+  );
+  const admin = await (await b.newContext()).newPage();
+  await admin.goto(base + "/admin/payments");
+  await admin.waitForURL((u) => u.pathname === "/account/login");
+  await admin.locator("#f-email").fill(adminEmail);
+  await admin.locator("#f-password").fill(adminPassword);
+  await admin.locator("button[type=submit]").click();
+  await admin.waitForURL((u) => u.pathname === "/admin/payments");
+  const status = (label) =>
+    admin.locator(`[data-testid="status-${label}"]`).filter({ visible: true }).first().innerText();
+  ok(
+    (await status("Secret key")) === "Accepted by Stripe" && (await status("Webhook")) === "Not verified",
+    "admin sees the key accepted and the webhook not verified",
+  );
+  await admin.locator('button:has-text("Send a test event")').click();
+  await admin.waitForURL((u) => u.searchParams.get("sent") === "1");
+  const [nonce, testSession] = psql(
+    `select nonce, "sessionId" from "WebhookCheck" where "verifiedAt" is null order by "createdAt" desc limit 1`,
+  ).split("|");
+  ok(nonce.length >= 32 && testSession.startsWith("cs_"), "the test event's session is made and expired on Stripe");
+  const testEvent = (extra = {}) => ({
+    id: testSession,
+    object: "checkout.session",
+    mode: "setup",
+    status: "expired",
+    metadata: { pureflowWebhookCheck: nonce },
+    ...extra,
+  });
+  await deliver("payment_intent.succeeded", { id: "pi_e2e_unrelated", object: "payment_intent", metadata: {} });
+  await deliver("checkout.session.expired", testEvent({ metadata: { pureflowWebhookCheck: "x".repeat(32) } }));
+  await deliver("checkout.session.expired", testEvent({ mode: "payment" }));
+  await deliver("checkout.session.expired", testEvent({ id: "cs_test_e2e_not_the_one" }));
+  await deliver("checkout.session.expired", testEvent(), { livemode: true });
+  await deliver("checkout.session.expired", testEvent(), { secret: "whsec_not_the_real_secret_000" });
+  ok(
+    (await tryCheckout()).status === 503 &&
+      psql(`select count(*) from "WebhookCheck" where "verifiedAt" is not null`) === "0",
+    "unrelated, mismatched, wrong-mode and unsigned events don't verify the webhook",
+  );
+  ok((await deliver("checkout.session.expired", testEvent())).status === 200, "Stripe delivers the test event");
+  ok((await tryCheckout()).status === 409, "checkout opens once the test event arrives");
+  await admin.reload();
+  ok((await status("Webhook")).startsWith("Verified"), "admin sees the webhook verified");
+  ok((await status("Checkout and saving cards")) === "On", "admin sees payments on");
+  await admin.close();
+  // Checkout allows 10 tries a minute from one address; the rest of the test needs more.
+  psql(`DELETE FROM "RateLimit"`);
+
   const m8 = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-AF-16X25X1-M8\''));
   await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
   await v('label:has-text("One time")').click();
@@ -287,6 +354,78 @@ const ok = (c, m) => {
     payment_status: "unpaid",
   });
   ok(orderRow(lapsed.id).status === "CANCELLED", "an expired checkout cancels its order");
+
+  // ─────────── Sandbox and live kept apart ───────────
+  ok(psql(`select livemode from "Order" where id = '${guest.id}'`) === "f", "orders record the Stripe mode");
+  const other = orderRow((await (await checkoutApi({ items: [ro], expectedTotalCents: roTotal })).json()).orderId);
+  // This server isn't production (PUREFLOW_ENV), so live events are refused outright.
+  const fromLive = await deliver("checkout.session.completed", paidSession(other), { livemode: true });
+  ok(
+    fromLive.status === 403 && orderRow(other.id).status === "PENDING",
+    "a live event is refused outside production and changes nothing",
+  );
+  // As if the live site, sharing this database, had made the order.
+  psql(`update "Order" set livemode = true where id = '${other.id}'`);
+  await deliver("checkout.session.completed", paidSession(other));
+  await deliver("checkout.session.expired", { ...paidSession(other), status: "expired", payment_status: "unpaid" });
+  await deliver("charge.refunded", {
+    id: `ch_e2e_${other.number}`,
+    object: "charge",
+    payment_intent: `pi_e2e_${other.number}`,
+    refunded: true,
+    metadata: { orderId: other.id },
+  });
+  ok(orderRow(other.id).status === "PENDING", "sandbox events can't pay, cancel or refund a live order");
+  psql(`update "Order" set livemode = false where id = '${other.id}'`);
+
+  // ─────────── Repeated, simultaneous and late events ───────────
+  const sameId = `evt_e2e_twice_${Date.now()}`;
+  const both = await Promise.all([
+    deliver("checkout.session.completed", paidSession(short), { id: sameId }),
+    deliver("checkout.session.completed", paidSession(short), { id: sameId }),
+  ]);
+  ok(
+    both
+      .map((r) => r.body?.result)
+      .sort()
+      .join() === "duplicate,processed",
+    "the same event delivered twice at once is applied once",
+  );
+  await deliver("checkout.session.expired", { ...paidSession(guest), status: "expired", payment_status: "unpaid" });
+  await deliver("checkout.session.async_payment_failed", { ...paidSession(guest), payment_status: "unpaid" });
+  ok(orderRow(guest.id).status === "PAID", "a late expiry or failure doesn't undo a payment");
+
+  const refund = (o, extra = {}) => ({
+    id: `ch_e2e_${o.number}`,
+    object: "charge",
+    payment_intent: `pi_e2e_${o.number}`,
+    amount: o.total,
+    amount_refunded: o.total,
+    refunded: true,
+    metadata: { orderId: o.id },
+    ...extra,
+  });
+  await deliver("charge.refunded", refund(guest, { amount_refunded: 100, refunded: false }));
+  ok(orderRow(guest.id).status === "PAID", "a partial refund leaves the order paid");
+  ok((await deliver("charge.refunded", refund(guest))).status === 200, "a full refund is accepted");
+  ok(orderRow(guest.id).status === "REFUNDED", "a full refund marks the order refunded");
+  await deliver("charge.refunded", refund(guest));
+  await deliver("checkout.session.completed", paidSession(guest));
+  ok(orderRow(guest.id).status === "REFUNDED", "a refunded order stays refunded when old events come again");
+
+  // Stripe doesn't promise order: a refund can come before the payment it undoes.
+  const early = await deliver("charge.refunded", refund(other));
+  ok(
+    early.status === 409 && orderRow(other.id).status === "PENDING",
+    "a refund before its payment is sent back for Stripe to retry",
+  );
+  await deliver("checkout.session.completed", paidSession(other));
+  ok(orderRow(other.id).status === "PAID", "the payment is recorded when it arrives");
+  const retried = await deliver("charge.refunded", refund(other), { id: early.id });
+  ok(
+    retried.body?.result === "processed" && orderRow(other.id).status === "REFUNDED",
+    "Stripe's retry of the refund then applies it",
+  );
 
   // ─────────── Accounts and the hub ───────────
   await p.goto(base + "/account/subscriptions");
@@ -495,7 +634,28 @@ const ok = (c, m) => {
   await p.waitForURL(atStripe);
   const subOrder = { ...orderRow(lastOrder()), customer };
   ok(subOrder.locationId === locId("Home") && subOrder.total === subPrice, "order ships to the chosen address");
-  await deliver("checkout.session.completed", paidSession(subOrder, { collected_information: null }));
+  // The webhook and its repeats racing each other, plus the async-payment event for the same session.
+  const subEvent = `evt_e2e_sub_${Date.now()}`;
+  const subPaid = paidSession(subOrder, { collected_information: null });
+  await Promise.all([
+    deliver("checkout.session.completed", subPaid, { id: subEvent }),
+    deliver("checkout.session.async_payment_succeeded", subPaid),
+    deliver("checkout.session.completed", subPaid, { id: subEvent }),
+    deliver("checkout.session.completed", subPaid),
+  ]);
+  const fridgeVariant = psql(`select id from "Variant" where sku = 'PF-RF-EDR1RXD1'`);
+  ok(
+    psql(
+      `select count(*) from "Subscription" where "locationId" = '${locId("Home")}' and "variantId" = '${fridgeVariant}'`,
+    ) === "1",
+    "four deliveries at once start the subscription once",
+  );
+  ok(
+    psql(
+      `select s.livemode from "Subscription" s join "OrderLine" ol on ol."subscriptionId" = s.id where ol."orderId" = '${subOrder.id}'`,
+    ) === "f",
+    "the subscription records the order's Stripe mode",
+  );
   const [fridgeSub, fridgeLabel, fridgePlan, fridgeNext] = psql(
     `select s.id, s.label, s.plan, s."nextShipOn" from "Subscription" s join "OrderLine" ol on ol."subscriptionId" = s.id where ol."orderId" = '${subOrder.id}'`,
   ).split("|");
@@ -506,6 +666,85 @@ const ok = (c, m) => {
   await p.goto(`${base}/checkout/success?order=${subOrder.id}&session_id=${subOrder.session}`);
   await v(':text("Your subscription is set up")').waitFor();
   ok(true, "order page links the new subscription");
+
+  // ── Payments that don't match are kept but held: nothing starts until a person checks ──
+  const homeId = locId("Home");
+  const fridgeSubs = () =>
+    psql(`select count(*) from "Subscription" where "locationId" = '${homeId}' and "variantId" = '${fridgeVariant}'`);
+  const review = (id) => psql(`select "needsReview", coalesce("reviewReason", '') from "Order" where id = '${id}'`);
+  const subCheckout = async () => {
+    psql(`DELETE FROM "RateLimit"`);
+    const res = await checkoutApi({
+      items: [{ sku: "PF-RF-EDR1RXD1", quantity: 1, mode: "subscribe" }],
+      expectedTotalCents: subPrice,
+      locationId: homeId,
+    });
+    return { ...orderRow((await res.json()).orderId), customer };
+  };
+  psql(`update "User" set "cardLast4" = '0000' where id = '${userId}'`);
+  const subsBefore = fridgeSubs();
+  const holds = [
+    [
+      "paid_after_cancel",
+      {},
+      (o) => deliver("checkout.session.expired", { ...paidSession(o), status: "expired", payment_status: "unpaid" }),
+    ],
+    ["amount_mismatch", { amount_total: subPrice - 1 }],
+    ["currency_mismatch", { currency: "eur" }],
+    ["customer_mismatch", { customer: "cus_e2e_someone_else" }],
+    ["held_for_review", {}, async (o) => psql(`update "Order" set "needsReview" = true where id = '${o.id}'`)],
+  ];
+  let heldOrder;
+  for (const [reason, change, before] of holds) {
+    const o = await subCheckout();
+    await before?.(o);
+    const event = paidSession(o, { collected_information: null, ...change });
+    await deliver("checkout.session.completed", event);
+    // Stripe sends it again, and the async event for the same session arrives too.
+    await deliver("checkout.session.completed", event);
+    await deliver("checkout.session.async_payment_succeeded", event);
+    ok(
+      orderRow(o.id).status === "PAID" && review(o.id) === `t|${reason}` && fridgeSubs() === subsBefore,
+      `${reason.replaceAll("_", " ")}: payment kept, held for review, no subscription started`,
+    );
+    heldOrder ??= o;
+  }
+  ok(
+    psql(`select "cardLast4" from "User" where id = '${userId}'`) === "0000",
+    "a held payment doesn't change the card on file",
+  );
+  psql(`update "User" set "cardLast4" = '4242' where id = '${userId}'`);
+  await p.goto(`${base}/checkout/success?order=${heldOrder.id}&session_id=${heldOrder.session}`);
+  await v("[data-testid=order-held]").waitFor();
+  ok(
+    (await v("[data-testid=order-heading]").innerText()).includes("checking your order") &&
+      (await p.locator(':text("Your subscription is set up")').filter({ visible: true }).count()) === 0,
+    "the success page says the order is being checked, not that a subscription started",
+  );
+  await p.goto(base + "/account/orders");
+  const heldRow = v(`[data-testid=orders] > li:has(summary :text-is("Order ${heldOrder.number}"))`);
+  ok(
+    (await heldRow.locator("summary").innerText()).includes("Paid, being checked"),
+    "the orders page shows it paid and being checked",
+  );
+
+  // A payment and a cancellation at the same moment: either it was paid first and
+  // starts normally, or it was cancelled first and is held. Never both, never neither.
+  for (let i = 0; i < 3; i++) {
+    const o = await subCheckout();
+    const before = Number(fridgeSubs());
+    await Promise.all([
+      deliver("checkout.session.completed", paidSession(o, { collected_information: null })),
+      deliver("checkout.session.expired", { ...paidSession(o), status: "expired", payment_status: "unpaid" }),
+    ]);
+    const [flag, why] = review(o.id).split("|");
+    const started = Number(fridgeSubs()) - before;
+    ok(
+      orderRow(o.id).status === "PAID" &&
+        ((flag === "f" && started === 1) || (flag === "t" && why === "paid_after_cancel" && started === 0)),
+      `payment racing a cancellation ends consistent (${flag === "t" ? "held" : "started"})`,
+    );
+  }
 
   // Time passes: the filter is due. stripe-mock answers every charge with
   // "requires_payment_method", so the first try reads as a decline.
@@ -528,19 +767,118 @@ const ok = (c, m) => {
   await p.goto(base + "/account/subscriptions");
   await v('[data-testid=billing-failed]:has-text("didn\'t go through")').waitFor();
   ok(true, "hub shows the failed payment");
-  await deliver("payment_intent.succeeded", {
+
+  // A day later the run tries again: the first payment is checked and cancelled first.
+  psql(`update "Order" set "updatedAt" = now() - interval '1 day' where id = '${renewal.id}'`);
+  ok((await runBilling(cronSecret)).status === 200, "billing run retries the next day");
+  const retry = orderRow(renewal.id);
+  ok(
+    psql(`select attempts from "Order" where id = '${renewal.id}'`) === "2" &&
+      retry.status === "PAYMENT_FAILED" &&
+      retry.pi &&
+      retry.pi !== renewal.pi,
+    "the retry is a new payment, after the first one is cancelled",
+  );
+  await deliver("payment_intent.payment_failed", {
     id: renewal.pi,
     object: "payment_intent",
-    status: "succeeded",
+    status: "requires_payment_method",
     amount: renewal.total,
     currency: "usd",
     metadata: { orderId: renewal.id },
+    last_payment_error: { type: "card_error", code: "card_declined", message: "Your card was declined." },
   });
+  ok(orderRow(renewal.id).pi === retry.pi, "a late event about the first payment doesn't touch the retry");
+
+  const renewalPaid = {
+    id: retry.pi,
+    object: "payment_intent",
+    status: "succeeded",
+    amount: renewal.total,
+    amount_received: renewal.total,
+    currency: "usd",
+    customer,
+    metadata: { orderId: renewal.id, attempt: "2" },
+  };
+  await Promise.all([
+    deliver("payment_intent.succeeded", renewalPaid),
+    deliver("payment_intent.succeeded", renewalPaid),
+  ]);
   ok(
     orderRow(renewal.id).status === "PAID" &&
       psql(`select "nextShipOn" from "Subscription" where id = '${fridgeSub}'`) === addDays(today, 180),
-    "a successful charge moves the subscription to its next shipment",
+    "a successful charge moves the subscription to its next shipment, once",
   );
+  await deliver("payment_intent.payment_failed", { ...renewalPaid, status: "requires_payment_method" });
+  ok(orderRow(renewal.id).status === "PAID", "a failure event after the success changes nothing");
+  await runBilling(cronSecret);
+  ok(
+    psql(`select attempts from "Order" where id = '${renewal.id}'`) === "2",
+    "a paid shipment isn't charged again by the next run",
+  );
+
+  // A renewal payment that doesn't match the charge is kept and held; the subscription doesn't move on.
+  const renewalHolds = [
+    ["amount_mismatch", (pi) => ({ ...pi, amount: pi.amount - 1, amount_received: pi.amount - 1 })],
+    ["currency_mismatch", (pi) => ({ ...pi, currency: "eur" })],
+    ["customer_mismatch", (pi) => ({ ...pi, customer: "cus_e2e_someone_else" })],
+    ["payment_mismatch", (pi) => ({ ...pi, id: `pi_e2e_other_${Date.now()}` })],
+    ["held_for_review", (pi) => pi, (o) => psql(`update "Order" set "needsReview" = true where id = '${o.id}'`)],
+  ];
+  let daysBack = 2;
+  let heldRenewal;
+  for (const [reason, change, before] of renewalHolds) {
+    const due = addDays(today, -daysBack++);
+    psql(`update "Subscription" set "nextShipOn" = '${due}' where id = '${fridgeSub}'`);
+    await runBilling(cronSecret);
+    const o = orderRow(psql(`select id from "Order" where "billingKey" = 'renewal:${homeId}:${due}'`));
+    before?.(o);
+    const pi = {
+      id: o.pi,
+      object: "payment_intent",
+      status: "succeeded",
+      amount: o.total,
+      amount_received: o.total,
+      currency: "usd",
+      customer,
+      metadata: { orderId: o.id, attempt: "1" },
+    };
+    await deliver("payment_intent.succeeded", change(pi));
+    await deliver("payment_intent.succeeded", change(pi));
+    ok(
+      orderRow(o.id).status === "PAID" &&
+        review(o.id) === `t|${reason}` &&
+        psql(`select "nextShipOn" from "Subscription" where id = '${fridgeSub}'`) === due,
+      `renewal ${reason.replaceAll("_", " ")}: payment kept, held, the subscription doesn't move on`,
+    );
+    heldRenewal = o;
+  }
+  await runBilling(cronSecret);
+  ok(
+    psql(`select attempts from "Order" where id = '${heldRenewal.id}'`) === "1" &&
+      psql(
+        `select count(*) from "Order" where "billingKey" = 'renewal:${homeId}:${addDays(today, -(daysBack - 1))}'`,
+      ) === "1",
+    "a held renewal isn't charged again",
+  );
+  psql(`update "Subscription" set "nextShipOn" = '${addDays(today, 180)}' where id = '${fridgeSub}'`);
+
+  // Records from Stripe's other mode aren't billed, and its cards aren't charged.
+  psql(`update "Subscription" set livemode = true, "nextShipOn" = '${addDays(today, -1)}' where id = '${fridgeSub}'`);
+  await runBilling(cronSecret);
+  ok(
+    psql(`select count(*) from "Order" where "billingKey" = 'renewal:${locId("Home")}:${addDays(today, -1)}'`) === "0",
+    "a live subscription isn't billed by the sandbox",
+  );
+  psql(`update "Subscription" set livemode = false, "nextShipOn" = '${addDays(today, 180)}' where id = '${fridgeSub}'`);
+  psql(`update "User" set "stripeLivemode" = true where id = '${userId}'`);
+  await p.goto(base + "/account");
+  ok(
+    (await v("[data-testid=card-on-file]").innerText()) === "No card on file",
+    "a card from the other mode isn't offered as the card on file",
+  );
+  psql(`update "User" set "stripeLivemode" = false where id = '${userId}'`);
+  await p.goto(base + "/account/subscriptions");
   await p.reload();
   ok(
     (await p.locator("[data-testid=billing-failed]").filter({ visible: true }).count()) === 0,
@@ -583,7 +921,8 @@ const ok = (c, m) => {
     status: "succeeded",
     amount: service.total,
     currency: "usd",
-    metadata: { orderId: service.id },
+    customer,
+    metadata: { orderId: service.id, attempt: "1" },
   });
   ok(
     psql(`select "servicePaidMonths" from "Location" where id = '${locId("Diner")}'`) === "1",

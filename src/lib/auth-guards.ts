@@ -19,9 +19,9 @@ export async function currentSession() {
  * bypassed by misconfigured matchers, and server actions are POST endpoints
  * reachable from any page.
  */
-export async function requireAdmin() {
+export async function requireAdmin(callbackUrl = "/admin/payments") {
   const session = await currentSession();
-  if (!session?.user) redirect("/account/login?callbackUrl=/admin");
+  if (!session?.user) redirect(`/account/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   if (session.user.role !== "ADMIN") forbidden();
   return session;
 }

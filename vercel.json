@@ -8,5 +8,12 @@
       "path": "/api/billing/run",
       "requestMethod": "POST"
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "claude/pureflow-filtration-store": false,
+      "codex/cloudflare-workers": false,
+      "claude/cloudflare-workers": false
+    }
   }
 }

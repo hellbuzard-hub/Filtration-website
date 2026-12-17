@@ -2,6 +2,15 @@
 
 Notable changes to PureFlow Filtration, newest first. Versions follow the build steps in the [README](README.md#status).
 
+## Unreleased
+
+- Payments stay off until both Stripe secrets are set, Stripe accepts the key in the expected mode, and a signed webhook test event sent from the new admin page (`/admin/payments`) has arrived. Checkout, saving a card and the billing run share this check.
+- Sandbox and live payments are kept apart: orders, subscriptions, Industrial sites and saved cards record their Stripe mode, and events or charges from the other mode are ignored. Sandbox keys are refused on a database with live payments, and sandbox billing never runs on the production deployment or without `ALLOW_SANDBOX_BILLING=true`.
+- A payment that doesn't match its order, or that arrives after the checkout was cancelled, is kept but held for review: nothing ships, no subscription starts, the card isn't changed and renewals don't move forward. The success page and order history say so.
+- Repeated, late and simultaneous Stripe events can't charge or fulfil twice, a retried renewal settles its earlier payment first, and an early refund is retried by Stripe.
+- Checkout sessions expire after 35 minutes, leaving a margin above Stripe's 30-minute minimum.
+- Error logs leave out messages, so keys and customer details stay out of them.
+
 ## 0.4.0: Payments
 
 - Checkout on Stripe Checkout for one-time orders and subscriptions. The server prices the cart again and refuses to charge if the total changed. Guests can buy one time; subscriptions need an account and a saved location.

@@ -1,25 +1,30 @@
 import "server-only";
 import Stripe from "stripe";
+import { deploymentStage } from "./deployment";
 import { env } from "./env";
 
-let client: Stripe | undefined;
-
-/** Whether a Stripe key is set. Pages use this to say payment isn't set up yet instead of failing. */
-export const stripeConfigured = () => /^sk_(test|live)_\w+/.test(process.env.STRIPE_SECRET_KEY ?? "");
+let client: { stripe: Stripe; settings: string } | undefined;
 
 /**
  * The Stripe client, created on first use so builds don't need the key.
+ * Check paymentReadiness() (src/lib/payments/readiness.ts) before moving money.
  * STRIPE_API_BASE points it at stripe-mock for local tests and CI; it's
  * refused with a live key so a misconfigured server can't send live charges
- * anywhere but Stripe.
+ * anywhere but Stripe. A live key is refused outright outside production
+ * (staging included), whatever calls this.
  */
 export function stripe(): Stripe {
-  if (client) return client;
   const key = env("STRIPE_SECRET_KEY");
   const base = env("STRIPE_API_BASE");
-  if (base && key.startsWith("sk_live_")) throw new Error("STRIPE_API_BASE can't be used with a live key");
+  // Settings don't change on a running server; tests change them between cases.
+  const settings = `${key}\n${base ?? ""}`;
+  if (client?.settings === settings) return client.stripe;
+  if (key.startsWith("sk_live_")) {
+    if (base) throw new Error("STRIPE_API_BASE can't be used with a live key");
+    if (deploymentStage() !== "production") throw new Error("Live Stripe keys are refused outside production");
+  }
   const url = base ? new URL(base) : undefined;
-  client = new Stripe(key, {
+  const created = new Stripe(key, {
     maxNetworkRetries: 2,
     timeout: 20_000,
     appInfo: { name: "PureFlow Filtration" },
@@ -29,7 +34,8 @@ export function stripe(): Stripe {
       protocol: url.protocol === "http:" ? "http" : "https",
     }),
   });
-  return client;
+  client = { stripe: created, settings };
+  return created;
 }
 
 /** The id of an expandable Stripe field. */

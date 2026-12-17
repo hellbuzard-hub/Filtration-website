@@ -8,18 +8,18 @@ The root Wrangler configuration targets **pureflow-filtration-staging**. Public 
 2. Use a disposable PostgreSQL database with no customer records. Check the target before running `npm run db:deploy` and `npm run db:seed`. Never run the Vercel production build script against a staging database.
 3. Set `NEXT_PUBLIC_SITE_URL` to the preview origin and `SUPPORT_EMAIL` to the confirmed customer inbox **before building**. The catalog and support pages can be generated during the build. Keep the URL consistent at runtime.
 4. Use a unique staging `AUTH_SECRET` and a separate database connection. Put local runtime secrets in ignored `.dev.vars` and deployed runtime secrets in the staging Worker's encrypted secret settings. Keep production values, local files, seed credentials and Stripe keys out of source control and build output.
-5. Leave both Stripe secrets absent for the first pass. Use isolated sandbox credentials only after the payment safeguards are included. Keep `ALLOW_SANDBOX_BILLING` unset and the scheduler disabled. The Stripe webhook path is `/api/webhooks/stripe`. Use a dedicated sandbox endpoint and signing secret for this deployment.
+5. Keep `PUREFLOW_ENV=staging` on the Worker and leave both Stripe secrets absent for the first pass. Use isolated sandbox credentials only after the payment safeguards are included. Keep `ALLOW_SANDBOX_BILLING` unset and the scheduler disabled. The Stripe webhook path is `/api/webhooks/stripe`. Use a dedicated sandbox endpoint and signing secret for this deployment.
 
 ## Verify the release candidate
 
-Run these from the project root once the adapter dependencies are installed. The dry run creates a local bundle without uploading it.
+Run these from the project root with the locked dependencies. The build selects the Workers Prisma client and scans the output for secrets. The dry run creates a local bundle without uploading it.
 
 ```sh
 npm run check
 node --test cloudflare/billing/worker.test.mjs cloudflare/smoke.test.mjs
-npx opennextjs-cloudflare build
-npx wrangler deploy --dry-run
-npx opennextjs-cloudflare preview
+npm run cf:build
+npm run cf:dry-run
+npm run cf:preview
 ```
 
 In another terminal run `node cloudflare/smoke.mjs http://localhost:8787` with the actual preview origin. The check reads public pages and verifies that private pages redirect anonymous visitors to sign-in on the same origin. It never sends credentials or starts a payment.

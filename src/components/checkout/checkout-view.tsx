@@ -22,12 +22,15 @@ export function CheckoutView({
   addresses,
   cancelled,
   paymentReady,
+  paymentDown = false,
 }: {
   signedIn: boolean;
   addresses: CheckoutAddress[];
   cancelled: boolean;
-  /** False until a Stripe key is configured. */
+  /** False until both Stripe secrets are set and Stripe accepts the key. */
   paymentReady: boolean;
+  /** Payments are set up but Stripe couldn't be reached just now. */
+  paymentDown?: boolean;
 }) {
   const { lines, hydrated, open } = useCart();
   const uid = useId();
@@ -297,6 +300,8 @@ export function CheckoutView({
             </>
           ) : paymentReady ? (
             `Pay ${formatCents(total)}`
+          ) : paymentDown ? (
+            "Payment is unavailable right now"
           ) : (
             "Payment isn't switched on yet"
           )}

@@ -4,7 +4,7 @@ const easternHour = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-export default {
+const billingWorker = {
   async scheduled(event, env) {
     if (env.BILLING_ENABLED !== "true") return;
 
@@ -32,3 +32,5 @@ export default {
     }
   },
 };
+
+export default billingWorker;

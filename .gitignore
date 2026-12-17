@@ -12,6 +12,7 @@ next-env.d.ts
 
 # Generated Prisma client (run `npm run db:generate`)
 /src/generated/prisma
+/src/generated/prisma-workerd
 
 # Tests
 /coverage

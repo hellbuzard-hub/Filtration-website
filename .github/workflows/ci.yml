@@ -25,14 +25,16 @@ jobs:
       SEED_DEMO_EMAIL: demo@example.com
       SEED_DEMO_PASSWORD: CiOnlyDemo2026x
       NEXT_TELEMETRY_DISABLED: "1"
-      # Stripe calls go to stripe-mock on the runner, never to Stripe.
-      STRIPE_SECRET_KEY: sk_test_ci
+      # Stripe calls go to stripe-mock on the runner, never to Stripe. The key is made per run, below.
       STRIPE_API_BASE: http://localhost:12111
+      # A throwaway database, so sandbox billing may run here (never on production data).
+      PUREFLOW_ENV: development
+      ALLOW_SANDBOX_BILLING: "true"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -50,6 +52,9 @@ jobs:
           echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STRIPE_WEBHOOK_SECRET=whsec_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          # A made-up sandbox key for stripe-mock, which splits keys on "_" and
+          # accepts only sk_test_ followed by letters and digits.
+          echo "STRIPE_SECRET_KEY=sk_test_$(openssl rand -hex 16)" >> "$GITHUB_ENV"
 
       - run: npm ci
 
@@ -93,6 +98,23 @@ jobs:
       - run: npm run test:e2e
         env:
           BASE_URL: http://localhost:3123
+
+      # Starts its own servers on port 3124 with missing, malformed and refused Stripe settings.
+      - run: npm run test:readiness
+
+      - name: Check Cloudflare routing and the disabled scheduler
+        run: node --test cloudflare/billing/worker.test.mjs cloudflare/smoke.test.mjs
+
+      # Keep this last. The adapter replaces the Node build in .next.
+      - name: Bundle for Workers and validate with Wrangler without uploading
+        env:
+          SUPPORT_EMAIL: support@example.com
+          PUREFLOW_ENV: staging
+          NEXT_PUBLIC_SITE_URL: http://localhost:8787
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm run cf:build
+          npm run cf:dry-run
 
       - name: Server log
         if: failure()

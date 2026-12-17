@@ -4,6 +4,9 @@ const isDev = process.env.NODE_ENV === "development";
 // Only force https sub-requests when the site is actually served over https
 // (avoids breaking `next start` on http://localhost).
 const isHttps = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
+// Set by npm run cf:build. The Workers build uses the Prisma client generated
+// for workerd (see prisma/schema.prisma); every other build uses the Node.js one.
+const forWorkers = process.env.PUREFLOW_BUILD_TARGET === "cloudflare";
 
 /**
  * Content Security Policy.
@@ -54,6 +57,9 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
   },
   turbopack: {
+    ...(forWorkers && {
+      resolveAlias: { "@/generated/prisma/client": "./src/generated/prisma-workerd/client.ts" },
+    }),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

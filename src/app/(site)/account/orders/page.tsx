@@ -50,6 +50,7 @@ async function Orders() {
       {orders.map((o) => {
         const address = shipsTo(o);
         const failed = o.status === "PAYMENT_FAILED";
+        const held = o.status === "PAID" && o.needsReview;
         return (
           <li key={o.id} className={`rounded-panel border bg-white p-5 ${failed ? "border-alert/50" : "border-line"}`}>
             <details>
@@ -62,12 +63,18 @@ async function Orders() {
                 </span>
                 <span className="flex items-baseline gap-3 text-sm">
                   <span className={failed ? "font-semibold text-alert" : "text-housing-500"}>
-                    {STATUS_LABEL[o.status]}
+                    {held ? "Paid, being checked" : STATUS_LABEL[o.status]}
                   </span>
                   <span className="font-semibold tabular-nums">{formatCents(o.totalCents)}</span>
                 </span>
               </summary>
               {failed && o.failureMessage && <p className="mt-2 text-sm text-alert">{o.failureMessage}</p>}
+              {held && (
+                <p className="mt-2 text-sm text-housing-700" data-testid="order-held">
+                  We received your payment and are checking this order before it ships. Nothing in it starts or ships
+                  until then.
+                </p>
+              )}
               {address && <p className="mt-3 text-sm text-housing-500">Ships to {address}</p>}
               <div className="mt-2">
                 <OrderDetails lines={lineViews(o)} totals={o} />
