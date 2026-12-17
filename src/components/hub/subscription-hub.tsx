@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useReducer, useState, useTransition } from "react";
+import { useEffect, useId, useReducer, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
+import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench, X } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
 import {
@@ -31,7 +31,11 @@ import {
   type PlanId,
 } from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
-import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
+import type {
+  CancelActionResult,
+  HubActionResult,
+  ServiceActionResult,
+} from "@/app/(site)/account/subscriptions/actions";
 import type { BillingStatus } from "@/lib/data/billing";
 import { cardLabel } from "@/lib/payments/card-label";
 
@@ -61,7 +65,8 @@ const SEND_LABEL: Record<PlanId, string> = {
   industrial: "Request a visit now",
 };
 
-type State = { locations: Location[]; notices: Record<string, string> };
+/** Counts cancellations, so focus moves to the notice after each one. */
+type State = { locations: Location[]; notices: Record<string, string>; cancels: number };
 
 function describe(before: SubscribedFilter, after: SubscribedFilter, action: HubAction, today: string): string {
   if (before === after) return "No change.";
@@ -91,9 +96,12 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
 }
 
 type ServiceChange = { locationId: string; on: boolean };
+/** The filter to cancel, by id and the label the customer confirmed. */
+type CancelTarget = { id: string; label: string };
 type Change =
   | { kind: "filter"; action: HubAction; result?: HubActionResult }
-  | { kind: "service"; change: ServiceChange; result?: ServiceActionResult };
+  | { kind: "service"; change: ServiceChange; result?: ServiceActionResult }
+  | { kind: "cancel"; target: CancelTarget; locationId: string; result?: CancelActionResult };
 
 export function SubscriptionHub({
   initial,
@@ -101,6 +109,7 @@ export function SubscriptionHub({
   today,
   persist,
   persistService,
+  persistCancel,
   billing,
 }: {
   initial: Location[];
@@ -112,9 +121,24 @@ export function SubscriptionHub({
   persist?: (action: HubAction) => Promise<HubActionResult>;
   /** Starts or ends Industrial service on the server. */
   persistService?: (change: ServiceChange) => Promise<ServiceActionResult>;
+  /** Cancels a filter on the server. */
+  persistCancel?: (target: CancelTarget) => Promise<CancelActionResult>;
 }) {
   const [state, apply] = useReducer(
     (s: State, change: Change): State => {
+      if (change.kind === "cancel") {
+        const { target, result } = change;
+        if (result && !result.ok) return { ...s, notices: { ...s.notices, [target.id]: result.error } };
+        const locations = s.locations.map((loc) =>
+          loc.id !== change.locationId ? loc : { ...loc, filters: loc.filters.filter((f) => f.id !== target.id) },
+        );
+        const notice = `${target.label} cancelled. Nothing more is scheduled for it.`;
+        return {
+          locations,
+          notices: { ...s.notices, [`cancel:${change.locationId}`]: notice },
+          cancels: s.cancels + 1,
+        };
+      }
       if (change.kind === "service") {
         const key = `service:${change.change.locationId}`;
         const { result } = change;
@@ -129,7 +153,7 @@ export function SubscriptionHub({
         const notice = change.change.on
           ? `Industrial service started. Every filter here is now replaced by a technician.${result ? " Each month is billed to your card on file." : ""}`
           : "Industrial service ended. Filters here moved to Value; choose Good or Best per filter.";
-        return { locations, notices: { ...s.notices, [key]: notice } };
+        return { ...s, locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
       if (result && !result.ok) return { ...s, notices: { ...s.notices, [action.id]: result.error } };
@@ -145,9 +169,9 @@ export function SubscriptionHub({
           return next;
         }),
       }));
-      return { locations, notices: { ...s.notices, [action.id]: notice } };
+      return { ...s, locations, notices: { ...s.notices, [action.id]: notice } };
     },
-    { locations: initial, notices: {} },
+    { locations: initial, notices: {}, cancels: 0 },
   );
   const [pending, startTransition] = useTransition();
   const failed = "That change didn't save. Check your connection and try again.";
@@ -158,6 +182,18 @@ export function SubscriptionHub({
       apply({ kind: "filter", action, result });
     });
   };
+  const cancel = (target: CancelTarget, locationId: string) => {
+    if (!persistCancel) return apply({ kind: "cancel", target, locationId });
+    startTransition(async () => {
+      const result = await persistCancel(target).catch((): CancelActionResult => ({ ok: false, error: failed }));
+      apply({ kind: "cancel", target, locationId, result });
+    });
+  };
+  // The cancelled card is gone, so focus moves to the notice that says so.
+  const cancelNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (state.cancels > 0) cancelNotice.current?.focus();
+  }, [state.cancels]);
   const toggleService = (change: ServiceChange) => {
     if (!persistService) return apply({ kind: "service", change });
     startTransition(async () => {
@@ -278,6 +314,17 @@ export function SubscriptionHub({
                 onToggle={(on) => toggleService({ locationId: active.id, on })}
               />
             )}
+            {state.notices[`cancel:${active.id}`] && (
+              <p
+                ref={cancelNotice}
+                tabIndex={-1}
+                role="status"
+                data-testid="cancel-notice"
+                className="mt-4 scroll-mt-24 rounded-field bg-media-deep px-3 py-2.5 text-sm text-housing"
+              >
+                {state.notices[`cancel:${active.id}`]}
+              </p>
+            )}
             {active.filters.length === 0 && (
               <p className="mt-4 text-housing-500">
                 No filters here yet.{" "}
@@ -301,6 +348,7 @@ export function SubscriptionHub({
                   today={today}
                   notice={state.notices[f.id]}
                   dispatch={dispatch}
+                  onCancel={() => cancel({ id: f.id, label: f.label }, active.id)}
                 />
               ))}
             </ul>
@@ -436,6 +484,7 @@ function FilterCard({
   today,
   notice,
   dispatch,
+  onCancel,
 }: {
   filter: SubscribedFilter;
   business: boolean;
@@ -445,6 +494,7 @@ function FilterCard({
   today: string;
   notice?: string;
   dispatch: (a: HubAction) => void;
+  onCancel: () => void;
 }) {
   // Unique radio names: Next.js keeps a hidden copy of the page mounted, and
   // two mounted radio groups with one name break React's radio handling.
@@ -460,6 +510,17 @@ function FilterCard({
         : `Replace by ${fmt(due, today)}, ${left} day${left === 1 ? "" : "s"} left`;
   const urgent = st === "overdue" || st === "due-soon";
   const intervalId = `interval-${f.id}`;
+  const [confirming, setConfirming] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  // Opening the question puts focus on the safe answer.
+  useEffect(() => {
+    if (confirming) keepButton.current?.focus();
+  }, [confirming]);
+  const keep = () => {
+    setConfirming(false);
+    cancelButton.current?.focus();
+  };
 
   return (
     <li
@@ -665,10 +726,58 @@ function FilterCard({
             </button>
           </>
         )}
+        <button
+          ref={cancelButton}
+          type="button"
+          disabled={busy}
+          aria-expanded={confirming}
+          aria-controls={`cancel-${f.id}`}
+          className="btn min-h-9 text-sm btn-outline text-alert"
+          onClick={() => setConfirming(true)}
+        >
+          <X className="size-4" aria-hidden /> Cancel filter
+        </button>
         <p role="status" aria-live="polite" className="ml-auto text-sm text-clearwater-600">
           {notice}
         </p>
       </div>
+
+      {confirming && (
+        <div
+          id={`cancel-${f.id}`}
+          role="group"
+          aria-labelledby={`cancel-title-${f.id}`}
+          data-testid="cancel-confirm"
+          onKeyDown={(e) => e.key === "Escape" && keep()}
+          className="mt-4 rounded-field border border-alert/40 p-4 text-sm"
+        >
+          <p id={`cancel-title-${f.id}`} className="font-semibold">
+            Cancel {f.label}?
+          </p>
+          <p className="mt-0.5 text-housing-500">
+            {f.product}. Part {f.sku}
+          </p>
+          <p className="mt-2 max-w-[65ch]">
+            Nothing more will be scheduled or charged for this filter. Orders already paid, and a charge already under
+            way, aren&apos;t changed. Your other filters stay as they are.
+            {industrial && " Industrial service at this site continues and is still billed monthly."} To get this filter
+            again later, add it as a new filter.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button ref={keepButton} type="button" className="btn min-h-9 text-sm btn-outline" onClick={keep}>
+              Keep filter
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn min-h-9 bg-alert text-sm text-white hover:bg-alert/90"
+              onClick={onCancel}
+            >
+              Cancel this filter
+            </button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }

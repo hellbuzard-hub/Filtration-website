@@ -363,17 +363,18 @@ async function advanceBilling(tx: Tx, orderId: string, today: string) {
     const ids = order.lines.flatMap((l) => (l.subscriptionId ? [l.subscriptionId] : []));
     const subs = await tx.subscription.findMany({
       where: { id: { in: ids } },
-      select: { id: true, intervalDays: true, status: true },
+      select: { id: true, intervalDays: true },
     });
     for (const s of subs) {
       const next = afterShipment(today, s.intervalDays);
-      await tx.subscription.update({
-        where: { id: s.id },
-        data: {
-          installedOn: toDbDate(next.installedOn),
-          ...(s.status === "ACTIVE" ? { nextShipOn: toDbDate(next.nextShipOn) } : {}),
-        },
+      const installedOn = toDbDate(next.installedOn);
+      // The status is part of each update's condition, so a filter paused or
+      // cancelled while this payment was settling never gets a next shipment.
+      await tx.subscription.updateMany({
+        where: { id: s.id, status: "ACTIVE" },
+        data: { installedOn, nextShipOn: toDbDate(next.nextShipOn) },
       });
+      await tx.subscription.updateMany({ where: { id: s.id, status: { not: "ACTIVE" } }, data: { installedOn } });
     }
   } else if (order.locationId && order.billingKey) {
     const loc = await tx.location.findUnique({
@@ -412,6 +413,30 @@ export async function markBillingFailed(
     },
     data: { status: "PAYMENT_FAILED", failureMessage: message.slice(0, 300) },
   });
+  // A charge that was already under way when its filters were cancelled isn't retried.
+  await dropCancelledRenewals(tx, { id: orderId, livemode });
+}
+
+/**
+ * Unpaid renewals (never tried, or declined and waiting to retry) whose
+ * filters have all been cancelled have nothing left to send, so they're
+ * cancelled too. A charge in flight or a paid order is never changed.
+ */
+export async function dropCancelledRenewals(tx: Tx, where: Prisma.OrderWhereInput) {
+  const r = await tx.order.updateMany({
+    where: {
+      AND: [
+        where,
+        {
+          kind: "RENEWAL",
+          OR: [{ status: "PAYMENT_FAILED" }, { status: "PENDING", attempts: 0 }],
+          lines: { some: {}, every: { subscription: { status: "CANCELLED" } } },
+        },
+      ],
+    },
+    data: { status: "CANCELLED" },
+  });
+  return r.count;
 }
 
 /**

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 import { PLAN_FROM_DB, PLAN_TO_DB, toDbDate } from "@/lib/data/subscriptions";
 import { declineMessage } from "@/lib/payments/decline";
-import { markBillingFailed, markBillingPaid } from "@/lib/payments/orders";
+import { dropCancelledRenewals, markBillingFailed, markBillingPaid } from "@/lib/payments/orders";
 import { billingPayment } from "@/lib/payments/webhooks";
 import { paymentReadiness, sandboxBillingBlock } from "@/lib/payments/readiness";
 import { isoDay } from "@/lib/subscriptions/schedule";
@@ -90,6 +90,7 @@ export async function runBilling(today: string): Promise<BillingSummary> {
     skipped: 0,
     flagged: await flagStuckAttempts(),
   };
+  await dropCancelledRenewals(db(), { livemode: ctx.livemode });
   const payers = new Map<string, Payer | null>();
   const payer = async (userId: string) => {
     if (!payers.has(userId)) payers.set(userId, await loadPayer(userId, ctx.livemode));
@@ -244,7 +245,7 @@ async function bill(job: Job, payer: Payer, ctx: Run): Promise<Result> {
     if (last !== "retry") return last;
   }
 
-  const order = await saveDraft(job, payer, ctx, existing?.id);
+  const order = await saveDraft(job, payer, ctx, existing ?? undefined);
   if (!order) return "skipped";
   if (!payer.customerId || !payer.paymentMethodId) {
     await db().order.update({
@@ -285,7 +286,12 @@ async function settleLastAttempt(orderId: string, paymentIntentId: string, ctx: 
 }
 
 /** Creates the order, or brings an unpaid one up to date with the subscriptions as they are now. */
-async function saveDraft(job: Job, payer: Payer, ctx: Run, existingId?: string): Promise<BillableOrder | null> {
+async function saveDraft(
+  job: Job,
+  payer: Payer,
+  ctx: Run,
+  existing?: { id: string; attempts: number },
+): Promise<BillableOrder | null> {
   const totals = {
     subtotalCents: job.draft.subtotalCents,
     serviceCents: job.draft.serviceCents,
@@ -304,14 +310,18 @@ async function saveDraft(job: Job, payer: Payer, ctx: Run, existingId?: string):
     serviceCents: l.serviceCents,
     totalCents: l.totalCents,
   }));
-  if (existingId) {
+  if (existing) {
     return db().$transaction(async (tx) => {
-      await tx.orderLine.deleteMany({ where: { orderId: existingId } });
-      return tx.order.update({
-        where: { id: existingId },
-        data: { ...totals, lines: { create: lines } },
-        select: orderSelect,
+      // Only while it's still unpaid with no new attempt, and the order row is
+      // changed before its lines, as a cancellation does.
+      const kept = await tx.order.updateMany({
+        where: { id: existing.id, status: { in: ["PENDING", "PAYMENT_FAILED"] }, attempts: existing.attempts },
+        data: totals,
       });
+      if (!kept.count) return null;
+      await tx.orderLine.deleteMany({ where: { orderId: existing.id } });
+      await tx.orderLine.createMany({ data: lines.map((l) => ({ ...l, orderId: existing.id })) });
+      return tx.order.findUniqueOrThrow({ where: { id: existing.id }, select: orderSelect });
     });
   }
   try {
@@ -348,6 +358,10 @@ async function charge(
       livemode: ctx.livemode,
       attempts: order.attempts,
       status: { in: ["PENDING", "PAYMENT_FAILED"] },
+      // Exactly what was drafted: not repriced since, and no filter in it
+      // cancelled or paused since. The next run drafts it again.
+      totalCents: order.totalCents,
+      lines: { none: { subscription: { status: { not: "ACTIVE" } } } },
     },
     data: {
       attempts: attempt,
