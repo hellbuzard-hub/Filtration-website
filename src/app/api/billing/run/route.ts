@@ -1,8 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
-import { runBilling } from "@/lib/billing/run";
+import { billingReadiness, runBilling } from "@/lib/billing/run";
 import { jsonError } from "@/lib/http";
-import { stripeConfigured } from "@/lib/stripe";
 import { isoDay } from "@/lib/subscriptions/schedule";
+import { logError } from "@/lib/log";
 
 // Charges subscription shipments and Industrial service months that are due.
 // Called once a day by a scheduler with "Authorization: Bearer <CRON_SECRET>".
@@ -20,13 +20,19 @@ function authorized(req: Request) {
 
 async function handle(req: Request) {
   if (!authorized(req)) return jsonError(401, "Unauthorized");
-  if (!stripeConfigured()) return jsonError(503, "Payments aren't configured");
+  // No charges unless payments are ready, and no sandbox charges against
+  // production data. The reason is a code, never a secret; only the scheduler gets this far.
+  const billing = await billingReadiness();
+  if (!billing.ok) {
+    console.warn(`[billing] run skipped (${billing.reason})`);
+    return jsonError(503, "Billing can't run", { reason: billing.reason });
+  }
   try {
     const summary = await runBilling(isoDay(Date.now()));
     console.info("[billing] run finished", summary);
     return Response.json(summary, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
-    console.error("[billing] run failed", err);
+    logError("[billing] run failed", err);
     return jsonError(500, "Billing run failed");
   }
 }

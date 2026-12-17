@@ -13,6 +13,12 @@ import {
 } from "@/lib/billing/rules";
 import { FLAT_SHIPPING_CENTS, FREE_SHIPPING_MIN_CENTS, shippingCents } from "@/lib/cart/shipping";
 import { checkoutRequestSchema } from "@/lib/cart/pricing";
+import {
+  checkoutExpiresAt,
+  EXPIRY_MARGIN_SECONDS,
+  STRIPE_MAX_EXPIRY_SECONDS,
+  STRIPE_MIN_EXPIRY_SECONDS,
+} from "@/lib/checkout/expiry";
 import { cardExpiry, cardLabel } from "@/lib/payments/card-label";
 import { declineMessage } from "@/lib/payments/decline";
 import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
@@ -156,4 +162,16 @@ test("cards are named by brand and last four digits", () => {
   assert.equal(cardLabel({ brand: "amex", last4: "0005" }), "American Express ending in 0005");
   assert.equal(cardLabel({ brand: "something-new", last4: "1111" }), "Card ending in 1111");
   assert.equal(cardExpiry({ expMonth: 8, expYear: 2030 }), "expires 08/2030");
+});
+
+test("checkout sessions expire inside Stripe's window, with room for clock drift and request time", () => {
+  const now = Date.parse("2026-12-17T15:00:00.400Z");
+  const lead = checkoutExpiresAt(now) - Math.floor(now / 1000);
+  assert.equal(lead, 35 * 60);
+  // Stripe measures from when the request arrives: still over 30 minutes even if
+  // it arrives up to the margin later, or Stripe's clock runs that far ahead.
+  assert.ok(lead - EXPIRY_MARGIN_SECONDS >= STRIPE_MIN_EXPIRY_SECONDS);
+  assert.ok(EXPIRY_MARGIN_SECONDS >= 60);
+  assert.ok(lead + EXPIRY_MARGIN_SECONDS <= STRIPE_MAX_EXPIRY_SECONDS);
+  assert.ok(Number.isInteger(checkoutExpiresAt(now)));
 });

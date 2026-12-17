@@ -132,3 +132,26 @@ export function shouldRetry(
   if (paymentMethodId !== order.lastPaymentMethodId) return true;
   return order.attempts < MAX_ATTEMPTS && order.lastAttemptOn < today;
 }
+
+/**
+ * Before a failed charge is tried again, what the last attempt's payment
+ * shows. A success whose webhook was missed or is late is recorded instead of
+ * charging again; one still settling is waited for; one that could still be
+ * completed is cancelled first, so it can't succeed after the new attempt does.
+ */
+export function previousAttempt(status: string | null): "retry" | "paid" | "waiting" | "cancel" {
+  switch (status) {
+    case null:
+    case "canceled":
+      return "retry";
+    case "succeeded":
+      return "paid";
+    case "requires_payment_method":
+    case "requires_confirmation":
+    case "requires_action":
+      return "cancel";
+    default:
+      // processing, requires_capture, or a status we don't know: don't charge again.
+      return "waiting";
+  }
+}

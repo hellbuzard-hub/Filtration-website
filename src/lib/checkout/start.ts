@@ -5,8 +5,10 @@ import { stripe } from "@/lib/stripe";
 import { priceCart } from "@/lib/cart/price-cart";
 import { shippingCents } from "@/lib/cart/shipping";
 import type { CheckoutRequest, PricedCart } from "@/lib/cart/pricing";
+import { checkoutExpiresAt } from "@/lib/checkout/expiry";
 import { ensureCustomer } from "@/lib/payments/card";
 import { intervalText } from "@/lib/subscriptions/schedule";
+import { logError } from "@/lib/log";
 
 export type CheckoutResult =
   | { ok: true; url: string; orderId: string }
@@ -18,15 +20,17 @@ export type CheckoutResult =
       cart?: PricedCart & { shippingCents: number; totalCents: number };
     };
 
-/** Checkout sessions stay open this long; then Stripe expires them and the order is cancelled. */
-const SESSION_MINUTES = 30;
-
 /**
  * Prices the cart from the database, records a pending order, and opens a
  * Stripe Checkout session for exactly that amount. Card details are entered on
  * Stripe's page and never reach this server.
  */
-export async function startCheckout(input: CheckoutRequest, userId: string | null): Promise<CheckoutResult> {
+export async function startCheckout(
+  input: CheckoutRequest,
+  userId: string | null,
+  /** The Stripe mode payments are in; the order is tagged with it. */
+  livemode: boolean,
+): Promise<CheckoutResult> {
   const priced = await priceCart(input.items);
   const hasSubscription = priced.lines.some((l) => l.mode === "subscribe");
   const shipping = shippingCents(priced.subtotalCents, hasSubscription);
@@ -50,7 +54,7 @@ export async function startCheckout(input: CheckoutRequest, userId: string | nul
   const user = userId
     ? await db().user.findUnique({
         where: { id: userId },
-        select: { id: true, email: true, name: true, stripeCustomerId: true },
+        select: { id: true, email: true, name: true, stripeCustomerId: true, stripeLivemode: true },
       })
     : null;
   if (userId && !user) return { ok: false, status: 401, error: "Your session ended. Sign in again." };
@@ -70,6 +74,7 @@ export async function startCheckout(input: CheckoutRequest, userId: string | nul
       userId: user?.id ?? null,
       locationId: location?.id ?? null,
       kind: "CHECKOUT",
+      livemode,
       email: user?.email ?? null,
       subtotalCents: priced.subtotalCents,
       shippingCents: shipping,
@@ -93,7 +98,7 @@ export async function startCheckout(input: CheckoutRequest, userId: string | nul
   const site = env("NEXT_PUBLIC_SITE_URL").replace(/\/$/, "");
   let session;
   try {
-    const customer = user ? await ensureCustomer(user) : undefined;
+    const customer = user ? await ensureCustomer(user, livemode) : undefined;
     session = await stripe().checkout.sessions.create(
       {
         mode: "payment",
@@ -150,12 +155,13 @@ export async function startCheckout(input: CheckoutRequest, userId: string | nul
         },
         success_url: `${site}/checkout/success?order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${site}/checkout?cancelled=1`,
-        expires_at: Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60,
+        // Stripe expires the session about 35 minutes from now; the order is then cancelled.
+        expires_at: checkoutExpiresAt(Date.now()),
       },
       { idempotencyKey: `checkout:${order.id}` },
     );
   } catch (err) {
-    console.error("[checkout] Stripe session failed", err);
+    logError("[checkout] Stripe session failed", err);
     await db().order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
     return { ok: false, status: 502, error: "We couldn't open the payment page. Try again in a moment." };
   }

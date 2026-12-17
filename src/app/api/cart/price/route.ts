@@ -3,6 +3,7 @@ import { priceCart } from "@/lib/cart/price-cart";
 import { cartRequestSchema } from "@/lib/cart/pricing";
 import { LIMITS } from "@/lib/rate-limit";
 import { isSameOrigin, jsonError, limitByIp, readJson, tooManyRequests } from "@/lib/http";
+import { logError } from "@/lib/log";
 
 /**
  * Prices a cart from the database. The cart calls this when it opens, so the
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
     const priced = await priceCart(body.data.items);
     return NextResponse.json(priced, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
-    console.error("[cart/price] failed", err);
+    logError("[cart/price] failed", err);
     return jsonError(500, "We couldn't price your cart. Try again in a moment.");
   }
 }

@@ -26,13 +26,15 @@ jobs:
       SEED_DEMO_PASSWORD: CiOnlyDemo2026x
       NEXT_TELEMETRY_DISABLED: "1"
       # Stripe calls go to stripe-mock on the runner, never to Stripe.
-      STRIPE_SECRET_KEY: sk_test_ci
+      STRIPE_SECRET_KEY: sk_test_ci_stripe_mock_only
       STRIPE_API_BASE: http://localhost:12111
+      # A throwaway database, so sandbox billing may run here (never on production data).
+      ALLOW_SANDBOX_BILLING: "true"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -93,6 +95,9 @@ jobs:
       - run: npm run test:e2e
         env:
           BASE_URL: http://localhost:3123
+
+      # Starts its own servers on port 3124 with missing, malformed and refused Stripe settings.
+      - run: npm run test:readiness
 
       - name: Server log
         if: failure()

@@ -16,6 +16,7 @@ export const orderViewSelect = {
   totalCents: true,
   shipTo: true,
   failureMessage: true,
+  needsReview: true,
   stripeCheckoutSessionId: true,
   createdAt: true,
   paidAt: true,

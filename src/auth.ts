@@ -5,6 +5,7 @@ import { authConfig } from "./auth.config";
 import { db } from "@/lib/db";
 import { loginSchema } from "@/lib/validation";
 import { clientIp, LIMITS, rateLimit } from "@/lib/rate-limit";
+import { logError } from "@/lib/log";
 
 class RateLimited extends CredentialsSignin {
   code = "rate_limited";
@@ -22,7 +23,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // (and never log the submitted credentials). Real errors still log.
     error(error) {
       if (error instanceof CredentialsSignin) return;
-      console.error(`[auth] ${error.name}: ${error.message}`);
+      logError(`[auth] ${error.name}`, error.cause ?? error);
     },
   },
   providers: [

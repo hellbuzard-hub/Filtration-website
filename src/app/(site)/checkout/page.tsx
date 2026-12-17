@@ -4,7 +4,7 @@ import { CheckoutView } from "@/components/checkout/checkout-view";
 import { currentSession } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { formatAddress } from "@/lib/data/subscriptions";
-import { stripeConfigured } from "@/lib/stripe";
+import { paymentReadiness } from "@/lib/payments/readiness";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
@@ -20,21 +20,26 @@ export default function CheckoutPage({ searchParams }: PageProps<"/checkout">) {
 }
 
 async function Checkout({ searchParams }: Pick<PageProps<"/checkout">, "searchParams">) {
+  // The session first: it waits for the request, so the payment check never runs while prerendering.
   const [session, { cancelled }] = await Promise.all([currentSession(), searchParams]);
   const userId = session?.user?.id;
-  const locations = userId
-    ? await db().location.findMany({
-        where: { userId },
-        orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, line1: true, line2: true, city: true, region: true, postalCode: true },
-      })
-    : [];
+  const [locations, payments] = await Promise.all([
+    userId
+      ? db().location.findMany({
+          where: { userId },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, name: true, line1: true, line2: true, city: true, region: true, postalCode: true },
+        })
+      : [],
+    paymentReadiness(),
+  ]);
   return (
     <CheckoutView
       signedIn={!!userId}
       addresses={locations.map((l) => ({ id: l.id, name: l.name, address: formatAddress(l) }))}
       cancelled={cancelled === "1"}
-      paymentReady={stripeConfigured()}
+      paymentReady={payments.ready}
+      paymentDown={!payments.ready && payments.reason === "stripe_unreachable"}
     />
   );
 }
