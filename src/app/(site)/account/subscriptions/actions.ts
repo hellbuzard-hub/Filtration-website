@@ -48,7 +48,7 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Your session ended. Sign in again to make changes." };
 
-  if (!rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite).ok) {
+  if (!(await rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite)).ok) {
     return { ok: false, error: "Too many changes at once. Wait a minute and try again." };
   }
 
@@ -109,7 +109,7 @@ export async function createSubscription(
 ): Promise<NewSubscriptionState> {
   const session = await auth();
   if (!session?.user) return { error: "Your session ended. Sign in again to add a filter." };
-  if (!rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite).ok) {
+  if (!(await rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite)).ok) {
     return { error: "Too many changes at once. Wait a minute and try again." };
   }
 
@@ -169,7 +169,7 @@ export type ServiceActionResult = { ok: true; location: Location } | { ok: false
 export async function updateIndustrialService(input: unknown): Promise<ServiceActionResult> {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Your session ended. Sign in again to make changes." };
-  if (!rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite).ok) {
+  if (!(await rateLimit(`hub:${session.user.id}`, LIMITS.accountWrite)).ok) {
     return { ok: false, error: "Too many changes at once. Wait a minute and try again." };
   }
   const parsed = z.object({ locationId: idSchema, on: z.boolean() }).safeParse(input);

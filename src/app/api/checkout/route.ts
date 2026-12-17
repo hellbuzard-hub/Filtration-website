@@ -14,7 +14,7 @@ import { stripeConfigured } from "@/lib/stripe";
  */
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return jsonError(403, "Forbidden");
-  const rl = limitByIp(req, "checkout", LIMITS.checkout);
+  const rl = await limitByIp(req, "checkout", LIMITS.checkout);
   if (!rl.ok) return tooManyRequests(rl);
   if (!stripeConfigured()) {
     return jsonError(503, "Online payment isn't switched on yet. Your cart is saved on this device.");

@@ -15,6 +15,7 @@
     "test:e2e": "node scripts/test-e2e.mjs",
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -54,6 +55,6 @@
     "typescript": "^5"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }

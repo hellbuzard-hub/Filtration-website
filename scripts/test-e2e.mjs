@@ -3,8 +3,8 @@
 // Needs a running server (npm start), a migrated and seeded database with the
 // demo customer, and Playwright available to Node.
 //   BASE_URL=http://localhost:3123 node scripts/test-e2e.mjs
-// It registers a throwaway customer, so run it against a fresh server: sign-up
-// is rate limited to 5 a minute per IP.
+// It registers a throwaway customer. Rate limits are counted in the database,
+// so it clears them first: sign-up is limited to 5 a minute per IP.
 // Payments run against stripe-mock (STRIPE_API_BASE): Stripe's hosted page is
 // never loaded, and the test plays Stripe's part by sending signed webhooks.
 import { execFileSync } from "node:child_process";
@@ -94,6 +94,7 @@ const ok = (c, m) => {
 };
 
 (async () => {
+  psql(`DELETE FROM "RateLimit"`);
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -645,6 +646,24 @@ const ok = (c, m) => {
 
   ok(errors.length === 0, "no console errors " + JSON.stringify(errors));
   await b.close();
+
+  // ── Rate limits are counted in the database, shared by every instance ──
+  psql(`DELETE FROM "RateLimit"`);
+  const pricing = () =>
+    fetch(base + "/api/cart/price", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json" },
+      body: JSON.stringify({ lines: [] }),
+    });
+  let refused = 0;
+  for (let i = 0; i < 61; i++) if ((await pricing()).status === 429) refused++;
+  const over = await pricing();
+  ok(
+    refused === 1 && over.status === 429 && Number(over.headers.get("retry-after")) > 0,
+    "cart pricing refused after 60 a minute",
+  );
+  ok(psql(`SELECT max("count") FROM "RateLimit"`) === "62", "rate limit counts are kept in the database");
+  psql(`DELETE FROM "RateLimit"`);
 })().catch((e) => {
   console.error(e.message);
   process.exit(1);

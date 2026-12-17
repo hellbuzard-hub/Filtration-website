@@ -23,7 +23,7 @@ export async function createLocation(_prev: LocationFormState, formData: FormDat
     string
   >;
 
-  if (!rateLimit(`account:${session.user.id}`, LIMITS.accountWrite).ok) {
+  if (!(await rateLimit(`account:${session.user.id}`, LIMITS.accountWrite)).ok) {
     return { error: "Too many changes at once. Wait a minute and try again.", values };
   }
   const parsed = locationSchema.safeParse(values);

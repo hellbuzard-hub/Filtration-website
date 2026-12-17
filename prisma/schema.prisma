@@ -341,3 +341,12 @@ model StripeEvent {
   type        String
   processedAt DateTime @default(now())
 }
+
+/// Rate limit counters shared by every server instance. key is a SHA-256 hash.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}

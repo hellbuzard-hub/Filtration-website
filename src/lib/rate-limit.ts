@@ -1,46 +1,52 @@
 import "server-only";
 
-/**
- * Fixed-window rate limiter.
- *
- * This in-memory store is per server instance — fine for local dev and a single
- * Node server. For multi-instance/serverless production, swap `store` for a
- * shared backend (e.g. Redis/Upstash) with the same interface.
- */
-type Bucket = { count: number; resetAt: number };
-const store = new Map<string, Bucket>();
+import { createHash } from "node:crypto";
+import { db } from "./db";
 
+/**
+ * Fixed-window rate limiter, counted in PostgreSQL so every server instance
+ * shares the same counts (serverless hosts run several at once).
+ *
+ * One statement per check: it starts a new window when the old one has
+ * expired, otherwise adds one, and returns the count. Keys are stored as
+ * SHA-256 hashes, so the table never holds an email address or IP.
+ */
 export type RateLimitResult = {
   ok: boolean;
   remaining: number;
   retryAfterSeconds: number;
 };
 
-export function rateLimit(key: string, { limit, windowMs }: { limit: number; windowMs: number }): RateLimitResult {
-  const now = Date.now();
-  const bucket = store.get(key);
-
-  if (!bucket || bucket.resetAt <= now) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    sweep(now);
-    return { ok: true, remaining: limit - 1, retryAfterSeconds: 0 };
+export async function rateLimit(
+  key: string,
+  { limit, windowMs }: { limit: number; windowMs: number },
+): Promise<RateLimitResult> {
+  const hashed = createHash("sha256").update(key).digest("base64url");
+  try {
+    const [row] = await db().$queryRaw<{ count: number; resetAt: Date }[]>`
+      INSERT INTO "RateLimit" ("key", "count", "resetAt")
+      VALUES (${hashed}, 1, now() + ${windowMs}::integer * interval '1 millisecond')
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE WHEN "RateLimit"."resetAt" <= now() THEN 1 ELSE "RateLimit"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimit"."resetAt" <= now() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
+      RETURNING "count", "resetAt"`;
+    if (Math.random() < 0.01) await sweep();
+    const ok = row.count <= limit;
+    return {
+      ok,
+      remaining: Math.max(0, limit - row.count),
+      retryAfterSeconds: ok ? 0 : Math.max(1, Math.ceil((row.resetAt.getTime() - Date.now()) / 1000)),
+    };
+  } catch (err) {
+    // A limiter fault shouldn't take sign-in and checkout down with it.
+    console.error("[rate-limit] check failed, allowing the request", err);
+    return { ok: true, remaining: 0, retryAfterSeconds: 0 };
   }
-
-  bucket.count += 1;
-  const ok = bucket.count <= limit;
-  return {
-    ok,
-    remaining: Math.max(0, limit - bucket.count),
-    retryAfterSeconds: ok ? 0 : Math.ceil((bucket.resetAt - now) / 1000),
-  };
 }
 
-// Occasionally drop expired buckets so the map can't grow without bound.
-let lastSweep = 0;
-function sweep(now: number) {
-  if (now - lastSweep < 60_000) return;
-  lastSweep = now;
-  for (const [k, b] of store) if (b.resetAt <= now) store.delete(k);
+/** Drop windows that ended over an hour ago, so the table stays small. */
+async function sweep() {
+  await db().rateLimit.deleteMany({ where: { resetAt: { lt: new Date(Date.now() - 3_600_000) } } });
 }
 
 /** Preset policies. */

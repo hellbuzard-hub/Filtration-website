@@ -17,7 +17,7 @@ export type CardSetupState = { error?: string };
  */
 export async function startCardSetup(): Promise<CardSetupState> {
   const session = await requireUser("/account");
-  if (!rateLimit(`card-setup:${session.user.id}`, LIMITS.checkout).ok) {
+  if (!(await rateLimit(`card-setup:${session.user.id}`, LIMITS.checkout)).ok) {
     return { error: "Too many tries at once. Wait a minute and try again." };
   }
   if (!stripeConfigured()) return { error: "Online payment isn't switched on yet." };

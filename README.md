@@ -117,6 +117,7 @@ prisma/
 scripts/
 ├── build-service-area.mjs       # regenerates the service-area ZIP list
 ├── run-billing.ts               # runs the daily billing from a shell
+├── vercel-build.mjs             # Vercel build: migrations and seed, then next build
 └── test-e2e.mjs                 # browser and server-action checks
 src/
 ├── app/
@@ -169,7 +170,7 @@ src/
 - `next.config.ts` sets a strict Content Security Policy (no third-party scripts, `frame-ancestors 'none'`, `object-src 'none'`, forms may post only to this site and Stripe Checkout), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and adds SRI hashes to scripts. Account, admin and checkout pages are sent with `Cache-Control: private, no-store`.
 - All input goes through zod on the server; forms also check on the client for quick feedback. Free text has control characters and angle brackets removed.
 - Every query for customer data is scoped to the signed-in user, so one customer can't read or change another's locations or filters by guessing ids. Prices always come from the database.
-- Account changes are rate limited per user, and checkout per IP.
+- Account changes are rate limited per user, and checkout per IP. Counts are kept in PostgreSQL (`src/lib/rate-limit.ts`), so every server instance shares them; keys are stored as SHA-256 hashes, never as emails or IPs.
 - No card data touches the app: payment happens on Stripe Checkout, webhooks are verified with Stripe's signature, and the billing endpoint needs `CRON_SECRET`, compared in constant time.
 - Secrets come from `.env.local` only (see `.env.example`).
 
@@ -188,6 +189,15 @@ npm run dev
 Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123; it needs stripe-mock, see [Payments setup](#payments-setup)). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL and stripe-mock on every push, and seeds twice to prove the seed is idempotent.
 
 `npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
+
+## Deploying (Vercel and Neon)
+
+The site runs on Vercel with a Neon PostgreSQL database added from the Vercel Marketplace, which sets `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, used for migrations).
+
+- `vercel.json` runs functions in Cleveland (`cle1`), next to a Neon database in AWS `us-east-2` (Ohio), and schedules the daily billing run at 6:00 New York time. The schedule calls `POST /api/billing/run`; Vercel sends `CRON_SECRET` with it, and the route refuses any call without it.
+- The build command is `npm run vercel-build` (`scripts/vercel-build.mjs`). On production builds it applies pending migrations and runs the seed before `next build`, because catalog pages are prerendered from the database. Preview builds skip both, since they share the production database unless Neon preview branches are switched on.
+- Environment variables to set in the Vercel project: `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL` (the production address, with `https://`) and, once payments are switched on, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` create the admin on the next production build. Never set the `SEED_DEMO_*` variables or `STRIPE_API_BASE` there.
+- Node 22 (`engines` in `package.json`), the version CI tests.
 
 ## Contributing
 

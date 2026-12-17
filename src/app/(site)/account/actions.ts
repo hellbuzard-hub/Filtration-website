@@ -57,7 +57,7 @@ export async function registerAction(_prev: AuthFormState, formData: FormData): 
   const values = { name: raw.name.slice(0, 80), email: raw.email.slice(0, 254) };
 
   const ip = clientIp(await headers());
-  if (!rateLimit(`register:ip:${ip}`, LIMITS.auth).ok) {
+  if (!(await rateLimit(`register:ip:${ip}`, LIMITS.auth)).ok) {
     return { error: "Too many attempts. Please wait a minute and try again.", values };
   }
 

@@ -37,8 +37,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const { email, password } = parsed.data;
 
         const ip = clientIp(request.headers);
-        const byIp = rateLimit(`login:ip:${ip}`, LIMITS.auth);
-        const byEmail = rateLimit(`login:email:${email}`, LIMITS.auth);
+        const byIp = await rateLimit(`login:ip:${ip}`, LIMITS.auth);
+        const byEmail = await rateLimit(`login:email:${email}`, LIMITS.auth);
         if (!byIp.ok || !byEmail.ok) throw new RateLimited();
 
         const user = await db().user.findUnique({ where: { email } });

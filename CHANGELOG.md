@@ -10,6 +10,7 @@ Notable changes to PureFlow Filtration, newest first. Versions follow the build 
 - A card on file, added or replaced from the account page, and an order history.
 - Daily billing for subscription renewals and monthly Industrial service, charged off session with idempotency keys, with retries and a payment notice in the hub when a charge fails. Industrial service now needs a card on file.
 - Browser checks for payments run against stripe-mock, locally and in CI.
+- Ready for Vercel and Neon: rate limits counted in PostgreSQL so every server instance shares them, a production build that migrates and seeds first, and a daily billing schedule.
 
 ## 0.3.0: Storefront
 

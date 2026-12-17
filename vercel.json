@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["cle1"],
+  "schedules": {
+    "daily-billing": {
+      "schedule": "0 6 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/billing/run",
+      "requestMethod": "POST"
+    }
+  }
+}
