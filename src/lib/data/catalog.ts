@@ -1,13 +1,20 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import type { DivisionId } from "@/lib/catalog/divisions";
 import { divisionById } from "@/lib/catalog/divisions";
 import type { ParsedQuery } from "@/lib/catalog/query";
 
 // Catalog reads for the storefront. The catalog changes only when it is
-// re-seeded or edited in admin, so reads are cached for hours under the
+// re-seeded or edited in admin, so reads are cached for an hour under the
 // "catalog" tag; admin edits will revalidate that tag (step 5).
+//
+// Cache Components are off on this branch because OpenNext can't run them on
+// Workers yet, so these use unstable_cache rather than "use cache". Its
+// revalidate time also sets the hourly refresh of the pages that read it.
+// Results are stored as JSON, so they hold plain values only (no Dates).
+const cached = <A extends unknown[], R>(name: string, read: (...args: A) => Promise<R>) =>
+  unstable_cache(read, ["catalog", name], { tags: ["catalog"], revalidate: 3600 });
 
 export type VariantView = {
   sku: string;
@@ -97,10 +104,7 @@ const activeVariants = {
 };
 
 /** Products in a division, in catalog order, grouped by the caller. */
-export async function getDivisionProducts(id: DivisionId): Promise<ProductSummary[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
+export const getDivisionProducts = cached("division-products", async (id: DivisionId): Promise<ProductSummary[]> => {
   const categories = divisionById(id).categories.map((c) => c.id);
   const rows = await db().product.findMany({
     where: { active: true, category: { in: categories }, variants: { some: { active: true } } },
@@ -114,12 +118,9 @@ export async function getDivisionProducts(id: DivisionId): Promise<ProductSummar
     },
   });
   return rows.map(summarize).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
-}
+});
 
-export async function getProduct(slug: string): Promise<ProductView | null> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
+export const getProduct = cached("product", async (slug: string): Promise<ProductView | null> => {
   const p = await db().product.findFirst({
     where: { slug, active: true },
     select: {
@@ -147,13 +148,10 @@ export async function getProduct(slug: string): Promise<ProductView | null> {
     fits: p.fits,
     variants: p.variants.map(toVariant),
   };
-}
+});
 
 /** The MERV ratings sold for air filters, with each product's slug. */
-export async function getAirLines(): Promise<{ merv: number; slug: string; name: string }[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
+export const getAirLines = cached("air-lines", async (): Promise<{ merv: number; slug: string; name: string }[]> => {
   const rows = await db().product.findMany({
     where: { active: true, category: "AIR" },
     select: { slug: true, name: true, variants: { where: { active: true }, select: { merv: true }, take: 1 } },
@@ -161,18 +159,19 @@ export async function getAirLines(): Promise<{ merv: number; slug: string; name:
   return rows
     .flatMap((r) => (r.variants[0]?.merv ? [{ merv: r.variants[0].merv, slug: r.slug, name: r.name }] : []))
     .sort((a, b) => a.merv - b.merv);
-}
+});
 
-export async function getActiveProductSlugs(): Promise<{ slug: string; updatedAt: Date }[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
-  return db().product.findMany({
-    where: { active: true },
-    select: { slug: true, updatedAt: true },
-    orderBy: { slug: "asc" },
-  });
-}
+export const getActiveProductSlugs = cached(
+  "active-slugs",
+  async (): Promise<{ slug: string; updatedAt: string }[]> => {
+    const rows = await db().product.findMany({
+      where: { active: true },
+      select: { slug: true, updatedAt: true },
+      orderBy: { slug: "asc" },
+    });
+    return rows.map((r) => ({ slug: r.slug, updatedAt: r.updatedAt.toISOString() }));
+  },
+);
 
 // ─────────── Find my filter ───────────
 
@@ -193,11 +192,7 @@ const SUMMARY_SELECT = {
 
 const RESULT_LIMIT = 24;
 
-export async function searchCatalog(q: ParsedQuery): Promise<SearchResult> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
-
+export const searchCatalog = cached("search", async (q: ParsedQuery): Promise<SearchResult> => {
   if (q.kind === "size") {
     const variants = await db().variant.findMany({
       where: {
@@ -284,4 +279,4 @@ export async function searchCatalog(q: ParsedQuery): Promise<SearchResult> {
     byText: pick(textIds, partSet),
     brandFilters: pick(brandIds, partSet),
   };
-}
+});

@@ -55,8 +55,11 @@ const nextConfig: NextConfig = {
   ...(forWorkers && {
     outputFileTracingExcludes: { "/**": ["node_modules/**/*.wasm", "node_modules/next/dist/compiled/@vercel/og/**"] },
   }),
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components and partial prefetching stay off on this branch: OpenNext
+  // can't render them on Workers yet (every page hung), and the Node build
+  // matches the Worker so CI tests what is deployed. Catalog reads use
+  // unstable_cache instead (src/lib/data/catalog.ts). Signed-in pages stay
+  // dynamic because they read the session through connection().
   poweredByHeader: false,
   experimental: {
     sri: { algorithm: "sha256" },
