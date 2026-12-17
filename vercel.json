@@ -11,7 +11,9 @@
   },
   "git": {
     "deploymentEnabled": {
-      "claude/pureflow-filtration-store": false
+      "claude/pureflow-filtration-store": false,
+      "codex/cloudflare-workers": false,
+      "claude/cloudflare-workers": false
     }
   }
 }

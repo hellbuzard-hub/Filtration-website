@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { previousAttempt } from "@/lib/billing/rules";
+import { deploymentStage } from "@/lib/deployment";
 import {
   notReadyMessage,
   paymentConfig,
   checkStripeKey,
   paymentLivemode,
   resetPaymentReadiness,
+  sandboxBillingBlock,
   webhookSecretHash,
 } from "@/lib/payments/readiness";
+import { stripe } from "@/lib/stripe";
 
 // A stand-in for Stripe's API: each test sets what GET /v1/balance answers.
 // No request leaves this machine, and the keys below are made up.
@@ -90,6 +93,78 @@ test("a live key is refused with the stripe-mock address", async () => {
   assert.deepEqual(await checkStripeKey(), { ready: false, reason: "test_server_with_live_key" });
   assert.equal(paymentLivemode(), true);
   assert.equal(hits, 0);
+});
+
+/** Runs fn with PUREFLOW_ENV, VERCEL_ENV and ALLOW_SANDBOX_BILLING set as given, then restores them. */
+async function withStage(
+  vars: { PUREFLOW_ENV?: string; VERCEL_ENV?: string; ALLOW_SANDBOX_BILLING?: string },
+  fn: () => unknown,
+) {
+  const names = ["PUREFLOW_ENV", "VERCEL_ENV", "ALLOW_SANDBOX_BILLING"] as const;
+  const saved = names.map((n) => process.env[n]);
+  try {
+    for (const n of names) {
+      if (vars[n] === undefined) delete process.env[n];
+      else process.env[n] = vars[n];
+    }
+    await fn();
+  } finally {
+    names.forEach((n, i) => (saved[i] === undefined ? delete process.env[n] : (process.env[n] = saved[i])));
+  }
+}
+
+test("the deployment stage comes from PUREFLOW_ENV on any host, and production wins", async () => {
+  const cases: [string | undefined, string | undefined, ReturnType<typeof deploymentStage>][] = [
+    ["production", undefined, "production"],
+    ["staging", undefined, "staging"],
+    ["development", undefined, "development"],
+    ["staging", "production", "production"],
+    [undefined, "production", "production"],
+    [undefined, "preview", null],
+    [undefined, undefined, null],
+    ["prod", undefined, null],
+  ];
+  for (const [PUREFLOW_ENV, VERCEL_ENV, stage] of cases) {
+    await withStage({ PUREFLOW_ENV, VERCEL_ENV }, () =>
+      assert.equal(deploymentStage(), stage, `${PUREFLOW_ENV}/${VERCEL_ENV}`),
+    );
+  }
+});
+
+test("a live key works only on production: refused on staging, without asking Stripe", async () => {
+  const live = ["sk", "live", "51FakeKeyForUnitTests0000"].join("_");
+  for (const PUREFLOW_ENV of ["staging", "development", undefined, "prod"]) {
+    await withStage({ PUREFLOW_ENV }, async () => {
+      setEnv({ key: live, secret: WEBHOOK, apiBase: null });
+      const refused = { ready: false, reason: "live_key_outside_production" };
+      assert.deepEqual(paymentConfig(), refused, String(PUREFLOW_ENV));
+      assert.deepEqual(await checkStripeKey(), refused, String(PUREFLOW_ENV));
+      assert.throws(() => stripe(), /refused outside production/);
+    });
+  }
+  for (const vars of [{ PUREFLOW_ENV: "production" }, { VERCEL_ENV: "production" }]) {
+    await withStage(vars, () => assert.deepEqual(paymentConfig(), { ready: true, livemode: true }));
+  }
+  assert.equal(hits, 0);
+});
+
+test("sandbox charges need a staging or development stage and ALLOW_SANDBOX_BILLING=true", async () => {
+  const cases: [Parameters<typeof withStage>[0], Awaited<ReturnType<typeof sandboxBillingBlock>>][] = [
+    [{ PUREFLOW_ENV: "production", ALLOW_SANDBOX_BILLING: "true" }, "sandbox_billing_on_production"],
+    [
+      { PUREFLOW_ENV: "staging", VERCEL_ENV: "production", ALLOW_SANDBOX_BILLING: "true" },
+      "sandbox_billing_on_production",
+    ],
+    [{ VERCEL_ENV: "production", ALLOW_SANDBOX_BILLING: "true" }, "sandbox_billing_on_production"],
+    [{ ALLOW_SANDBOX_BILLING: "true" }, "sandbox_billing_stage_unset"],
+    [{ VERCEL_ENV: "preview", ALLOW_SANDBOX_BILLING: "true" }, "sandbox_billing_stage_unset"],
+    [{ PUREFLOW_ENV: "prod", ALLOW_SANDBOX_BILLING: "true" }, "sandbox_billing_stage_unset"],
+    [{ PUREFLOW_ENV: "staging" }, "sandbox_billing_not_allowed"],
+    [{ PUREFLOW_ENV: "development", ALLOW_SANDBOX_BILLING: "1" }, "sandbox_billing_not_allowed"],
+  ];
+  for (const [vars, block] of cases) {
+    await withStage(vars, async () => assert.equal(await sandboxBillingBlock(), block, JSON.stringify(vars)));
+  }
 });
 
 test("payments are ready once Stripe accepts the key, and the answer is reused", async () => {

@@ -18,6 +18,10 @@
     "build": "next build",
     "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
+    "cf:build": "node scripts/cf-guard.mjs pre && PUREFLOW_BUILD_TARGET=cloudflare opennextjs-cloudflare build && node scripts/cf-guard.mjs post",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:dry-run": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "node --conditions=react-server --import tsx --test 'tests/unit/*.test.ts'",
@@ -26,6 +30,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "1.21.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
@@ -53,7 +58,8 @@
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.175.0"
   },
   "engines": {
     "node": "22.x"

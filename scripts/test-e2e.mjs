@@ -358,10 +358,11 @@ const ok = (c, m) => {
   // ─────────── Sandbox and live kept apart ───────────
   ok(psql(`select livemode from "Order" where id = '${guest.id}'`) === "f", "orders record the Stripe mode");
   const other = orderRow((await (await checkoutApi({ items: [ro], expectedTotalCents: roTotal })).json()).orderId);
+  // This server isn't production (PUREFLOW_ENV), so live events are refused outright.
   const fromLive = await deliver("checkout.session.completed", paidSession(other), { livemode: true });
   ok(
-    fromLive.status === 200 && fromLive.body?.result === "ignored" && orderRow(other.id).status === "PENDING",
-    "an event from Stripe's other mode is acknowledged and ignored",
+    fromLive.status === 403 && orderRow(other.id).status === "PENDING",
+    "a live event is refused outside production and changes nothing",
   );
   // As if the live site, sharing this database, had made the order.
   psql(`update "Order" set livemode = true where id = '${other.id}'`);

@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { deploymentStage } from "@/lib/deployment";
 import { env } from "@/lib/env";
 import { jsonError } from "@/lib/http";
 import { paymentConfig } from "@/lib/payments/readiness";
@@ -15,7 +16,8 @@ const MAX_BODY_BYTES = 1_000_000;
  *
  * Unlike checkout, this only needs both secrets to be well formed, not a
  * fresh check with Stripe: payments already made must still be recorded while
- * Stripe's API is slow or the key is being replaced.
+ * Stripe's API is slow or the key is being replaced. A live key outside
+ * production (on staging, say) fails that check, so the webhook answers 503.
  */
 export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
@@ -34,7 +36,14 @@ export async function POST(req: Request) {
     return jsonError(400, "Invalid signature");
   }
 
-  // A sandbox event on a live site, or the reverse, is acknowledged and dropped.
+  // Outside production, a live event is refused, not acknowledged: a live
+  // endpoint aimed at staging is a mistake Stripe should keep reporting.
+  if (event.livemode && deploymentStage() !== "production") {
+    console.warn(`[webhook] refused live-mode ${event.type} ${event.id}: live events are accepted only in production`);
+    return jsonError(403, "Live events aren't accepted here");
+  }
+
+  // A sandbox event on a live site is acknowledged and dropped.
   if (event.livemode !== config.livemode) {
     console.warn(
       `[webhook] ${event.type} ${event.id} is from Stripe's ${event.livemode ? "live" : "test"} mode; this site uses ${config.livemode ? "live" : "test"} mode, so it was ignored`,

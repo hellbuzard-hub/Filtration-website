@@ -2,10 +2,12 @@ import "server-only";
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
 import { db } from "@/lib/db";
+import { deploymentStage } from "@/lib/deployment";
 import { stripe } from "@/lib/stripe";
 
 // Payments are switched on only when:
-//   1. both Stripe secrets are set and well formed,
+//   1. both Stripe secrets are set and well formed, and a live key is set
+//      only on production (PUREFLOW_ENV=production, see deployment.ts),
 //   2. Stripe accepts the secret key, in the mode its prefix says,
 //   3. Stripe has delivered a signed test event to the webhook with the
 //      current signing secret (an admin sends it; see webhook-check.ts), and
@@ -26,6 +28,8 @@ export type NotReadyReason =
   | "webhook_secret_malformed"
   /** STRIPE_API_BASE (stripe-mock) is set alongside a live key. */
   | "test_server_with_live_key"
+  /** A live key on a server that isn't production, such as Cloudflare staging. */
+  | "live_key_outside_production"
   /** Stripe answered that the key is invalid, revoked or lacks permission. */
   | "secret_key_rejected"
   /** The key's prefix and the mode Stripe reports for it differ. */
@@ -57,6 +61,7 @@ export function paymentConfig(): PaymentReadiness {
   if (!WEBHOOK_SECRET.test(secret)) return notReady("webhook_secret_malformed");
   const livemode = key.startsWith("sk_live_");
   if (livemode && process.env.STRIPE_API_BASE) return notReady("test_server_with_live_key");
+  if (livemode && deploymentStage() !== "production") return notReady("live_key_outside_production");
   return { ready: true, livemode };
 }
 
@@ -156,6 +161,8 @@ export async function holdsLivePayments() {
 export type SandboxBillingBlock =
   /** The production deployment: its database is the real one. */
   | "sandbox_billing_on_production"
+  /** PUREFLOW_ENV doesn't say this is staging or development. */
+  | "sandbox_billing_stage_unset"
   /** ALLOW_SANDBOX_BILLING isn't "true" on this server. */
   | "sandbox_billing_not_allowed"
   /** The database already holds live payments or customers. */
@@ -163,12 +170,14 @@ export type SandboxBillingBlock =
 
 /**
  * Sandbox (test-mode) charges run only against a database meant for testing:
- * never on the production deployment, only where ALLOW_SANDBOX_BILLING=true
- * is set (local development and CI), and never once the database holds live
- * payments. Returns why not, or null when they may run.
+ * never on production, only where PUREFLOW_ENV says staging or development
+ * on any host, only where ALLOW_SANDBOX_BILLING=true is set, and never once
+ * the database holds live payments. Returns why not, or null when they may run.
  */
 export async function sandboxBillingBlock(): Promise<SandboxBillingBlock | null> {
-  if (process.env.VERCEL_ENV === "production") return "sandbox_billing_on_production";
+  const stage = deploymentStage();
+  if (stage === "production") return "sandbox_billing_on_production";
+  if (stage === null) return "sandbox_billing_stage_unset";
   if (process.env.ALLOW_SANDBOX_BILLING !== "true") return "sandbox_billing_not_allowed";
   if (await holdsLivePayments()) return "sandbox_billing_live_data";
   return null;
@@ -208,12 +217,15 @@ export const REASON_TEXT: Record<NotReadyReason | SandboxBillingBlock, string> =
   webhook_secret_missing: "STRIPE_WEBHOOK_SECRET isn't set.",
   webhook_secret_malformed: "STRIPE_WEBHOOK_SECRET isn't a signing secret. It starts with whsec_.",
   test_server_with_live_key: "STRIPE_API_BASE is set alongside a live key. Remove STRIPE_API_BASE.",
+  live_key_outside_production:
+    "A live key is set, but live keys work only where PUREFLOW_ENV=production. Use a sandbox key here.",
   secret_key_rejected: "Stripe refused the secret key. Replace it with a current one.",
   mode_mismatch: "Stripe reports a different mode for this key than its prefix says.",
   stripe_unreachable: "Stripe couldn't be reached. Try again in a few minutes.",
   webhook_unverified: "No test event has arrived with this signing secret yet. Send one below.",
   sandbox_keys_on_live_data: "Sandbox keys are set, but this database already holds live payments.",
   sandbox_billing_on_production: "Sandbox charges don't run on the production deployment.",
+  sandbox_billing_stage_unset: "Sandbox charges run only where PUREFLOW_ENV is staging or development.",
   sandbox_billing_not_allowed: "Sandbox charges run only where ALLOW_SANDBOX_BILLING=true is set.",
   sandbox_billing_live_data: "Sandbox charges don't run on a database that holds live payments.",
 };

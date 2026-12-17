@@ -90,6 +90,13 @@ const scenarios = [
     webhook: 503,
   },
   {
+    name: "a live key on staging",
+    env: { STRIPE_SECRET_KEY: FAKE_LIVE_KEY, STRIPE_API_BASE: "", PUREFLOW_ENV: "staging" },
+    reason: "live_key_outside_production",
+    // Refused before any event is read, and before Stripe is asked anything.
+    webhook: 503,
+  },
+  {
     name: "a key Stripe refuses",
     env: { STRIPE_SECRET_KEY: TEST_KEY, STRIPE_API_BASE: at(refusing) },
     reason: "secret_key_rejected",
@@ -140,9 +147,34 @@ const scenarios = [
       STRIPE_SECRET_KEY: TEST_KEY,
       STRIPE_API_BASE: at(accepting),
       ALLOW_SANDBOX_BILLING: "true",
+      PUREFLOW_ENV: "production",
+    },
+    reason: "sandbox_billing_on_production",
+    webhook: 200,
+    paymentsOn: true,
+  },
+  {
+    name: "sandbox billing on Vercel's production deployment",
+    env: {
+      STRIPE_SECRET_KEY: TEST_KEY,
+      STRIPE_API_BASE: at(accepting),
+      ALLOW_SANDBOX_BILLING: "true",
+      PUREFLOW_ENV: "staging",
       VERCEL_ENV: "production",
     },
     reason: "sandbox_billing_on_production",
+    webhook: 200,
+    paymentsOn: true,
+  },
+  {
+    name: "sandbox billing where the deployment stage isn't set",
+    env: {
+      STRIPE_SECRET_KEY: TEST_KEY,
+      STRIPE_API_BASE: at(accepting),
+      ALLOW_SANDBOX_BILLING: "true",
+      PUREFLOW_ENV: "",
+    },
+    reason: "sandbox_billing_stage_unset",
     webhook: 200,
     paymentsOn: true,
   },

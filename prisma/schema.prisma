@@ -10,6 +10,18 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+// The same client for the Cloudflare Workers build only (next.config.ts swaps
+// it in when PUREFLOW_BUILD_TARGET=cloudflare). Workers can't compile
+// WebAssembly from bytes, so this one imports the query compiler as a Wasm
+// module, and uses the small compiler build to keep the Worker under its size
+// limit. Node.js (next start, the seed, scripts, tests) keeps the client above.
+generator workerd {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma-workerd"
+  runtime       = "workerd"
+  compilerBuild = "small"
+}
+
 datasource db {
   provider = "postgresql"
 }
