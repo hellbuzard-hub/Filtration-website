@@ -1,0 +1,16 @@
+name = "pureflow-billing-staging"
+main = "worker.mjs"
+compatibility_date = "2026-09-01"
+workers_dev = false
+preview_urls = false
+
+[[services]]
+binding = "STOREFRONT"
+service = "pureflow-filtration-staging"
+
+[vars]
+BILLING_ENABLED = "false"
+
+[triggers]
+# Keep the timer off until the previous scheduler has been retired.
+crons = []

@@ -8,12 +8,12 @@
   "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
   },
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "pureflow-filtration-staging"
-    }
-  ]
+      "service": "pureflow-filtration-staging",
+    },
+  ],
 }
