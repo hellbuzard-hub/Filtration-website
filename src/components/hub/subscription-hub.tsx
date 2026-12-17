@@ -32,6 +32,8 @@ import {
 } from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
+import type { BillingStatus } from "@/lib/data/billing";
+import { cardLabel } from "@/lib/payments/card-label";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const dateFmtYear = new Intl.DateTimeFormat("en-US", {
@@ -99,10 +101,13 @@ export function SubscriptionHub({
   today,
   persist,
   persistService,
+  billing,
 }: {
   initial: Location[];
   initialLocationId?: string;
   today: string;
+  /** Card on file and failed charges. Only for signed-in customers. */
+  billing?: BillingStatus;
   /** Saves a change on the server. Without it (the sample preview) changes stay in the page. */
   persist?: (action: HubAction) => Promise<HubActionResult>;
   /** Starts or ends Industrial service on the server. */
@@ -122,7 +127,7 @@ export function SubscriptionHub({
               : setIndustrialService(loc, change.change.on),
         );
         const notice = change.change.on
-          ? "Industrial service started. Every filter here is now replaced by a technician."
+          ? `Industrial service started. Every filter here is now replaced by a technician.${result ? " Each month is billed to your card on file." : ""}`
           : "Industrial service ended. Filters here moved to Value; choose Good or Best per filter.";
         return { locations, notices: { ...s.notices, [key]: notice } };
       }
@@ -226,6 +231,8 @@ export function SubscriptionHub({
           to set up your own.
         </p>
       )}
+
+      {billing && <BillingNotice billing={billing} hasFilters={all.length > 0} />}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Filters by location">
@@ -351,6 +358,17 @@ export function SubscriptionHub({
               Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
               stored by PureFlow.
             </p>
+            {billing && (
+              <p className="mt-2" data-testid="hub-card">
+                {billing.card ? `Charged to ${cardLabel(billing.card)}. ` : "No card on file yet. "}
+                <Link
+                  href="/account#payment"
+                  className="font-semibold text-clearwater-600 underline underline-offset-2"
+                >
+                  {billing.card ? "Change card" : "Add a card"}
+                </Link>
+              </p>
+            )}
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
                 Charge per delivery for each active filter, and monthly site service
@@ -713,4 +731,49 @@ function IndustrialServicePanel({
       </p>
     </section>
   );
+}
+
+/** Asks for a card when one is needed, and lists charges that didn't go through. */
+function BillingNotice({ billing, hasFilters }: { billing: BillingStatus; hasFilters: boolean }) {
+  if (billing.failed.length > 0) {
+    return (
+      <section
+        role="alert"
+        aria-labelledby="payment-alert-title"
+        className="mt-6 rounded-panel border border-alert/50 bg-white p-5"
+        data-testid="billing-failed"
+      >
+        <h2 id="payment-alert-title" className="font-semibold text-alert">
+          {billing.failed.length === 1 ? "A payment didn't go through" : "Some payments didn't go through"}
+        </h2>
+        <ul className="mt-2 space-y-1 text-sm">
+          {billing.failed.map((f) => (
+            <li key={f.id}>
+              Order {f.number}
+              {f.place ? ` for ${f.place}` : ""}, {formatCents(f.totalCents)}. {f.message}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm text-housing-500">
+          Nothing is sent until it&apos;s paid. {billing.card ? `Card on file: ${cardLabel(billing.card)}.` : ""}
+        </p>
+        <Link href="/account#payment" className="mt-4 btn text-sm btn-primary">
+          {billing.card ? "Update card" : "Add a card"}
+        </Link>
+      </section>
+    );
+  }
+  if (!billing.card && hasFilters) {
+    return (
+      <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-panel border border-sediment/40 bg-sediment-100 p-5">
+        <p className="max-w-[60ch] text-sm text-sediment-700">
+          Add a card so we can send your filters when they&apos;re due. Each shipment is charged when it leaves.
+        </p>
+        <Link href="/account#payment" className="btn text-sm btn-primary">
+          Add a card
+        </Link>
+      </section>
+    );
+  }
+  return null;
 }

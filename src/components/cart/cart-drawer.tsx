@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { useCart } from "./cart-provider";
-import { dispatch, getSnapshot } from "./cart-store";
+import { dispatch } from "./cart-store";
+import { syncPrices } from "./sync-prices";
 import { formatCents } from "@/lib/money";
-import { MAX_LINE_QTY, unitPriceCents, type PricedCart, type PurchaseMode } from "@/lib/cart/pricing";
+import { MAX_LINE_QTY, unitPriceCents, type PurchaseMode } from "@/lib/cart/pricing";
+import { shippingCents, SHIPPING_TEXT } from "@/lib/cart/shipping";
 import { intervalText } from "@/lib/subscriptions/schedule";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
@@ -27,33 +29,9 @@ export function CartDrawer() {
   // Price the cart on the server each time it opens.
   useEffect(() => {
     if (!isOpen) return;
-    const current = getSnapshot();
-    if (current.length === 0) return;
     const ctrl = new AbortController();
-    fetch("/api/cart/price", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: current.map(({ sku, quantity, mode }) => ({ sku, quantity, mode })) }),
-      signal: ctrl.signal,
-    })
-      .then((r) => (r.ok ? (r.json() as Promise<PricedCart>) : null))
-      .then((priced) => {
-        if (!priced) return;
-        const before = new Map(getSnapshot().map((l) => [`${l.sku}:${l.mode}`, l]));
-        const msgs: string[] = [];
-        for (const sku of priced.removed) {
-          const name = [...before.values()].find((l) => l.sku === sku)?.productName ?? sku;
-          msgs.push(`${name} is no longer sold, so we took it out of your cart.`);
-        }
-        for (const p of priced.lines) {
-          const old = before.get(`${p.sku}:${p.mode}`);
-          if (old && old.unitCents !== p.unitCents) {
-            msgs.push(`${p.productName} is now ${formatCents(p.unitCents)} (was ${formatCents(old.unitCents)}).`);
-          }
-        }
-        dispatch({ type: "sync", priced: priced.lines });
-        setNotices(msgs);
-      })
+    syncPrices(ctrl.signal)
+      .then((msgs) => msgs && setNotices(msgs))
       .catch(() => {
         // Offline or closed: keep showing the saved copy.
       });
@@ -63,6 +41,7 @@ export function CartDrawer() {
   const subtotal = lines.reduce((n, l) => n + l.unitCents * l.quantity, 0);
   const savings = lines.reduce((n, l) => n + (l.listCents - l.unitCents) * l.quantity, 0);
   const hasSubscription = lines.some((l) => l.mode === "subscribe");
+  const shipping = shippingCents(subtotal, hasSubscription);
 
   return (
     <dialog
@@ -208,22 +187,23 @@ export function CartDrawer() {
               </div>
               {savings > 0 && (
                 <div className="flex justify-between text-clearwater-600">
-                  <dt>Subscription savings</dt>
-                  <dd className="tabular-nums">−{formatCents(savings)}</dd>
+                  <dt>Subscription savings included</dt>
+                  <dd className="tabular-nums">{formatCents(savings)}</dd>
                 </div>
               )}
+              <div className="flex justify-between text-housing-700">
+                <dt>Shipping</dt>
+                <dd className="tabular-nums">{shipping === 0 ? "Free" : formatCents(shipping)}</dd>
+              </div>
             </dl>
             <p className="mt-2 text-xs leading-relaxed text-housing-500">
-              Shipping and tax are added at checkout.
+              {SHIPPING_TEXT}
               {hasSubscription &&
-                ` Subscriptions ship free on the Value plan. Hand delivery and replacement can be chosen in My filters for addresses ${SERVICE_AREA_TEXT}.`}
+                ` Hand delivery and replacement can be chosen in My filters for addresses ${SERVICE_AREA_TEXT}.`}
             </p>
-            <button type="button" disabled className="mt-4 btn w-full btn-primary">
-              Checkout opens soon
-            </button>
-            <p className="mt-2 text-center text-xs text-housing-500">
-              Online payment is being set up. Your cart stays saved on this device.
-            </p>
+            <Link href="/checkout" onClick={close} className="mt-4 btn w-full btn-primary">
+              Checkout
+            </Link>
           </footer>
         )}
       </div>

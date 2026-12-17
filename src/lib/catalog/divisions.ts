@@ -25,6 +25,8 @@ export type CategoryInfo = {
   anchor: string;
   name: string;
   blurb: string;
+  /** Default "where it's installed" for a subscription started at checkout. */
+  installedIn: string;
 };
 
 export type DivisionInfo = {
@@ -48,12 +50,14 @@ export const DIVISIONS: readonly DivisionInfo[] = [
         anchor: "hvac",
         name: "Furnace, AC and commercial HVAC filters",
         blurb: "Choose the MERV rating, then your size. The size is printed on the frame of the filter you have now.",
+        installedIn: "Furnace or AC",
       },
       {
         id: "PURIFIER",
         anchor: "purifier",
         name: "Air purifier filters",
         blurb: "HEPA and carbon replacement sets for the most common room purifiers.",
+        installedIn: "Air purifier",
       },
     ],
   },
@@ -69,36 +73,42 @@ export const DIVISIONS: readonly DivisionInfo[] = [
         anchor: "fridge",
         name: "Refrigerator water filters",
         blurb: "Compatible replacements listed by the part number on your current filter.",
+        installedIn: "Refrigerator",
       },
       {
         id: "CARTRIDGE",
         anchor: "whole-house",
         name: "Whole-house and under-sink cartridges",
         blurb: "Sediment, carbon and iron cartridges in standard 10 and 20 inch and Big Blue housings.",
+        installedIn: "Filter housing",
       },
       {
         id: "RO",
         anchor: "reverse-osmosis",
         name: "Reverse osmosis",
         blurb: "Yearly replacement kits, membranes and post-filters for standard under-sink RO systems.",
+        installedIn: "Reverse osmosis system",
       },
       {
         id: "SHOWER",
         anchor: "shower",
         name: "Shower filters",
         blurb: "Replacement cartridges for inline and showerhead filters.",
+        installedIn: "Shower",
       },
       {
         id: "PITCHER",
         anchor: "pitcher",
         name: "Pitcher filters",
         blurb: "Compatible pitcher and dispenser filters, sold in 3-packs.",
+        installedIn: "Pitcher",
       },
       {
         id: "FOODSERVICE",
         anchor: "foodservice",
         name: "Commercial food service",
         blurb: "Ice machine, coffee and steam oven cartridges, and stainless hood grease filters.",
+        installedIn: "Kitchen equipment",
       },
     ],
   },
@@ -114,18 +124,21 @@ export const DIVISIONS: readonly DivisionInfo[] = [
         anchor: "hydraulic",
         name: "Hydraulic filters",
         blurb: "Spin-on elements for power units, presses and mobile equipment.",
+        installedIn: "Hydraulic system",
       },
       {
         id: "LUBE_OIL",
         anchor: "oil",
         name: "Lube and compressor oil filters",
         blurb: "Spin-on oil filters for compressors, generators and engines.",
+        installedIn: "Compressor or engine",
       },
       {
         id: "DUST_COLLECTION",
         anchor: "dust",
         name: "Dust collection",
         blurb: "Pleated cartridges and polyester felt bags for dust collectors.",
+        installedIn: "Dust collector",
       },
     ],
   },

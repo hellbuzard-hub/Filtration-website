@@ -49,7 +49,8 @@ function Field({
   );
 }
 
-export function LocationForm() {
+/** `next` is where to go after saving; only checkout is allowed (see createLocation). */
+export function LocationForm({ next }: { next?: "/checkout" }) {
   const [state, action, pending] = useActionState<LocationFormState, FormData>(createLocation, {});
   const [kind, setKind] = useState(state.values?.kind ?? "HOME");
   const [zip, setZip] = useState(state.values?.postalCode ?? "");
@@ -58,6 +59,7 @@ export function LocationForm() {
 
   return (
     <form action={action} className="space-y-5" key={JSON.stringify(state.values ?? {})}>
+      {next && <input type="hidden" name="next" value={next} />}
       {state.error && (
         <p
           role="alert"

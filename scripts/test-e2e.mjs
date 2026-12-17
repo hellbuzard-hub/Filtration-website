@@ -1,11 +1,14 @@
-// End-to-end check of the storefront and cart, accounts, locations, the
-// service area and the hub.
+// End-to-end check of the storefront and cart, checkout and payments,
+// accounts, locations, the service area and the hub.
 // Needs a running server (npm start), a migrated and seeded database with the
 // demo customer, and Playwright available to Node.
 //   BASE_URL=http://localhost:3123 node scripts/test-e2e.mjs
 // It registers a throwaway customer, so run it against a fresh server: sign-up
 // is rate limited to 5 a minute per IP.
+// Payments run against stripe-mock (STRIPE_API_BASE): Stripe's hosted page is
+// never loaded, and the test plays Stripe's part by sending signed webhooks.
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import { config } from "dotenv";
 
@@ -19,7 +22,72 @@ const demoEmail = process.env.SEED_DEMO_EMAIL;
 const demoPassword = process.env.SEED_DEMO_PASSWORD;
 const dbUrl = (process.env.DATABASE_URL || "").replace(/\?.*$/, "");
 if (!demoEmail || !demoPassword || !dbUrl) throw new Error("Set DATABASE_URL, SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD");
+const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+const cronSecret = process.env.CRON_SECRET;
+if (!webhookSecret || !cronSecret)
+  throw new Error("Set STRIPE_WEBHOOK_SECRET and CRON_SECRET (payments use stripe-mock)");
 const psql = (sql) => execFileSync("psql", [dbUrl, "-At", "-c", sql]).toString().trim();
+const today = new Date().toISOString().slice(0, 10);
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+// Stripe's webhook signature: HMAC-SHA256 of "timestamp.payload" with the endpoint secret.
+let eventSeq = 0;
+async function deliver(type, object, { id, secret = webhookSecret } = {}) {
+  id ??= `evt_e2e_${Date.now()}_${++eventSeq}`;
+  const payload = JSON.stringify({
+    id,
+    object: "event",
+    type,
+    api_version: "2026-11-18.endive",
+    created: Math.floor(Date.now() / 1000),
+    livemode: false,
+    pending_webhooks: 1,
+    request: { id: null, idempotency_key: null },
+    data: { object },
+  });
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex");
+  const res = await fetch(base + "/api/webhooks/stripe", {
+    method: "POST",
+    headers: { "content-type": "application/json", "stripe-signature": `t=${t},v1=${v1}` },
+    body: payload,
+  });
+  return { status: res.status, body: await res.json().catch(() => null), id };
+}
+const orderRow = (id) => {
+  const [number, status, total, session, needsReview, locationId, pi, kind] = psql(
+    `select number, status, "totalCents", coalesce("stripeCheckoutSessionId", ''), "needsReview", coalesce("locationId", ''), coalesce("stripePaymentIntentId", ''), kind from "Order" where id = '${id}'`,
+  ).split("|");
+  return { id, number, status, total: Number(total), session, needsReview, locationId, pi, kind };
+};
+const lastOrder = () => psql(`select id from "Order" order by "createdAt" desc limit 1`);
+// What Stripe sends when a Checkout payment completes.
+const paidSession = (o, extra = {}) => ({
+  id: o.session,
+  object: "checkout.session",
+  mode: "payment",
+  status: "complete",
+  payment_status: "paid",
+  amount_total: o.total,
+  currency: "usd",
+  metadata: { orderId: o.id },
+  client_reference_id: o.id,
+  payment_intent: `pi_e2e_${o.number}`,
+  customer: o.customer ?? null,
+  customer_details: { email: "buyer@example.com" },
+  collected_information: {
+    shipping_details: {
+      name: "Pat Buyer",
+      address: { line1: "1 Test Ave", line2: null, city: "Dayton", state: "OH", postal_code: "45402", country: "US" },
+    },
+  },
+  ...extra,
+});
+const runBilling = async (secret) =>
+  fetch(base + "/api/billing/run", {
+    method: "POST",
+    headers: secret ? { authorization: `Bearer ${secret}` } : {},
+  });
 const ok = (c, m) => {
   if (!c) throw new Error("FAIL: " + m);
   console.log("ok -", m);
@@ -133,6 +201,91 @@ const ok = (c, m) => {
   await v('dialog :text("Your cart is empty")').waitFor();
   ok(true, "removing the last line empties the cart");
   await p.keyboard.press("Escape");
+
+  // ─────────── Checkout and payments ───────────
+  await p.route("https://checkout.stripe.com/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: "<title>Stripe test page</title><h1>Stripe test page</h1>" }),
+  );
+  const atStripe = (u) => u.hostname === "checkout.stripe.com";
+
+  ok(
+    (await fetch(base + "/api/webhooks/stripe", { method: "POST", body: "{}" })).status === 400,
+    "webhook needs a signature",
+  );
+  ok(
+    (await deliver("checkout.session.completed", {}, { secret: "whsec_not_the_real_secret" })).status === 400,
+    "webhook with a wrong signature is refused",
+  );
+
+  const m8 = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-AF-16X25X1-M8\''));
+  await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
+  await v('label:has-text("One time")').click();
+  await v('button:has-text("Add to cart")').click();
+  await v("[data-testid=cart-line]").waitFor();
+  await v('dialog a:has-text("Checkout")').click();
+  await p.waitForURL((u) => u.pathname === "/checkout");
+  await p.waitForFunction(
+    (t) => document.querySelector("[data-testid=checkout-total]")?.textContent === t,
+    money(m8 + 699),
+  );
+  ok(true, "checkout adds $6.99 shipping under $49");
+  await v('button:has-text("Pay")').click();
+  await p.waitForURL(atStripe);
+  ok(true, "Pay opens Stripe's page");
+
+  const guest = orderRow(lastOrder());
+  ok(
+    guest.status === "PENDING" && guest.total === m8 + 699 && guest.session.startsWith("cs_"),
+    "pending order recorded at the server's price",
+  );
+  await p.goto(`${base}/checkout/success?order=${guest.id}`);
+  await v('h1:has-text("doesn\'t exist")').waitFor();
+  ok(true, "a guest order can't be viewed without its Stripe session");
+
+  const paid = await deliver("checkout.session.completed", paidSession(guest));
+  ok(paid.status === 200 && orderRow(guest.id).status === "PAID", "signed webhook marks the order paid");
+  ok(
+    psql(`select "shipTo"->>'city' from "Order" where id = '${guest.id}'`) === "Dayton",
+    "shipping address from Stripe is saved",
+  );
+  ok(
+    (await deliver("checkout.session.completed", paidSession(guest), { id: paid.id })).body?.result === "duplicate",
+    "a repeated webhook is applied once",
+  );
+  await p.goto(`${base}/checkout/success?order=${guest.id}&session_id=${guest.session}`);
+  await v('[data-testid=order-heading]:has-text("Thanks")').waitFor();
+  ok(
+    (await v("[data-testid=order-number]").innerText()).includes(`Order ${guest.number} is paid`),
+    "order page shows it paid",
+  );
+  await v('[data-testid=cart-button][aria-label="Cart, empty"]').waitFor();
+  ok(true, "cart is emptied after the order");
+
+  const checkoutApi = (data, headers = { origin: base }) => p.request.post(base + "/api/checkout", { data, headers });
+  const ro = { sku: "PF-RO-SET3", quantity: 1, mode: "once" };
+  ok(
+    (await checkoutApi({ items: [ro], expectedTotalCents: 1 }, {})).status() === 403,
+    "checkout refuses cross-site requests",
+  );
+  const changed = await checkoutApi({ items: [{ ...ro, unitCents: 1 }], expectedTotalCents: 1 });
+  const roTotal = (await changed.json()).cart?.totalCents;
+  ok(changed.status() === 409 && roTotal > 1, "checkout won't charge a total the server didn't price");
+  const subTotal = (await (await checkoutApi({ items: [{ ...ro, mode: "subscribe" }], expectedTotalCents: 0 })).json())
+    .cart?.totalCents;
+  ok(
+    (await checkoutApi({ items: [{ ...ro, mode: "subscribe" }], expectedTotalCents: subTotal })).status() === 401,
+    "subscriptions need an account",
+  );
+  const short = orderRow((await (await checkoutApi({ items: [ro], expectedTotalCents: roTotal })).json()).orderId);
+  await deliver("checkout.session.completed", paidSession(short, { amount_total: short.total - 100 }));
+  ok(orderRow(short.id).needsReview === "t", "a payment that differs from the order is flagged for review");
+  const lapsed = orderRow((await (await checkoutApi({ items: [ro], expectedTotalCents: roTotal })).json()).orderId);
+  await deliver("checkout.session.expired", {
+    ...paidSession(lapsed),
+    status: "expired",
+    payment_status: "unpaid",
+  });
+  ok(orderRow(lapsed.id).status === "CANCELLED", "an expired checkout cancels its order");
 
   // ─────────── Accounts and the hub ───────────
   await p.goto(base + "/account/subscriptions");
@@ -278,6 +431,124 @@ const ok = (c, m) => {
   );
   ok(snapshot(officeSub).endsWith("|VALUE|1"), "office filter unchanged in the database");
 
+  // ── Card on file, subscription checkout and renewals ──
+  const locId = (name) =>
+    psql(
+      `select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${email}' and l.name = '${name}'`,
+    );
+  await p.goto(base + "/account/subscriptions");
+  await v('[data-testid=hub-card]:has-text("No card on file")').waitFor();
+  ok(true, "hub asks for a card");
+  await p.goto(base + "/account");
+  ok((await v("[data-testid=card-on-file]").innerText()) === "No card on file", "account shows no card yet");
+  await v('button:has-text("Add a card")').click();
+  await p.waitForURL(atStripe);
+  const userId = psql(`select id from "User" where email = '${email}'`);
+  const customer = psql(`select "stripeCustomerId" from "User" where id = '${userId}'`);
+  ok(customer.startsWith("cus_"), "Add a card opens Stripe with a customer for the account");
+  const setup = {
+    object: "checkout.session",
+    mode: "setup",
+    status: "complete",
+    payment_status: "no_payment_required",
+  };
+  const demoId = psql(`select id from "User" where email = '${demoEmail}'`);
+  await deliver("checkout.session.completed", {
+    ...setup,
+    id: "cs_test_e2e_forged",
+    customer,
+    setup_intent: "seti_e2e",
+    metadata: { userId: demoId },
+  });
+  ok(
+    psql(`select coalesce("paymentMethodId", '') from "User" where id = '${demoId}'`) === "",
+    "a card can't be put on another account",
+  );
+  await deliver("checkout.session.completed", {
+    ...setup,
+    id: "cs_test_e2e_setup",
+    customer,
+    setup_intent: "seti_e2e",
+    metadata: { userId },
+  });
+  await p.goto(base + "/account");
+  ok(
+    (await v("[data-testid=card-on-file]").innerText()).startsWith("Visa ending in 4242"),
+    "card saved from Stripe's page, last 4 digits only",
+  );
+
+  const fridge = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-RF-EDR1RXD1\''));
+  await p.goto(base + "/products/fridge-filter-edr1rxd1");
+  await v('button:has-text("Add to cart")').click();
+  await v("[data-testid=cart-line]").waitFor();
+  await v('dialog a:has-text("Checkout")').click();
+  await v("[data-testid=subscription-terms]").waitFor();
+  ok(
+    (await p.locator('label:has-text("Another address")').filter({ visible: true }).count()) === 0 &&
+      (await v("label:has(input:checked)").innerText()).includes("Home"),
+    "subscriptions ship to a saved address",
+  );
+  const subPrice = Math.round(fridge * 0.85);
+  ok((await v("[data-testid=checkout-total]").innerText()) === money(subPrice), "subscription ships free at 15% off");
+  await v('button:has-text("Pay")').click();
+  await p.waitForURL(atStripe);
+  const subOrder = { ...orderRow(lastOrder()), customer };
+  ok(subOrder.locationId === locId("Home") && subOrder.total === subPrice, "order ships to the chosen address");
+  await deliver("checkout.session.completed", paidSession(subOrder, { collected_information: null }));
+  const [fridgeSub, fridgeLabel, fridgePlan, fridgeNext] = psql(
+    `select s.id, s.label, s.plan, s."nextShipOn" from "Subscription" s join "OrderLine" ol on ol."subscriptionId" = s.id where ol."orderId" = '${subOrder.id}'`,
+  ).split("|");
+  ok(
+    fridgeLabel === "Refrigerator" && fridgePlan === "VALUE" && fridgeNext === addDays(today, 180),
+    "paying starts the subscription; the next one ships in 6 months",
+  );
+  await p.goto(`${base}/checkout/success?order=${subOrder.id}&session_id=${subOrder.session}`);
+  await v(':text("Your subscription is set up")').waitFor();
+  ok(true, "order page links the new subscription");
+
+  // Time passes: the filter is due. stripe-mock answers every charge with
+  // "requires_payment_method", so the first try reads as a decline.
+  psql(`update "Subscription" set "nextShipOn" = '${today}' where id = '${fridgeSub}'`);
+  ok(
+    (await runBilling()).status === 401 && (await runBilling("not-the-secret")).status === 401,
+    "billing run needs the cron secret",
+  );
+  ok((await runBilling(cronSecret)).status === 200, "billing run completes");
+  const renewal = orderRow(psql(`select id from "Order" where "billingKey" = 'renewal:${locId("Home")}:${today}'`));
+  ok(
+    renewal.kind === "RENEWAL" && renewal.total === subPrice && renewal.status === "PAYMENT_FAILED" && renewal.pi,
+    "renewal charged to the card on file at the plan price",
+  );
+  await runBilling(cronSecret);
+  ok(
+    psql(`select attempts from "Order" where id = '${renewal.id}'`) === "1",
+    "a declined card isn't retried the same day",
+  );
+  await p.goto(base + "/account/subscriptions");
+  await v('[data-testid=billing-failed]:has-text("didn\'t go through")').waitFor();
+  ok(true, "hub shows the failed payment");
+  await deliver("payment_intent.succeeded", {
+    id: renewal.pi,
+    object: "payment_intent",
+    status: "succeeded",
+    amount: renewal.total,
+    currency: "usd",
+    metadata: { orderId: renewal.id },
+  });
+  ok(
+    orderRow(renewal.id).status === "PAID" &&
+      psql(`select "nextShipOn" from "Subscription" where id = '${fridgeSub}'`) === addDays(today, 180),
+    "a successful charge moves the subscription to its next shipment",
+  );
+  await p.reload();
+  ok(
+    (await p.locator("[data-testid=billing-failed]").filter({ visible: true }).count()) === 0,
+    "hub clears the notice",
+  );
+  await p.goto(base + "/account/orders");
+  await v(`[data-testid=orders] :text("Subscription shipment ${renewal.number}")`).waitFor();
+  ok(true, "orders page lists shipments");
+
   // ── Industrial service ──
   await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
   ok(
@@ -301,6 +572,22 @@ const ok = (c, m) => {
   await v('[role=tab]:has-text("Diner")').click();
   await v('button:has-text("End industrial service")').waitFor();
   ok(true, "Industrial service persists after reload");
+  const service = orderRow(
+    psql(`select id from "Order" where kind = 'SERVICE' and "locationId" = '${locId("Diner")}'`),
+  );
+  ok(service.total === 14900 && service.pi, "first month of Industrial service charged when it starts");
+  await deliver("payment_intent.succeeded", {
+    id: service.pi,
+    object: "payment_intent",
+    status: "succeeded",
+    amount: service.total,
+    currency: "usd",
+    metadata: { orderId: service.id },
+  });
+  ok(
+    psql(`select "servicePaidMonths" from "Location" where id = '${locId("Diner")}'`) === "1",
+    "a paid month counts toward the contract",
+  );
 
   const sendService = (payload) =>
     p.evaluate(
@@ -310,10 +597,6 @@ const ok = (c, m) => {
         return (await fetch(url, { method: "POST", headers: h, body })).text();
       },
       { ...capturedService, body: JSON.stringify([payload]) },
-    );
-  const locId = (name) =>
-    psql(
-      `select l.id from "Location" l join "User" u on u.id = l."userId" where u.email = '${email}' and l.name = '${name}'`,
     );
   ok(
     (await sendService({ locationId: locId("Home"), on: true })).includes("for business locations"),

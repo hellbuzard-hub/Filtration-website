@@ -11,7 +11,12 @@ export const PLAN_TO_DB: Record<PlanId, Plan> = {
   best: "BEST",
   industrial: "INDUSTRIAL",
 };
-const PLAN_FROM_DB: Record<Plan, PlanId> = { VALUE: "value", GOOD: "good", BEST: "best", INDUSTRIAL: "industrial" };
+export const PLAN_FROM_DB: Record<Plan, PlanId> = {
+  VALUE: "value",
+  GOOD: "good",
+  BEST: "best",
+  INDUSTRIAL: "industrial",
+};
 
 const dateOnly = (d: Date) => isoDay(d.getTime());
 export const toDbDate = (iso: string) => new Date(`${iso}T00:00:00Z`);

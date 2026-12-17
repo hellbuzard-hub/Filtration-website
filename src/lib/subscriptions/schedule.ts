@@ -62,6 +62,25 @@ export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (iso: string, days: number) => isoDay(toDay(iso) + days * DAY_MS);
 export const daysBetween = (fromIso: string, toIso: string) => Math.round((toDay(toIso) - toDay(fromIso)) / DAY_MS);
 
+/** The same day `months` later, or that month's last day if it's shorter (Jan 31 + 1 is Feb 28). */
+export function addMonths(iso: string, months: number) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const index = y * 12 + (m - 1) + months;
+  const year = Math.floor(index / 12);
+  const month = index - year * 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return isoDay(Date.UTC(year, month, Math.min(d, lastDay)));
+}
+
+/**
+ * Where a subscription stands once a shipment goes out on `shippedOn`: the new
+ * filter goes in about a week later, when the old one is due, and the next
+ * shipment leaves one interval after this one.
+ */
+export function afterShipment(shippedOn: string, intervalDays: number) {
+  return { installedOn: addDays(shippedOn, LEAD_DAYS), nextShipOn: addDays(shippedOn, intervalDays) };
+}
+
 export function dueOn(f: SubscribedFilter) {
   return addDays(f.installedOn, f.intervalDays);
 }

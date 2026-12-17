@@ -1,6 +1,6 @@
 # PureFlow Filtration
 
-_Filters that arrive before you need them._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
+_Filters that arrive before you need them._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments run on Stripe Checkout.
 
 ## Status
 
@@ -10,8 +10,8 @@ _Filters that arrive before you need them._ One supplier for **Air** (HVAC, furn
 | 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
 | 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
 | 3    | Storefront: Find my filter, division and product pages, cart                                                                         | ✅ done |
-| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook                         | next    |
-| 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      |         |
+| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook                         | ✅ done |
+| 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      | next    |
 | 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
 | 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
 
@@ -54,7 +54,7 @@ Each variant records its main supplier; seven suppliers are seeded with their pu
   - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
   - a refrigerator model number, which we can't map to a filter yet, so its brand prefix narrows the results to that brand's filters and the page says to check the part number;
   - words, matched against names, descriptions and the equipment each filter fits.
-- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. Checkout arrives with payments in step 4.
+- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. The panel shows shipping and links to checkout.
 
 Catalog pages are prerendered at build time from the database and cached for an hour under the `catalog` tag, so `npm run build` needs a migrated, seeded database.
 
@@ -83,43 +83,78 @@ The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Sh
 
 **Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Value, and the customer can then choose Good or Best per filter. It is offered to business locations in the service area, up to 150 filters per site; larger sites are quoted. The hub's billing table shows the monthly site charge.
 
+## Payments
+
+Card details never reach this server: customers pay on Stripe Checkout, and the app keeps only the Stripe customer and payment method ids and the card's brand, last 4 digits and expiry for display.
+
+- **Checkout** (`/checkout`) shows the cart, where it ships and the total. `POST /api/checkout` prices the cart again from the database and compares it with the total the customer saw; if anything changed it returns the new cart instead of charging. It then saves a pending order and its lines and opens a Checkout session for exactly those amounts. A guest can buy one time and enters the address on Stripe's page. Subscriptions need an account and a saved location, so the filters can be scheduled there.
+- **Shipping:** free on any order with a subscription line or of $49 or more, otherwise $6.99 flat (`src/lib/cart/shipping.ts`). This is a launch proposal. **Sales tax isn't collected yet;** set up Stripe Tax or a tax service before taking real orders.
+- **The webhook** (`POST /api/webhooks/stripe`) checks Stripe's signature with `constructEvent` on the raw body and handles each event once: the event id is saved in the same transaction as its changes. A paid Checkout marks the order paid, saves the shipping address and card, and creates a subscription for each subscription line, scheduled from today at the product's rated interval. The success page (`/checkout/success`) also reads the session from Stripe, so the order shows as paid even if the webhook is late.
+- **A card on file** (`/account`, Payment) is added or replaced through Checkout in setup mode. A subscription bought at checkout saves its card for later charges.
+- **Renewals and Industrial service** are billed by `runBilling` (`src/lib/billing/`), once a day. Each location's subscriptions due on the same ship date become one renewal order, charged off session to the card on file; when it's paid, the next delivery moves forward one interval. Each Industrial service site is billed $149 a month from the day service started, one order per month. The order's unique billing key (`renewal:{location}:{date}` or `service:{location}:{month}`) and Stripe idempotency keys stop a second run from charging twice.
+- **Failed charges:** the customer sees a notice in the hub with the reason and a link to update the card. A failed order is tried again once a day up to 4 times, or at the next daily run after the customer changes the card. A charge whose outcome is unknown (a timeout, a Stripe outage) is left alone and flagged for review after a day rather than tried again.
+- **Refunds:** a full refund made in the Stripe dashboard marks the order refunded; a partial refund leaves it paid. Orders that need a person (a paid order that didn't match, a payment after a cancelled checkout, an unknown charge outcome) get `needsReview`, for the admin pages in step 5.
+- Order history is at `/account/orders`.
+
+### Payments setup
+
+1. In the Stripe dashboard (test mode until launch), copy the secret key into `STRIPE_SECRET_KEY`.
+2. Add a webhook endpoint at `https://<your-site>/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed` and `charge.refunded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. Locally, `stripe listen --forward-to localhost:3000/api/webhooks/stripe` prints one.
+3. Set `CRON_SECRET` (`openssl rand -hex 32`) and call `POST /api/billing/run` with `Authorization: Bearer <CRON_SECRET>` once a day, from the host's scheduler. `npm run billing:run` does the same from a shell.
+
+Without `STRIPE_SECRET_KEY`, the store works and checkout says payment isn't switched on yet.
+
+**Testing without keys:** the browser checks run against [stripe-mock](https://github.com/stripe/stripe-mock), which accepts the same requests as Stripe and returns fixed responses. Install it with `go install github.com/stripe/stripe-mock@v0.208.0`, run `stripe-mock -http-port 12111`, and set `STRIPE_SECRET_KEY=sk_test_mock` and `STRIPE_API_BASE=http://localhost:12111`. The e2e script sends signed webhook events itself and stands in for Stripe's payment page. `STRIPE_API_BASE` is refused with a live key.
+
 ## Folder structure
 
 ```
 prisma/
-├── schema.prisma                # users, locations, catalog, suppliers, subscriptions
+├── schema.prisma                # users, locations, catalog, suppliers, subscriptions, orders
 ├── migrations/
 ├── data/catalog.ts              # residential catalog and suppliers
 └── seed.ts                      # idempotent seed: catalog, admin, optional demo customer
 scripts/
 ├── build-service-area.mjs       # regenerates the service-area ZIP list
+├── run-billing.ts               # runs the daily billing from a shell
 └── test-e2e.mjs                 # browser and server-action checks
 src/
 ├── app/
 │   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
 │   ├── api/auth/[...nextauth]/  # Auth.js
 │   ├── api/cart/price/          # prices a cart from the database
+│   ├── api/checkout/            # opens a Stripe Checkout session
+│   ├── api/webhooks/stripe/     # Stripe events
+│   ├── api/billing/run/         # daily renewals and Industrial service billing
 │   ├── sitemap.ts, robots.ts
 │   └── (site)/                  # header, footer, mobile bottom nav
 │       ├── page.tsx             # home
 │       ├── find/                # Find my filter
 │       ├── shop/                # divisions
 │       ├── products/[slug]/     # product pages
+│       ├── checkout/            # checkout and order confirmation
 │       ├── subscriptions/sample/  # sample hub, no account needed
-│       └── account/             # sign-in, sign-up, overview, locations, hub, add a filter
+│       └── account/             # sign-in, sign-up, overview, payment, orders, locations, hub, add a filter
 ├── auth.ts, auth.config.ts, proxy.ts
 ├── components/
 │   ├── account/                 # sign-in, location and add-a-filter forms
 │   ├── brand/                   # logo, pleated cartridge graphics
 │   ├── cart/                    # cart store, provider, drawer, header button
+│   ├── checkout/                # checkout page
+│   ├── orders/                  # order details
 │   ├── product/                 # product card, option picker and buy panel
 │   ├── hub/                     # subscription hub
 │   └── layout/                  # header, footer, bottom nav, find form
 └── lib/
     ├── data/catalog.ts          # cached catalog reads and search
     ├── data/subscriptions.ts    # database to hub mapping
+    ├── data/orders.ts, data/billing.ts  # order pages and the hub's payment notice
     ├── catalog/                 # divisions, search parsing, SKU helpers
-    ├── cart/                    # cart rules and server pricing
+    ├── cart/                    # cart rules, server pricing and shipping
+    ├── checkout/                # starts a Checkout session for a priced cart
+    ├── payments/                # webhook handling, order updates, saved cards, decline messages
+    ├── billing/                 # renewal and Industrial service billing rules and runs
+    ├── stripe.ts                # Stripe client
     ├── service-area/            # hand delivery and replacement ZIP codes
     ├── subscriptions/           # scheduling rules, plans, sample data
     ├── validation/              # shared zod schemas
@@ -134,7 +169,8 @@ src/
 - `next.config.ts` sets a strict Content Security Policy (no third-party scripts, `frame-ancestors 'none'`, `object-src 'none'`, forms may post only to this site and Stripe Checkout), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and adds SRI hashes to scripts. Account, admin and checkout pages are sent with `Cache-Control: private, no-store`.
 - All input goes through zod on the server; forms also check on the client for quick feedback. Free text has control characters and angle brackets removed.
 - Every query for customer data is scoped to the signed-in user, so one customer can't read or change another's locations or filters by guessing ids. Prices always come from the database.
-- Account changes are rate limited per user.
+- Account changes are rate limited per user, and checkout per IP.
+- No card data touches the app: payment happens on Stripe Checkout, webhooks are verified with Stripe's signature, and the billing endpoint needs `CRON_SECRET`, compared in constant time.
 - Secrets come from `.env.local` only (see `.env.example`).
 
 ## Getting started
@@ -143,13 +179,13 @@ Needs Node 22 and PostgreSQL 16.
 
 ```bash
 npm ci
-cp .env.example .env.local     # set DATABASE_URL, AUTH_SECRET and the seed accounts
+cp .env.example .env.local     # set DATABASE_URL, AUTH_SECRET, CRON_SECRET and the seed accounts
 npm run db:migrate             # create the tables
 npm run db:seed                # catalog, suppliers, admin and optional demo customer
 npm run dev
 ```
 
-Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL on every push, and seeds twice to prove the seed is idempotent.
+Checks: `npm run check` runs the format check, lint, typecheck and unit tests; `npm run format` fixes formatting. Then `npm run build`, and with the app running, `npm run test:e2e` (set `BASE_URL` if it isn't on port 3123; it needs stripe-mock, see [Payments setup](#payments-setup)). CI (`.github/workflows/ci.yml`) runs all of them against the runner's PostgreSQL and stripe-mock on every push, and seeds twice to prove the seed is idempotent.
 
 `npm audit` reports a ReDoS advisory in `effect`, a dependency of the Prisma CLI. It is a development tool that never runs in the app, and the only offered fix downgrades Prisma to 6, so it is left until Prisma ships a patched release.
 

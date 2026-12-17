@@ -19,6 +19,8 @@ import {
 import { industrialServiceAvailable, INDUSTRIAL_SERVICE, PLAN_IDS, planAllowed } from "@/lib/subscriptions/plans";
 import { loadHub, PLAN_TO_DB, subscriptionSelect, toDbDate, toHubFilter } from "@/lib/data/subscriptions";
 import { idSchema, newSubscriptionSchema } from "@/lib/validation";
+import { billServiceNow } from "@/lib/billing/run";
+import { stripeConfigured } from "@/lib/stripe";
 
 // Every hub button posts here. The input is untrusted: validate its shape,
 // check the subscription belongs to the signed-in customer, then apply the same
@@ -184,14 +186,46 @@ export async function updateIndustrialService(input: unknown): Promise<ServiceAc
   }
   const next = setIndustrialService(loc, on);
   if (next === loc) return { ok: true, location: loc };
+  // The service is billed monthly to the card on file, so one has to be there first.
+  if (on) {
+    const user = await db().user.findUnique({ where: { id: session.user.id }, select: { paymentMethodId: true } });
+    if (!user?.paymentMethodId) {
+      return {
+        ok: false,
+        error: "Add a card in your account first. Industrial service is billed monthly to the card on file.",
+      };
+    }
+  }
 
+  const today = isoDay(Date.now());
   await db().$transaction([
-    db().location.update({ where: { id: loc.id }, data: { industrialService: on } }),
+    db().location.update({
+      where: { id: loc.id },
+      // Each start begins a new contract; months are counted from that day.
+      data: { industrialService: on, serviceStartedOn: on ? toDbDate(today) : null, servicePaidMonths: 0 },
+    }),
     db().subscription.updateMany({
       where: { locationId: loc.id, status: { in: ["ACTIVE", "PAUSED"] } },
       data: { plan: on ? "INDUSTRIAL" : "VALUE" },
     }),
+    // Ending the service drops any month not yet paid.
+    ...(on
+      ? []
+      : [
+          db().order.updateMany({
+            where: {
+              locationId: loc.id,
+              kind: "SERVICE",
+              OR: [{ status: "PAYMENT_FAILED" }, { status: "PENDING", attempts: 0 }],
+            },
+            data: { status: "CANCELLED" },
+          }),
+        ]),
   ]);
+  // Charge the first month now. A decline shows in the hub; the daily run retries.
+  if (on && stripeConfigured()) {
+    await billServiceNow(loc.id, today).catch((err) => console.error("[hub] first service charge failed", err));
+  }
   const [saved] = await loadHub(session.user.id, loc.id);
   return { ok: true, location: saved };
 }

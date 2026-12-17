@@ -3,6 +3,7 @@
 // the same arithmetic, so what the browser sends is never trusted.
 import { z } from "zod";
 import { PLANS } from "@/lib/subscriptions/plans";
+import { idSchema } from "@/lib/validation";
 
 export const MAX_CART_LINES = 50;
 export const MAX_LINE_QTY = 100;
@@ -36,8 +37,17 @@ export const cartRequestSchema = z.object({
 });
 export type CartItem = z.infer<typeof cartItemSchema>;
 
+export const checkoutRequestSchema = cartRequestSchema.extend({
+  /** One of the customer's saved addresses. Required for subscriptions. */
+  locationId: idSchema.optional(),
+  /** The total the customer was shown. If ours differs, they see the new total before paying. */
+  expectedTotalCents: z.number().int().min(0).max(100_000_000),
+});
+export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>;
+
 /** A cart line as priced by the server. */
 export type PricedLine = CartItem & {
+  variantId: string;
   slug: string;
   productName: string;
   variantName: string;

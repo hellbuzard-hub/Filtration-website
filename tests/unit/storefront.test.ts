@@ -136,6 +136,7 @@ test("cart: server prices replace the saved copy and unsold lines drop", () => {
         sku: "PF-RO-SET3",
         quantity: 1,
         mode: "once",
+        variantId: "cmro3stagekit0000000000000",
         slug: "ro-replacement-kit",
         productName: "RO replacement filter kit",
         variantName: "3-stage",

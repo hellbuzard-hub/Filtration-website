@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SubscriptionHub } from "@/components/hub/subscription-hub";
 import { requireUser } from "@/lib/auth-guards";
+import { loadBillingStatus } from "@/lib/data/billing";
 import { loadHub } from "@/lib/data/subscriptions";
 import { today } from "@/lib/today";
 import { updateIndustrialService, updateSubscription } from "./actions";
@@ -18,7 +19,12 @@ export default function SubscriptionsPage({ searchParams }: PageProps<"/account/
 
 async function Hub({ searchParams }: Pick<PageProps<"/account/subscriptions">, "searchParams">) {
   const session = await requireUser("/account/subscriptions");
-  const [day, locations, { location }] = await Promise.all([today(), loadHub(session.user.id), searchParams]);
+  const [day, locations, billing, { location }] = await Promise.all([
+    today(),
+    loadHub(session.user.id),
+    loadBillingStatus(session.user.id),
+    searchParams,
+  ]);
   // Only ever selects one of this customer's own locations.
   const initialId = locations.find((l) => l.id === location)?.id;
   return (
@@ -29,6 +35,7 @@ async function Hub({ searchParams }: Pick<PageProps<"/account/subscriptions">, "
       today={day}
       persist={updateSubscription}
       persistService={updateIndustrialService}
+      billing={billing}
     />
   );
 }

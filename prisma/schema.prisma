@@ -27,10 +27,20 @@ model User {
   name         String?
   passwordHash String
   role         Role     @default(CUSTOMER)
+  /// Stripe customer, created the first time the customer pays or saves a card.
+  stripeCustomerId String? @unique
+  /// The card on file, charged for subscription shipments and Industrial
+  /// service. Only Stripe's ids and display details: never card numbers.
+  paymentMethodId  String?
+  cardBrand        String?
+  cardLast4        String?  @db.VarChar(4)
+  cardExpMonth     Int?
+  cardExpYear      Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   locations Location[]
+  orders    Order[]
 }
 
 enum LocationKind {
@@ -53,11 +63,18 @@ model Location {
   /// Monthly Industrial service contract: technicians replace every filter here.
   /// Business locations inside the service area only.
   industrialService Boolean @default(false)
+  /// First day of the current Industrial service contract; monthly charges fall
+  /// on this day of each month. Null while the service is off.
+  serviceStartedOn  DateTime? @db.Date
+  /// Months of the current contract paid so far. The next charge is due on
+  /// serviceStartedOn plus this many months.
+  servicePaidMonths Int       @default(0)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   subscriptions Subscription[]
+  orders        Order[]
 
   @@index([userId])
 }
@@ -146,6 +163,7 @@ model Variant {
   product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   supplier      Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   subscriptions Subscription[]
+  orderLines    OrderLine[]
 
   @@index([productId])
   @@index([widthIn, heightIn, depthIn])
@@ -209,15 +227,117 @@ model Subscription {
   /// Null while paused or cancelled.
   nextShipOn   DateTime?          @db.Date
   status       SubscriptionStatus @default(ACTIVE)
-  /// Set in step 4 when billing moves to Stripe.
-  stripeSubscriptionItemId String? @unique
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  variant  Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  location   Location    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  variant    Variant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  orderLines OrderLine[]
 
   @@index([locationId])
   @@index([variantId])
   @@index([status, nextShipOn])
+}
+
+// ─────────────────────────── Orders and payments ───────────────────────────
+//
+// Card details never touch this database: payment pages are hosted by Stripe,
+// and only Stripe's ids are stored. Every amount here was priced on the server.
+
+enum OrderKind {
+  CHECKOUT // paid on Stripe Checkout from the cart
+  RENEWAL // a subscription shipment, charged to the card on file
+  SERVICE // a month of Industrial service, charged to the card on file
+}
+
+enum OrderStatus {
+  PENDING // waiting for payment
+  PAID
+  PAYMENT_FAILED // card on file declined or missing; retried by the billing run
+  CANCELLED // checkout abandoned or expired
+  REFUNDED
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  /// Customer-facing order number. Starts at 1001.
+  number        Int         @unique @default(autoincrement())
+  /// Null for guest checkouts.
+  userId        String?
+  /// Where the order ships. Null for guest checkouts, which use shipTo.
+  locationId    String?
+  kind          OrderKind   @default(CHECKOUT)
+  status        OrderStatus @default(PENDING)
+  email         String?
+  subtotalCents Int
+  shippingCents Int         @default(0)
+  /// Visit and installation fees, and Industrial service months.
+  serviceCents  Int         @default(0)
+  totalCents    Int
+  /// Shipping address as entered on Stripe Checkout (guest orders).
+  shipTo        Json?
+  stripeCheckoutSessionId String? @unique
+  stripePaymentIntentId   String? @unique
+  /// Renewal and service charges: one order per location and due date, so a
+  /// billing run that runs twice can't charge twice.
+  billingKey    String?     @unique
+  /// Charge attempts made against the card on file.
+  attempts      Int         @default(0)
+  /// The card used for the last attempt, so a new card is retried at once.
+  lastPaymentMethodId String?
+  /// Shown to the customer when a charge fails: "Your card was declined."
+  failureMessage String?
+  /// Set when Stripe's amount didn't match ours. Check before shipping.
+  needsReview   Boolean     @default(false)
+  paidAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  user     User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  location Location?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  lines    OrderLine[]
+
+  @@index([userId, createdAt])
+  @@index([locationId, status])
+  @@index([status, createdAt])
+}
+
+enum PurchaseMode {
+  ONCE
+  SUBSCRIBE
+}
+
+/// What was sold, copied at the time of sale so later catalog edits don't
+/// change past orders.
+model OrderLine {
+  id             String       @id @default(cuid())
+  orderId        String
+  variantId      String?
+  /// Renewal lines, and checkout lines once their subscription is created.
+  subscriptionId String?
+  sku            String
+  name           String
+  quantity       Int
+  unitCents      Int
+  mode           PurchaseMode @default(ONCE)
+  plan           Plan?
+  /// Visit and installation fees for this line (renewals on Good and Best).
+  serviceCents   Int          @default(0)
+  totalCents     Int
+
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant      Variant?      @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([variantId])
+  @@index([subscriptionId])
+}
+
+/// Stripe webhook events already handled. Stripe delivers at least once, so
+/// each event id is recorded in the same transaction as its effects.
+model StripeEvent {
+  id          String   @id // evt_...
+  type        String
+  processedAt DateTime @default(now())
 }

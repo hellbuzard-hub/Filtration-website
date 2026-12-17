@@ -12,6 +12,10 @@ const serverSchema = z.object({
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
+  /** Local testing only: send Stripe API calls to stripe-mock instead of api.stripe.com. */
+  STRIPE_API_BASE: z.string().url().optional(),
+  /** Bearer token the scheduler sends to /api/billing/run. */
+  CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters"),
   NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
 });
 

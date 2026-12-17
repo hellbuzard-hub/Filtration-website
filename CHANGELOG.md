@@ -2,6 +2,15 @@
 
 Notable changes to PureFlow Filtration, newest first. Versions follow the build steps in the [README](README.md#status).
 
+## 0.4.0: Payments
+
+- Checkout on Stripe Checkout for one-time orders and subscriptions. The server prices the cart again and refuses to charge if the total changed. Guests can buy one time; subscriptions need an account and a saved location.
+- Shipping: free with a subscription or on orders of $49 or more, otherwise $6.99.
+- A signed Stripe webhook that records each event once and marks orders paid, failed, expired or refunded, and creates the subscriptions bought at checkout.
+- A card on file, added or replaced from the account page, and an order history.
+- Daily billing for subscription renewals and monthly Industrial service, charged off session with idempotency keys, with retries and a payment notice in the hub when a charge fails. Industrial service now needs a card on file.
+- Browser checks for payments run against stripe-mock, locally and in CI.
+
 ## 0.3.0: Storefront
 
 - Shop pages for Air, Water and Industrial, with list and subscription prices.

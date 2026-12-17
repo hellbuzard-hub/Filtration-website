@@ -42,5 +42,6 @@ export async function createLocation(_prev: LocationFormState, formData: FormDat
       userId: session.user.id,
     },
   });
-  redirect(`/account/subscriptions?location=${created.id}`);
+  // Only a fixed list of return paths, never one taken from the form as is.
+  redirect(formData.get("next") === "/checkout" ? "/checkout" : `/account/subscriptions?location=${created.id}`);
 }

@@ -1,27 +1,43 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Building2, House, LogOut } from "lucide-react";
+import { Building2, CreditCard, House, LogOut } from "lucide-react";
+import { CardSetupButton } from "@/components/account/card-setup-button";
 import { requireUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { formatAddress } from "@/lib/data/subscriptions";
+import { cardSummary } from "@/lib/payments/card";
+import { cardExpiry, cardLabel } from "@/lib/payments/card-label";
+import { syncSetupSession } from "@/lib/payments/webhooks";
 import { inServiceArea, SERVICE_AREA_TEXT } from "@/lib/service-area";
+import { stripeConfigured } from "@/lib/stripe";
 import { signOutAction } from "./actions";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <Suspense fallback={<div className="h-64 animate-pulse rounded-panel bg-media-deep" />}>
-        <Account />
+        <Account searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Account() {
-  const session = await requireUser("/account");
+async function Account({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
+  const [session, { setup_session }] = await Promise.all([requireUser("/account"), searchParams]);
+  // Back from saving a card on Stripe: record it now in case the webhook is still on its way.
+  if (typeof setup_session === "string" && /^cs_[A-Za-z0-9_]{6,200}$/.test(setup_session) && stripeConfigured()) {
+    await syncSetupSession(setup_session, session.user.id).catch((err) =>
+      console.error("[account] couldn't check the card setup", err),
+    );
+  }
+  const user = await db().user.findUnique({
+    where: { id: session.user.id },
+    select: { paymentMethodId: true, cardBrand: true, cardLast4: true, cardExpMonth: true, cardExpYear: true },
+  });
+  const card = user ? cardSummary(user) : null;
   const locations = await db().location.findMany({
     where: { userId: session.user.id },
     orderBy: { createdAt: "asc" },
@@ -51,6 +67,31 @@ async function Account() {
           </button>
         </form>
       </div>
+
+      <section id="payment" aria-labelledby="payment-title" className="mt-10 scroll-mt-24">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="payment-title" className="text-lg font-semibold">
+            Payment
+          </h2>
+          <Link href="/account/orders" className="btn text-sm btn-outline">
+            Orders
+          </Link>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-panel border border-line bg-white p-5">
+          <div className="flex min-w-0 flex-1 basis-72 gap-4">
+            <CreditCard className="mt-0.5 size-5 shrink-0 text-clearwater" aria-hidden />
+            <div>
+              <p className="font-semibold" data-testid="card-on-file">
+                {card ? `${cardLabel(card)}, ${cardExpiry(card)}` : "No card on file"}
+              </p>
+              <p className="text-sm text-housing-500">
+                Subscription shipments and Industrial service are charged to this card when they&apos;re due.
+              </p>
+            </div>
+          </div>
+          <CardSetupButton label={card ? "Replace card" : "Add a card"} />
+        </div>
+      </section>
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Locations</h2>

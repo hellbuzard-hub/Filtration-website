@@ -1,0 +1,134 @@
+// Pure billing rules for subscription shipments and Industrial service. No I/O:
+// the billing run (src/lib/billing/run.ts) loads rows, asks these functions
+// what to charge, and records the result. Unit tested in tests/unit.
+
+import { deliveryCharge, INDUSTRIAL_SERVICE, type PlanId } from "@/lib/subscriptions/plans";
+import { addDays, addMonths } from "@/lib/subscriptions/schedule";
+
+/** A subscription whose shipment date has come. */
+export type DueItem = {
+  subscriptionId: string;
+  locationId: string;
+  variantId: string;
+  sku: string;
+  name: string;
+  /** yyyy-mm-dd */
+  nextShipOn: string;
+  plan: PlanId;
+  quantity: number;
+  /** Catalog price for one unit, before the plan discount. */
+  listCents: number;
+};
+
+/** One shipment: every filter at a location due on the same day. */
+export type DueShipment = { key: string; locationId: string; shipOn: string; items: DueItem[] };
+
+/** Groups due subscriptions into shipments, the same way the hub lists them. */
+export function dueShipments(items: DueItem[], today: string): DueShipment[] {
+  const groups = new Map<string, DueShipment>();
+  for (const it of items) {
+    if (it.nextShipOn > today) continue;
+    const key = renewalKey(it.locationId, it.nextShipOn);
+    const g = groups.get(key) ?? { key, locationId: it.locationId, shipOn: it.nextShipOn, items: [] };
+    g.items.push(it);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => a.shipOn.localeCompare(b.shipOn) || a.key.localeCompare(b.key));
+}
+
+/** One order per location and ship date, so running billing twice can't charge twice. */
+export const renewalKey = (locationId: string, shipOn: string) => `renewal:${locationId}:${shipOn}`;
+export const serviceKey = (locationId: string, periodStart: string) => `service:${locationId}:${periodStart}`;
+/** The period start a service order's key was made for. */
+export const periodFromServiceKey = (key: string) => key.split(":")[2] ?? "";
+
+export type DraftLine = {
+  variantId: string | null;
+  subscriptionId: string | null;
+  sku: string;
+  name: string;
+  quantity: number;
+  /** After the plan discount. */
+  unitCents: number;
+  plan: PlanId | null;
+  serviceCents: number;
+  totalCents: number;
+};
+
+export type Draft = { lines: DraftLine[]; subtotalCents: number; serviceCents: number; totalCents: number };
+
+const draft = (lines: DraftLine[]): Draft => {
+  const subtotalCents = lines.reduce((n, l) => n + l.unitCents * l.quantity, 0);
+  const serviceCents = lines.reduce((n, l) => n + l.serviceCents, 0);
+  return { lines, subtotalCents, serviceCents, totalCents: subtotalCents + serviceCents };
+};
+
+/** What a shipment costs: each filter at its plan's price, plus visit fees. Shipping is free. */
+export function renewalDraft(shipment: DueShipment): Draft {
+  return draft(
+    shipment.items.map((it) => {
+      const c = deliveryCharge(it.listCents, it.quantity, it.plan);
+      return {
+        variantId: it.variantId,
+        subscriptionId: it.subscriptionId,
+        sku: it.sku,
+        name: it.name,
+        quantity: it.quantity,
+        unitCents: c.filtersCents / it.quantity,
+        plan: it.plan,
+        serviceCents: c.serviceCents,
+        totalCents: c.totalCents,
+      };
+    }),
+  );
+}
+
+export const SERVICE_SKU = "SERVICE-INDUSTRIAL";
+
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const day = (iso: string) => monthDay.format(new Date(`${iso}T00:00:00Z`));
+
+/** One month of Industrial service starting on `periodStart`. */
+export function serviceDraft(periodStart: string): Draft {
+  const periodEnd = addDays(addMonths(periodStart, 1), -1);
+  return draft([
+    {
+      variantId: null,
+      subscriptionId: null,
+      sku: SERVICE_SKU,
+      name: `Industrial service, ${day(periodStart)} to ${day(periodEnd)}`,
+      quantity: 1,
+      unitCents: 0,
+      plan: "industrial",
+      serviceCents: INDUSTRIAL_SERVICE.monthlyCents,
+      totalCents: INDUSTRIAL_SERVICE.monthlyCents,
+    },
+  ]);
+}
+
+/** When the next month of Industrial service is charged, or null while it's off. */
+export function serviceDueOn(loc: {
+  industrialService: boolean;
+  serviceStartedOn: string | null;
+  servicePaidMonths: number;
+}) {
+  if (!loc.industrialService || !loc.serviceStartedOn) return null;
+  return addMonths(loc.serviceStartedOn, loc.servicePaidMonths);
+}
+
+/** Tries per order before we stop and wait for the customer to update their card. */
+export const MAX_ATTEMPTS = 4;
+
+/**
+ * Whether a failed charge is tried again on this run: at once with a new card,
+ * otherwise once a day up to MAX_ATTEMPTS.
+ */
+export function shouldRetry(
+  order: { attempts: number; lastAttemptOn: string; lastPaymentMethodId: string | null },
+  paymentMethodId: string | null,
+  today: string,
+) {
+  if (!paymentMethodId) return false;
+  if (paymentMethodId !== order.lastPaymentMethodId) return true;
+  return order.attempts < MAX_ATTEMPTS && order.lastAttemptOn < today;
+}
