@@ -1,7 +1,7 @@
 {
-  "name": "pureflow-filtration",
+  "name": "filtronix",
   "version": "0.3.0",
-  "description": "PureFlow Filtration storefront and filter subscription service",
+  "description": "Filtronix storefront and filter subscription service",
   "private": true,
   "scripts": {
     "postinstall": "prisma generate",
