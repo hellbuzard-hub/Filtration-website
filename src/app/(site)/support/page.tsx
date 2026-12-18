@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { z } from "zod";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { SHIPPING_TEXT } from "@/lib/cart/shipping";
 
 export const metadata: Metadata = {
@@ -31,9 +31,6 @@ const topics = [
 ] as const;
 
 export default function SupportPage() {
-  // Only a verified public contact address belongs in SUPPORT_EMAIL. Never use a login or admin fallback.
-  const inbox = z.email().safeParse(process.env.SUPPORT_EMAIL?.trim());
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-bold font-plate sm:text-4xl">Customer support</h1>
@@ -77,18 +74,16 @@ export default function SupportPage() {
           Local hand delivery and installation have separate fees. Check your plan in My filters before making changes.
         </p>
       </section>
-      {inbox.success && (
-        <section className="mt-10 max-w-2xl border-t border-line pt-8">
-          <h2 className="text-xl font-bold">Orders, returns and subscription help</h2>
-          <p className="mt-2 leading-relaxed text-housing-500">
-            Include your order number if you have one. A photo can help us identify a damaged filter. Please leave out
-            passwords, payment details and banking information.
-          </p>
-          <a href={`mailto:${inbox.data}`} className="mt-4 inline-block max-w-full font-semibold underline">
-            <span className="break-all">{inbox.data}</span>
-          </a>
-        </section>
-      )}
+      <section className="mt-10 max-w-2xl border-t border-line pt-8">
+        <h2 className="text-xl font-bold">Orders, returns and subscription help</h2>
+        <p className="mt-2 leading-relaxed text-housing-500">
+          Include your order number if you have one. A photo can help us identify a damaged filter. Please leave out
+          passwords, payment details and banking information.
+        </p>
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-4 inline-block max-w-full font-semibold underline">
+          <span className="break-all">{SUPPORT_EMAIL}</span>
+        </a>
+      </section>
     </div>
   );
 }

@@ -220,4 +220,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages, migrations
 
 ## License
 
-Proprietary. Copyright © 2026 PureFlow Filtration. All rights reserved. See [LICENSE](LICENSE).
+Proprietary. Copyright © 2026 Filtronix. All rights reserved. See [LICENSE](LICENSE).

@@ -19,9 +19,13 @@ export async function checkStore(url, request = fetch) {
     const page = await res.text();
     assert.ok(/Filtronix/i.test(page), `Missing storefront on ${path}`);
     if (path.startsWith("/shop/")) assert.ok(page.includes('href="/products/'), `No products on ${path}`);
+    if (path === "/" || path === "/support") {
+      const expected = "filtronix@proton.me";
+      const links = [...page.matchAll(/href="mailto:([^"]*)"/g)].map((match) => match[1]);
+      assert.deepEqual(links, path === "/" ? [expected] : [expected, expected], `Wrong business email on ${path}`);
+    }
     if (path === "/support") {
       assert.ok(page.includes("Customer support"), "Missing support page");
-      assert.ok(page.includes('href="mailto:'), "Set SUPPORT_EMAIL before building the preview");
     }
     if (path === "/") {
       const src = page.match(/src="(\/_next\/static\/[^"]+\.js(?:\?[^"]*)?)"/)?.[1];

@@ -12,14 +12,30 @@ function fixture(url, options) {
     return Response.redirect(new URL("/account/login", url), 307);
   }
   assert.ok(!path.startsWith("/api/"));
+  const contact = '<a href="mailto:filtronix@proton.me">filtronix@proton.me</a>';
+  const links = path === "/support" ? contact + contact : contact;
   return new Response(
-    'Filtronix Customer support <a href="mailto:a@b.co"><a href="/products/f"><script src="/_next/static/a.js">',
+    `Filtronix Customer support ${links}<a href="/products/f"><script src="/_next/static/a.js">`,
     { headers: { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } },
   );
 }
 
 test("accepts protected pages and loaded storefront assets", async () => {
   await checkStore(local, fixture);
+});
+
+test("rejects a stale business email in the footer or support section", async () => {
+  for (const path of ["/", "/support"]) {
+    await assert.rejects(
+      checkStore(local, async (url, options) => {
+        const response = fixture(url, options);
+        if (url.pathname !== path) return response;
+        const page = (await response.text()).replace("mailto:filtronix@proton.me", "mailto:old@example.com");
+        return new Response(page, { headers: response.headers });
+      }),
+      /Wrong business email/,
+    );
+  }
 });
 
 test("refuses arbitrary targets and credential-bearing URLs before making a request", async () => {

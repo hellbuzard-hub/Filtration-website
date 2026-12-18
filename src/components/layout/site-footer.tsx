@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { Logo } from "@/components/brand/logo";
 
 const COLUMNS = [
@@ -50,6 +51,9 @@ export function SiteFooter() {
             Air, water and industrial filtration for homes, kitchens and plants, delivered on the schedule your
             equipment needs.
           </p>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block max-w-full text-sm font-semibold underline">
+            <span className="break-all">{SUPPORT_EMAIL}</span>
+          </a>
         </div>
         {COLUMNS.map((c) => (
           <div key={c.title}>
