@@ -281,6 +281,37 @@ const ok = (c, m) => {
   await admin.reload();
   ok((await status("Webhook")).startsWith("Verified"), "admin sees the webhook verified");
   ok((await status("Checkout and saving cards")) === "On", "admin sees payments on");
+
+  // ── Staff schedule prototype: admin only, and it only reads ──
+  const scheduleState = () =>
+    psql(
+      `select count(*) || ':' || coalesce(md5(string_agg(id || coalesce("nextShipOn"::text, '') || status, ',' order by id)), '')` +
+        ` from "Subscription"`,
+    ) + psql(`select ':' || count(*) from "Order"`);
+  const scheduleBefore = scheduleState();
+  await admin.goto(base + "/admin/schedule");
+  await admin.locator("[data-testid=schedule-in-person]").filter({ visible: true }).first().waitFor();
+  const stopAt = (street) =>
+    admin.locator("[data-testid=schedule-stop]").filter({ visible: true }).filter({ hasText: street });
+  const stopText = async (street, id) => (await stopAt(street).locator(`[data-testid=${id}]`).innerText()).trim();
+  ok(
+    (await stopAt("1800 Industrial Way").count()) === 1 &&
+      (await stopText("1800 Industrial Way", "schedule-jobs")) === "Ship" &&
+      (await stopText("1800 Industrial Way", "schedule-area")) === "Outside the service area" &&
+      (await stopAt("1800 Industrial Way").locator("[data-testid=schedule-warnings]").count()) === 0,
+    "schedule lists the Columbus office as shipping only, with no warning",
+  );
+  ok(
+    (await stopText("41 Alder Lane", "schedule-jobs")) === "Hand delivery" &&
+      (await stopText("41 Alder Lane", "schedule-area")) === "In the service area" &&
+      (await stopText("41 Alder Lane", "schedule-charge")) === "Not charged yet",
+    "schedule lists the Kettering home as a hand delivery in the service area",
+  );
+  ok(
+    (await stopText("220 North Limestone Street", "schedule-jobs")) === "Industrial service visit",
+    "schedule lists the Springfield diner as an Industrial service visit",
+  );
+  ok(scheduleState() === scheduleBefore, "opening the schedule changes nothing in the database");
   await admin.close();
   // Checkout allows 10 tries a minute from one address; the rest of the test needs more.
   psql(`DELETE FROM "RateLimit"`);
@@ -442,6 +473,9 @@ const ok = (c, m) => {
   await p.waitForURL(atHub);
   await v('a:has-text("Add a location")').waitFor();
   ok(true, "new account starts with an empty hub");
+  await p.goto(base + "/admin/schedule");
+  await p.waitForURL((u) => u.pathname === "/account/login");
+  ok((await p.locator("[data-testid=schedule-stop]").count()) === 0, "a customer can't open the staff schedule");
 
   async function addLocation(name, line1, city, zip, kind = "HOME") {
     await p.goto(base + "/account/locations/new");
