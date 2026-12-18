@@ -9,12 +9,13 @@
  * line      — rules and borders
  */
 @theme {
-  --color-media: #f3f7f8;
+  --color-white: #ffffff;
+  --color-media: #f5f9fa;
   --color-media-deep: #e6eef0;
-  --color-housing: #0e2a33;
+  --color-housing: #163646;
   --color-housing-700: #1d3f4a;
   --color-housing-500: #4b6872;
-  --color-clearwater: #138a8a;
+  --color-clearwater: #07868a;
   --color-clearwater-600: #0f7272;
   --color-clearwater-100: #d7efee;
   --color-sediment: #b8892e;
@@ -28,7 +29,7 @@
   --radius-field: 6px;
   --radius-panel: 10px;
 
-  --shadow-lift: 0 1px 0 rgb(14 42 51 / 0.06), 0 8px 24px -12px rgb(14 42 51 / 0.25);
+  --shadow-lift: 0 1px 0 rgb(22 54 70 / 0.06), 0 8px 24px -12px rgb(22 54 70 / 0.25);
 }
 
 @layer base {
@@ -77,10 +78,10 @@
   }
 }
 @utility btn-primary {
-  background: var(--color-clearwater);
+  background: var(--color-clearwater-600);
   color: white;
   &:hover:not(:disabled) {
-    background: var(--color-clearwater-600);
+    background: var(--color-housing-700);
   }
 }
 @utility btn-ink {
@@ -101,7 +102,7 @@
 
 /* Pleat rule: a fine repeating vertical line used for dividers and fills. */
 @utility bg-pleats {
-  background-image: repeating-linear-gradient(90deg, rgb(14 42 51 / 0.07) 0 1px, transparent 1px 10px);
+  background-image: repeating-linear-gradient(90deg, rgb(22 54 70 / 0.07) 0 1px, transparent 1px 10px);
 }
 
 /* Room for the mobile bottom nav plus the iOS home indicator. */
@@ -125,7 +126,7 @@
   border: 0;
   background: white;
   color: var(--color-housing);
-  box-shadow: -12px 0 40px rgb(14 42 51 / 0.18);
+  box-shadow: -12px 0 40px rgb(22 54 70 / 0.18);
   transform: translateX(100%);
   transition:
     transform 220ms ease-out,
@@ -138,16 +139,16 @@
     }
   }
   &::backdrop {
-    background: rgb(14 42 51 / 0);
+    background: rgb(22 54 70 / 0);
     transition:
       background-color 220ms,
       overlay 220ms allow-discrete,
       display 220ms allow-discrete;
   }
   &[open]::backdrop {
-    background: rgb(14 42 51 / 0.45);
+    background: rgb(22 54 70 / 0.45);
     @starting-style {
-      background: rgb(14 42 51 / 0);
+      background: rgb(22 54 70 / 0);
     }
   }
 }
@@ -159,5 +160,34 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* The original wordmark includes a generous print margin. */
+.filtronix-logo {
+  display: block;
+  flex-shrink: 0;
+  width: 154px;
+  height: 44px;
+  background: url("/filtronix.webp") center / 113% auto no-repeat;
+  border-radius: 4px;
+}
+
+.filtronix-tagline {
+  font-size: clamp(1.625rem, 8.65vw, 3.125rem);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.filtronix-tagline span {
+  display: block;
+  color: var(--color-clearwater-600);
+}
+
+@media (width >= 64rem) {
+  .filtronix-tagline {
+    font-size: clamp(3rem, 5vw, 3.875rem);
   }
 }

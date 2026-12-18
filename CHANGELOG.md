@@ -4,6 +4,7 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 
 ## Unreleased
 
+- Apply the Filtronix logo, colors and tagline and clarify online and in-person service.
 - Use filtronix@proton.me for customer support and the storefront footer.
 - Rename the storefront and customer order descriptions to Filtronix.
 

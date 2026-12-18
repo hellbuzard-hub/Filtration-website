@@ -8,15 +8,15 @@ const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-
 export const metadata: Metadata = {
   metadataBase: new URL(env("NEXT_PUBLIC_SITE_URL")),
   title: {
-    default: "Filtronix | Filters that arrive before you need them",
-    template: "%s · Filtronix",
+    default: "Filtronix | The right filter. At the right time. Without hassle.",
+    template: "%s | Filtronix",
   },
   description:
-    "One supplier for air, water and industrial filters: homes, restaurants and plants. Sold online, on subscription, and delivered and replaced by hand around Dayton and Springfield, Ohio.",
+    "Shop Filtronix air, water and industrial filters online and in person. Ask about local delivery and installation near Dayton and Springfield, Ohio.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e2a33",
+  themeColor: "#163646",
   viewportFit: "cover",
 };
 
