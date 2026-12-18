@@ -70,9 +70,8 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
       return late > 0 ? `Skipped. ${next}, ${late} days after this filter is due.` : `Skipped. ${next}.`;
     }
     case "shipNow":
-      return after.plan === "value"
-        ? "Shipping today. You'll get tracking by email."
-        : "Requested for today. We'll text you a time window within the hour.";
+      // Only what the site does: the filter is now due. No tracking email or text message is sent yet.
+      return `Requested. Your ${NEXT_LABEL[after.plan].toLowerCase()} is now due today.`;
     case "setInterval":
       return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
