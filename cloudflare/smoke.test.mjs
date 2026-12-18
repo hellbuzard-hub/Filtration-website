@@ -13,7 +13,7 @@ function fixture(url, options) {
   }
   assert.ok(!path.startsWith("/api/"));
   return new Response(
-    'PureFlow Customer support <a href="mailto:a@b.co"><a href="/products/f"><script src="/_next/static/a.js">',
+    'Filtronix Customer support <a href="mailto:a@b.co"><a href="/products/f"><script src="/_next/static/a.js">',
     { headers: { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } },
   );
 }

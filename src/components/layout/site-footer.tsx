@@ -67,7 +67,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-line">
-        <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-housing-500 sm:px-6">© {2026} PureFlow Filtration</p>
+        <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-housing-500 sm:px-6">© {2026} Filtronix</p>
       </div>
     </footer>
   );

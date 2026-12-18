@@ -5,7 +5,7 @@ import { SHIPPING_TEXT } from "@/lib/cart/shipping";
 
 export const metadata: Metadata = {
   title: "Customer support",
-  description: "Find a replacement filter, check an order, or manage upcoming PureFlow deliveries.",
+  description: "Find a replacement filter, check an order, or manage upcoming Filtronix deliveries.",
 };
 
 const topics = [

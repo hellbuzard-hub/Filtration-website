@@ -219,7 +219,7 @@ async function seedDemoLocations(userId: string) {
 async function main() {
   const supplierIds = await seedSuppliers();
   await seedCatalog(supplierIds);
-  await seedUser("SEED_ADMIN", "ADMIN", "PureFlow admin");
+  await seedUser("SEED_ADMIN", "ADMIN", "Filtronix admin");
   const demo = await seedUser("SEED_DEMO", "CUSTOMER", "Demo customer");
   if (demo) await seedDemoLocations(demo.id);
 }

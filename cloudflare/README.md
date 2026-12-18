@@ -1,4 +1,4 @@
-# PureFlow on Cloudflare Workers
+# Filtronix on Cloudflare Workers
 
 The root Wrangler configuration targets **pureflow-filtration-staging**. Public URLs are disabled. It has no production route and no scheduled trigger. Leave the existing store in place until the new deployment passes the checks below.
 

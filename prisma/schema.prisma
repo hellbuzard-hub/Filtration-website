@@ -1,4 +1,4 @@
-// PureFlow Filtration: database schema
+// Filtronix: database schema
 //
 // Money is integer cents everywhere. Prices are never taken from the client:
 // checkout and subscription billing re-read Variant.priceCents from this table.

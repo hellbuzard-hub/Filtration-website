@@ -27,7 +27,7 @@ export function stripe(): Stripe {
   const created = new Stripe(key, {
     maxNetworkRetries: 2,
     timeout: 20_000,
-    appInfo: { name: "PureFlow Filtration" },
+    appInfo: { name: "Filtronix" },
     ...(url && {
       host: url.hostname,
       port: url.port || (url.protocol === "http:" ? 80 : 443),
