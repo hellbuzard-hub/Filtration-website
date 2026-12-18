@@ -12,14 +12,27 @@ function fixture(url, options) {
     return Response.redirect(new URL("/account/login", url), 307);
   }
   assert.ok(!path.startsWith("/api/"));
-  return new Response(
-    'PureFlow Customer support <a href="mailto:a@b.co"><a href="/products/f"><script src="/_next/static/a.js">',
-    { headers: { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } },
-  );
+  const contact = '<a href="mailto:filtronix@proton.me">filtronix@proton.me</a>';
+  const links = path === "/support" ? contact + contact : contact;
+  const html = `Filtronix Customer support ${links}<a href="/products/f"><script src="/_next/static/a.js">`;
+  const headers = { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" };
+  return new Response(html, { headers });
 }
 
 test("accepts protected pages and loaded storefront assets", async () => {
   await checkStore(local, fixture);
+});
+
+test("rejects a stale business email in the footer or support section", async () => {
+  for (const path of ["/", "/support"]) {
+    const stale = async (url, options) => {
+      const response = fixture(url, options);
+      if (url.pathname !== path) return response;
+      const page = (await response.text()).replace("mailto:filtronix@proton.me", "mailto:old@example.com");
+      return new Response(page, { headers: response.headers });
+    };
+    await assert.rejects(checkStore(local, stale), /Wrong business email/);
+  }
 });
 
 test("refuses arbitrary targets and credential-bearing URLs before making a request", async () => {

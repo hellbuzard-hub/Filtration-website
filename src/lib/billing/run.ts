@@ -383,7 +383,7 @@ async function charge(
         payment_method: payer.paymentMethodId,
         off_session: true,
         confirm: true,
-        description: `PureFlow order ${order.number}`,
+        description: `Filtronix order ${order.number}`,
         // The attempt number lets a webhook that beats the save below prove it's this attempt's payment.
         metadata: { orderId: order.id, kind: job.kind.toLowerCase(), attempt: String(attempt) },
       },

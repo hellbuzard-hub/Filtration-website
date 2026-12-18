@@ -1,4 +1,4 @@
-# PureFlow on Cloudflare Workers
+# Filtronix on Cloudflare Workers
 
 The root Wrangler configuration targets **pureflow-filtration-staging**. Public URLs are disabled. It has no production route and no scheduled trigger. Leave the existing store in place until the new deployment passes the checks below.
 
@@ -6,7 +6,7 @@ The root Wrangler configuration targets **pureflow-filtration-staging**. Public 
 
 1. Use Node 22 and the branch with the OpenNext adapter and Wrangler in its lockfile. Run `npm ci`. Keep the normal Next.js build available for regression tests.
 2. Use a disposable PostgreSQL database with no customer records. Check the target before running `npm run db:deploy` and `npm run db:seed`. Never run the Vercel production build script against a staging database.
-3. Set `NEXT_PUBLIC_SITE_URL` to the preview origin and `SUPPORT_EMAIL` to the confirmed customer inbox **before building**. The catalog and support pages can be generated during the build. Keep the URL consistent at runtime.
+3. Set `NEXT_PUBLIC_SITE_URL` to the preview origin before building and keep the URL consistent at runtime. All builds use `filtronix@proton.me` from `src/lib/contact.ts`. Remove stale `SUPPORT_EMAIL` overrides.
 4. Use a unique staging `AUTH_SECRET` and a separate database connection. Put local runtime secrets in ignored `.dev.vars` and deployed runtime secrets in the staging Worker's encrypted secret settings. Keep production values, local files, seed credentials and Stripe keys out of source control and build output.
 5. Keep `PUREFLOW_ENV=staging` on the Worker and leave both Stripe secrets absent for the first pass. Use isolated sandbox credentials only after the payment safeguards are included. Keep `ALLOW_SANDBOX_BILLING` unset and the scheduler disabled. The Stripe webhook path is `/api/webhooks/stripe`. Use a dedicated sandbox endpoint and signing secret for this deployment.
 

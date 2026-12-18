@@ -7,7 +7,7 @@ export async function checkStore(url, request = fetch) {
   const local = base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
   const staging =
     base.protocol === "https:" && /^pureflow-filtration-staging\.[a-z0-9-]+\.workers\.dev$/.test(base.host);
-  assert.ok(local || staging, "Use a local preview or the PureFlow staging Worker");
+  assert.ok(local || staging, "Use a local preview or the Filtronix staging Worker");
   assert.equal(base.href, base.origin + "/", "Provide the origin only, without credentials, path or query");
 
   const get = (path) => request(new URL(path, base), { redirect: "manual", signal: AbortSignal.timeout(30000) });
@@ -17,11 +17,15 @@ export async function checkStore(url, request = fetch) {
     assert.match(res.headers.get("content-type") ?? "", /text\/html/i, path);
     assert.ok(res.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), `Missing CSP on ${path}`);
     const page = await res.text();
-    assert.ok(/PureFlow/i.test(page), `Missing storefront on ${path}`);
+    assert.ok(/Filtronix/i.test(page), `Missing storefront on ${path}`);
     if (path.startsWith("/shop/")) assert.ok(page.includes('href="/products/'), `No products on ${path}`);
+    if (path === "/" || path === "/support") {
+      const expected = "filtronix@proton.me";
+      const links = [...page.matchAll(/href="mailto:([^"]*)"/g)].map((match) => match[1]);
+      assert.deepEqual(links, path === "/" ? [expected] : [expected, expected], `Wrong business email on ${path}`);
+    }
     if (path === "/support") {
       assert.ok(page.includes("Customer support"), "Missing support page");
-      assert.ok(page.includes('href="mailto:'), "Set SUPPORT_EMAIL before building the preview");
     }
     if (path === "/") {
       const src = page.match(/src="(\/_next\/static\/[^"]+\.js(?:\?[^"]*)?)"/)?.[1];

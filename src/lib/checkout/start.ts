@@ -136,7 +136,7 @@ export async function startCheckout(
         // Subscriptions keep the card for later shipments, so only cards are offered.
         ...(hasSubscription ? { allowed_payment_method_types: ["card"] } : {}),
         payment_intent_data: {
-          description: `PureFlow order ${order.number}`,
+          description: `Filtronix order ${order.number}`,
           metadata: { orderId: order.id },
           ...(hasSubscription ? { setup_future_usage: "off_session" as const } : {}),
           ...(location && {

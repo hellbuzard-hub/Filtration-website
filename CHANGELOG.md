@@ -1,8 +1,11 @@
 # Changelog
 
-Notable changes to PureFlow Filtration, newest first. Versions follow the build steps in the [README](README.md#status).
+Notable changes to Filtronix, newest first. Versions follow the build steps in the [README](README.md#status).
 
 ## Unreleased
+
+- Use filtronix@proton.me for customer support and the storefront footer.
+- Rename the storefront and customer order descriptions to Filtronix.
 
 - Payments stay off until both Stripe secrets are set, Stripe accepts the key in the expected mode, and a signed webhook test event sent from the new admin page (`/admin/payments`) has arrived. Checkout, saving a card and the billing run share this check.
 - Sandbox and live payments are kept apart: orders, subscriptions, Industrial sites and saved cards record their Stripe mode, and events or charges from the other mode are ignored. Sandbox keys are refused on a database with live payments, and sandbox billing never runs on the production deployment or without `ALLOW_SANDBOX_BILLING=true`.

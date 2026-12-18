@@ -43,7 +43,7 @@ export const PLANS: readonly Plan[] = [
     id: "good",
     name: "Good",
     method: "Hand delivered",
-    summary: "A PureFlow driver brings it to your door on a set day and takes the old filter away for recycling.",
+    summary: "A Filtronix driver brings it to your door on a set day and takes the old filter away for recycling.",
     includes: ["Everything in Value", "Hand delivery on a day you choose", "Old filters taken for recycling"],
     discount: 0.15,
     visitFeeCents: 599,
