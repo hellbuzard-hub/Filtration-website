@@ -36,6 +36,7 @@ const COLUMNS = [
       ["Find my filter", "/find"],
       ["How subscriptions work", "/#subscriptions"],
       ["Plans", "/#plans"],
+      ["Customer support", "/support"],
     ],
   },
 ] as const;
@@ -46,9 +47,9 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
         <div className="max-w-xs">
           <Logo />
-          <p className="mt-4 text-sm leading-6 text-housing-500">
-            Air, water and industrial filtration for homes, kitchens and plants, delivered on the schedule your
-            equipment needs.
+          <p className="mt-4 text-sm font-semibold">Quality without compromise.</p>
+          <p className="mt-2 text-sm leading-6 text-housing-500">
+            The right filter. At the right time. Without hassle.
           </p>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block max-w-full text-sm font-semibold underline">
             <span className="break-all">{SUPPORT_EMAIL}</span>

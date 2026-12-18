@@ -27,7 +27,7 @@ export function PleatCartridge({
       <defs>
         <linearGradient id="pf-cap" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#1d3f4a" />
-          <stop offset="1" stopColor="#0e2a33" />
+          <stop offset="1" stopColor="#163646" />
         </linearGradient>
       </defs>
       <rect x="4" y="18" width={w - 8} height="184" rx="14" fill="#ffffff" stroke="#c9d6da" strokeWidth="2" />
@@ -43,7 +43,7 @@ export function PleatCartridge({
             fill="none"
             strokeWidth="3"
             strokeLinejoin="round"
-            stroke={isLoaded ? "#b8892e" : "#3fbcb6"}
+            stroke={isLoaded ? "#b8892e" : "#07868a"}
             className={animate && isLoaded ? "pleat-load" : undefined}
             style={animate && isLoaded ? { animationDelay: `${300 + i * 70}ms` } : undefined}
           />
@@ -51,7 +51,7 @@ export function PleatCartridge({
       })}
       <style>{`
         .pleat-load { animation: pleat-load 500ms ease-out both; }
-        @keyframes pleat-load { from { stroke: #3fbcb6; } to { stroke: #b8892e; } }
+        @keyframes pleat-load { from { stroke: #07868a; } to { stroke: #b8892e; } }
       `}</style>
     </svg>
   );

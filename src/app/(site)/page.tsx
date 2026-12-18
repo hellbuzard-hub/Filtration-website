@@ -65,7 +65,7 @@ const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
 };
 
 const CAPABILITIES: { spec: string; value: string }[] = [
-  { spec: "Online sales", value: "Order any filter here, one time or on a subscription" },
+  { spec: "Sales", value: "Online and in person, with one-time purchases and replacement subscriptions" },
   { spec: "Local delivery", value: "Hand delivery and replacement within 25 miles of Dayton or Springfield, Ohio" },
   { spec: "Subscriptions", value: "Per filter, per site: Value, Good, Best and Industrial service" },
   { spec: "Wholesale distribution", value: "Trade accounts for contractors, facilities and resellers. Opening soon" },
@@ -88,8 +88,8 @@ const STEPS = [
     body: "Starting from the manufacturer's rating. Change it any time if your water or air is harder on filters.",
   },
   {
-    title: "Filters arrive a week early",
-    body: "So the new one is on the shelf before the old one is spent. We email three days before each shipment.",
+    title: "Check your next delivery",
+    body: "Check the next due date in My filters. You can adjust it when your needs change.",
   },
   {
     title: "Skip, move, pause or change plan",
@@ -103,12 +103,12 @@ export default function HomePage() {
       <section className="border-b border-line">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
           <div>
-            <h1 className="max-w-[18ch] text-4xl leading-[1.05] font-bold font-plate sm:text-5xl lg:text-6xl">
-              Filters that arrive before you need them.
+            <h1 className="filtronix-tagline">
+              The right filter. <span>At the right time.</span> Without hassle.
             </h1>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-housing-700">
-              Air, water and industrial filters for homes, kitchens and plants, matched to your equipment and sent on
-              your schedule. Shipped anywhere, or delivered and replaced by hand around Dayton and Springfield.
+              Shop air, water and industrial filters online and in person. We ship filters and offer local delivery and
+              installation near Dayton and Springfield, Ohio.
             </p>
             <div className="mt-8 max-w-xl">
               <FindForm />

@@ -4,6 +4,7 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 
 ## Unreleased
 
+- Apply the Filtronix logo, colors and tagline and clarify online and in-person service. Add /support.
 - Rename the storefront to Filtronix and add filtronix@proton.me to the footer.
 
 ## 0.3.0: Storefront
