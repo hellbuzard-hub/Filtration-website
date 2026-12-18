@@ -1,6 +1,10 @@
 # Changelog
 
-Notable changes to PureFlow Filtration, newest first. Versions follow the build steps in the [README](README.md#status).
+Notable changes to Filtronix, newest first. Versions follow the build steps in the [README](README.md#status).
+
+## Unreleased
+
+- Rename the storefront to Filtronix and add filtronix@proton.me to the footer.
 
 ## 0.3.0: Storefront
 

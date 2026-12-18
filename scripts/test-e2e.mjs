@@ -39,6 +39,10 @@ const ok = (c, m) => {
   const cards = () => p.locator("[data-testid=product-card]").filter({ visible: true });
 
   await p.goto(base + "/shop/water");
+  ok((await p.title()).includes("Filtronix"), "Filtronix page title");
+  const contact = p.locator('footer a[href^="mailto:"]');
+  ok((await contact.getAttribute("href")) === "mailto:filtronix@proton.me", "Filtronix contact link");
+  ok((await contact.innerText()) === "filtronix@proton.me", "Filtronix contact address");
   await v("#fridge-title").waitFor();
   ok(
     (await p.locator("#fridge [data-testid=product-card]").count()) >= 20,

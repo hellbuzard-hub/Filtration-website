@@ -349,7 +349,7 @@ export function SubscriptionHub({
             </h2>
             <p className="mt-2 text-housing-500">
               Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
-              stored by PureFlow.
+              stored by Filtronix.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">

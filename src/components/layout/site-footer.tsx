@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { Logo } from "@/components/brand/logo";
 
 const COLUMNS = [
@@ -49,6 +50,9 @@ export function SiteFooter() {
             Air, water and industrial filtration for homes, kitchens and plants, delivered on the schedule your
             equipment needs.
           </p>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block max-w-full text-sm font-semibold underline">
+            <span className="break-all">{SUPPORT_EMAIL}</span>
+          </a>
         </div>
         {COLUMNS.map((c) => (
           <div key={c.title}>
@@ -66,7 +70,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-line">
-        <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-housing-500 sm:px-6">© {2026} PureFlow Filtration</p>
+        <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-housing-500 sm:px-6">© {2026} Filtronix</p>
       </div>
     </footer>
   );

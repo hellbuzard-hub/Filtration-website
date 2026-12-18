@@ -1,4 +1,4 @@
-# PureFlow Filtration
+# Filtronix
 
 _Filters that arrive before you need them._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
 
@@ -159,4 +159,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages, migrations
 
 ## License
 
-Proprietary. Copyright © 2026 PureFlow Filtration. All rights reserved. See [LICENSE](LICENSE).
+Proprietary. Copyright © 2026 Filtronix. All rights reserved. See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Residential filter sizes, suppliers and pricing
 
-Research for PureFlow's residential launch (December 2026). Prices are snapshots from public listings and change often; they are benchmarks for setting our prices, not quotes. Wholesale terms are only what suppliers publish, so every supplier still needs a direct quote. Sources are listed at the end.
+Research for Filtronix's residential launch (December 2026). Prices are snapshots from public listings and change often; they are benchmarks for setting our prices, not quotes. Wholesale terms are only what suppliers publish, so every supplier still needs a direct quote. Sources are listed at the end.
 
 ## 1. Sizes to carry
 
@@ -79,7 +79,7 @@ Housings come in four standard formats. A cartridge fits only its own format.
 | Air filters                                     | Glasfloss, Koch, AAF Flanders through distributors such as Airrite Supply                                             | Large US makers sold through distribution                                                                                                                                                   | Industrial step later; not needed for residential                                                     |
 | Water (fridge, RO, under-sink, pitcher, shower) | **Waterdrop**                                                                                                         | Drop-ship program with no minimum order, shipping covered, about 50% off their retail. Distributor program: $10,000 first order, $20,000 after, needs a registered business and warehousing | **Primary.** Start on drop-ship, then move to the distributor program once volume justifies stocking. |
 | Fridge filters                                  | **US Water Filter Store** (Pico Rivera, CA)                                                                           | Bulk pricing on request; states NSF/ANSI 42 and 53 certification by IAPMO                                                                                                                   | US second source                                                                                      |
-| Fridge filters, private label                   | **BestPureFilters**                                                                                                   | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372                                                                                   | Later, for a PureFlow-branded line. Factory overseas.                                                 |
+| Fridge filters, private label                   | **BestPureFilters**                                                                                                   | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372                                                                                   | Later, for a Filtronix-branded line. Factory overseas.                                                |
 | Cartridges and RO membranes                     | **Pentek (Pentair)** through distributors such as H2O Distributors and Fresh Water Systems; **Watts** through dealers | Retail listings only; dealer terms by negotiation                                                                                                                                           | Name-brand cartridges and membranes for the whole-house and RO lines                                  |
 | Air purifier filters                            | No wholesale source found yet                                                                                         | Retail listings only                                                                                                                                                                        | Gap: needs another search or a Waterdrop-style drop-ship partner                                      |
 
@@ -99,7 +99,7 @@ Housings come in four standard formats. A cartridge fits only its own format.
 | Shower cartridges                                    | compatible 2-pack about $21.99                                                                                   |
 | Air purifier sets                                    | Levoit Core 300 compatible 2-pack about $24; Coway AP-1512HH 2-pack $24.99 to $27.99; Winix 115115 4-pack $24.99 |
 
-## 4. Proposed PureFlow prices
+## 4. Proposed Filtronix prices
 
 Subscription price is 15% off the one-time price (the hub already uses this). Air filters are priced per filter and ship in packs matched to the schedule (for example 2 per quarter, or 4 per half-year).
 
