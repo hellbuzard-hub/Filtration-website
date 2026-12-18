@@ -14,10 +14,9 @@ function fixture(url, options) {
   assert.ok(!path.startsWith("/api/"));
   const contact = '<a href="mailto:filtronix@proton.me">filtronix@proton.me</a>';
   const links = path === "/support" ? contact + contact : contact;
-  return new Response(
-    `Filtronix Customer support ${links}<a href="/products/f"><script src="/_next/static/a.js">`,
-    { headers: { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } },
-  );
+  const html = `Filtronix Customer support ${links}<a href="/products/f"><script src="/_next/static/a.js">`;
+  const headers = { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" };
+  return new Response(html, { headers });
 }
 
 test("accepts protected pages and loaded storefront assets", async () => {
@@ -26,15 +25,13 @@ test("accepts protected pages and loaded storefront assets", async () => {
 
 test("rejects a stale business email in the footer or support section", async () => {
   for (const path of ["/", "/support"]) {
-    await assert.rejects(
-      checkStore(local, async (url, options) => {
-        const response = fixture(url, options);
-        if (url.pathname !== path) return response;
-        const page = (await response.text()).replace("mailto:filtronix@proton.me", "mailto:old@example.com");
-        return new Response(page, { headers: response.headers });
-      }),
-      /Wrong business email/,
-    );
+    const stale = async (url, options) => {
+      const response = fixture(url, options);
+      if (url.pathname !== path) return response;
+      const page = (await response.text()).replace("mailto:filtronix@proton.me", "mailto:old@example.com");
+      return new Response(page, { headers: response.headers });
+    };
+    await assert.rejects(checkStore(local, stale), /Wrong business email/);
   }
 });
 
