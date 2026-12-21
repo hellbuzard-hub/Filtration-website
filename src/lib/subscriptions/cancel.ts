@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { withoutSubscription } from "@/lib/billing/rules";
+import { PLAN_FROM_DB } from "@/lib/data/subscriptions";
 
 export type CancelOutcome =
   { ok: true; label: string } | { ok: false; reason: "not_found" | "not_this_filter" | "already_cancelled" };
@@ -46,19 +47,30 @@ export async function cancelFilter(userId: string, id: string, label: string): P
           status: true,
           attempts: true,
           shippingCents: true,
-          lines: { select: { subscriptionId: true, unitCents: true, quantity: true, serviceCents: true } },
+          lines: { select: { subscriptionId: true, unitCents: true, quantity: true, plan: true, serviceCents: true } },
         },
       });
       for (const order of unpaid) {
         const where = { id: order.id, status: order.status, attempts: order.attempts };
-        const left = withoutSubscription(order.lines, id, order.shippingCents);
+        const lines = order.lines.map((l) => ({ ...l, plan: l.plan && PLAN_FROM_DB[l.plan] }));
+        const left = withoutSubscription(lines, id, order.shippingCents);
         if (!left) {
           await tx.order.updateMany({ where, data: { status: "CANCELLED" } });
           continue;
         }
         const { subtotalCents, serviceCents, totalCents } = left;
         const repriced = await tx.order.updateMany({ where, data: { subtotalCents, serviceCents, totalCents } });
-        if (repriced.count) await tx.orderLine.deleteMany({ where: { orderId: order.id, subscriptionId: id } });
+        if (!repriced.count) continue;
+        await tx.orderLine.deleteMany({ where: { orderId: order.id, subscriptionId: id } });
+        // The visit's fees may have been on that line: save the ones that moved to the lines left.
+        const saved = new Map(order.lines.map((l) => [l.subscriptionId, l.serviceCents]));
+        for (const l of left.lines) {
+          if (l.serviceCents === saved.get(l.subscriptionId)) continue;
+          await tx.orderLine.updateMany({
+            where: { orderId: order.id, subscriptionId: l.subscriptionId },
+            data: { serviceCents: l.serviceCents, totalCents: l.totalCents },
+          });
+        }
       }
 
       // Terminal: nothing reactivates a cancelled filter, and it has no next shipment.

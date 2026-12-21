@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveryCharge, PLANS, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
+import { deliveryCharge, PLANS, isPlanId, planAllowed, visitCharge } from "@/lib/subscriptions/plans";
 import { inServiceArea } from "@/lib/service-area";
 import {
   addDays,
@@ -34,6 +34,16 @@ test("Best charges a visit fee, plus installation above four filters", () => {
   assert.equal(one.serviceCents, 1999);
   assert.equal(deliveryCharge(1099, 4, "best").serviceCents, 1999);
   assert.equal(deliveryCharge(1099, 48, "best").serviceCents, 1999 + 44 * 250);
+});
+
+test("a visit costs each filter's price plus one visit fee", () => {
+  const furnace = { unitPriceCents: 1099, quantity: 1, plan: "best" as const };
+  assert.deepEqual(visitCharge([furnace]), deliveryCharge(1099, 1, "best"));
+  assert.deepEqual(visitCharge([furnace, furnace]), {
+    filtersCents: 879 * 2,
+    serviceCents: 1999,
+    totalCents: 879 * 2 + 1999,
+  });
 });
 
 test("setPlan switches plan and rejects unknown plans", () => {

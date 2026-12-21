@@ -7,6 +7,7 @@ import {
   defaultShipOn,
   dueOn,
   lifeUsed,
+  shipmentsWithin,
   status,
   upcomingShipments,
   type SubscribedFilter,
@@ -83,6 +84,29 @@ test("upcoming shipments group by date and location, soonest first, excluding pa
     [
       [addDays(TODAY, 5), 1],
       [addDays(TODAY, 73), 2],
+    ],
+  );
+});
+
+test("shipments within a window repeat each filter at its interval and keep shared dates together", () => {
+  const monthly = { ...base, id: "monthly", intervalDays: 30, nextShipOn: addDays(TODAY, 10) };
+  const yearly = { ...base, id: "yearly", intervalDays: 365, nextShipOn: addDays(TODAY, 40) };
+  const lastDay = { ...base, id: "last day", nextShipOn: addDays(TODAY, 90) };
+  const tooLate = { ...base, id: "too late", nextShipOn: addDays(TODAY, 91) };
+  const paused = { ...base, id: "paused", paused: true, nextShipOn: null };
+  const filters = [monthly, yearly, lastDay, tooLate, paused];
+  const out = shipmentsWithin(
+    [{ id: "home", name: "Home", address: "", kind: "home", handService: false, filters }],
+    TODAY,
+    90,
+  );
+  assert.deepEqual(
+    out.map((s) => [s.date, s.items.map((i) => i.filter.id)]),
+    [
+      [addDays(TODAY, 10), ["monthly"]],
+      [addDays(TODAY, 40), ["monthly", "yearly"]],
+      [addDays(TODAY, 70), ["monthly"]],
+      [addDays(TODAY, 90), ["last day"]],
     ],
   );
 });

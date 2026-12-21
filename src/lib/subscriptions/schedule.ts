@@ -157,15 +157,33 @@ export function applyAction(
 export type Shipment = { date: string; locationId: string; items: { filter: SubscribedFilter }[] };
 
 /** Upcoming shipments, one per location and date, soonest first. */
-export function upcomingShipments(locations: Location[]): Shipment[] {
+export const upcomingShipments = (locations: Location[]) => groupShipments(locations, (nextShipOn) => [nextShipOn]);
+
+/** Every shipment up to `days` from today, so a monthly filter is in about three of them over 90 days. */
+export function shipmentsWithin(locations: Location[], today: string, days: number) {
+  const lastDay = addDays(today, days);
+  return groupShipments(locations, (nextShipOn, intervalDays) => {
+    const dates: string[] = [];
+    for (let date = nextShipOn; date <= lastDay; date = addDays(date, intervalDays)) dates.push(date);
+    return dates;
+  });
+}
+
+/** Puts every filter due at a location on the same day in one shipment, soonest first. */
+function groupShipments(
+  locations: Location[],
+  datesFor: (nextShipOn: string, intervalDays: number) => string[],
+): Shipment[] {
   const map = new Map<string, Shipment>();
   for (const loc of locations) {
     for (const f of loc.filters) {
       if (f.paused || !f.nextShipOn) continue;
-      const key = `${f.nextShipOn}|${loc.id}`;
-      const s = map.get(key) ?? { date: f.nextShipOn, locationId: loc.id, items: [] };
-      s.items.push({ filter: f });
-      map.set(key, s);
+      for (const date of datesFor(f.nextShipOn, f.intervalDays)) {
+        const key = `${date}|${loc.id}`;
+        const s = map.get(key) ?? { date, locationId: loc.id, items: [] };
+        s.items.push({ filter: f });
+        map.set(key, s);
+      }
     }
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || a.locationId.localeCompare(b.locationId));

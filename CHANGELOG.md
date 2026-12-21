@@ -8,6 +8,7 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 - Use filtronix@proton.me for customer support and the storefront footer.
 - Rename the storefront and customer order descriptions to Filtronix.
 
+- Charge the Good and Best visit fee once per visit, not once per subscription. Filters due at the same location on the same day share one fee, and the four filters Best's fee covers are counted across the visit. Renewals, shipments repriced after a cancellation, and the hub's totals all follow it.
 - Payments stay off until both Stripe secrets are set, Stripe accepts the key in the expected mode, and a signed webhook test event sent from the new admin page (`/admin/payments`) has arrived. Checkout, saving a card and the billing run share this check.
 - Sandbox and live payments are kept apart: orders, subscriptions, Industrial sites and saved cards record their Stripe mode, and events or charges from the other mode are ignored. Sandbox keys are refused on a database with live payments, and sandbox billing never runs on the production deployment or without `ALLOW_SANDBOX_BILLING=true`.
 - A payment that doesn't match its order, or that arrives after the checkout was cancelled, is kept but held for review: nothing ships, no subscription starts, the card isn't changed and renewals don't move forward. The success page and order history say so.

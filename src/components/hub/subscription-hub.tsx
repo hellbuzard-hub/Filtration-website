@@ -15,10 +15,12 @@ import {
   lifeUsed,
   MAX_QUANTITY,
   setIndustrialService,
+  shipmentsWithin,
   status,
   upcomingShipments,
   type HubAction,
   type Location,
+  type Shipment,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 import {
@@ -28,6 +30,7 @@ import {
   planAllowed,
   planById,
   PLANS,
+  visitCharge,
   type PlanId,
 } from "@/lib/subscriptions/plans";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
@@ -49,7 +52,10 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
 
+/** A filter's price when nothing else comes with it. */
 const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
+/** What a shipment is charged: filters that come together share one visit fee. */
+const shipmentTotal = (s: Shipment) => visitCharge(s.items.map(({ filter }) => filter)).totalCents;
 
 /** What the next delivery is called on each plan. */
 const NEXT_LABEL: Record<PlanId, string> = {
@@ -221,11 +227,7 @@ export function SubscriptionHub({
   const shipments = upcomingShipments(state.locations);
   // Every delivery in the window, so a monthly filter counts three times.
   const next90 =
-    all.reduce((n, f) => {
-      if (!f.nextShipOn) return n;
-      const ahead = 90 - daysBetween(today, f.nextShipOn);
-      return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
-    }, 0) +
+    shipmentsWithin(state.locations, today, 90).reduce((n, s) => n + shipmentTotal(s), 0) +
     state.locations.filter((l) => l.industrialService).length * INDUSTRIAL_SERVICE.monthlyCents * 3;
   const industrialSites = state.locations.filter((l) => l.industrialService);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
@@ -367,7 +369,6 @@ export function SubscriptionHub({
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
                 {shipments.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
-                  const total = s.items.reduce((n, { filter }) => n + charge(filter).totalCents, 0);
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
                       <span
@@ -389,7 +390,7 @@ export function SubscriptionHub({
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-1 text-sm tabular-nums">{formatCents(total)}</p>
+                      <p className="mt-1 text-sm tabular-nums">{formatCents(shipmentTotal(s))}</p>
                     </li>
                   );
                 })}
@@ -405,6 +406,12 @@ export function SubscriptionHub({
               Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
               stored by Filtronix.
             </p>
+            {all.some((f) => planById(f.plan).visitFeeCents > 0) && (
+              <p className="mt-2 text-housing-500">
+                Good and Best filters due at the same location on the same day share one visit fee, so together they
+                cost less than the prices below.
+              </p>
+            )}
             {billing && (
               <p className="mt-2" data-testid="hub-card">
                 {billing.card ? `Charged to ${cardLabel(billing.card)}. ` : "No card on file yet. "}

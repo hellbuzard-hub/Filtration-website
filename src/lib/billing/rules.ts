@@ -2,7 +2,7 @@
 // the billing run (src/lib/billing/run.ts) loads rows, asks these functions
 // what to charge, and records the result. Unit tested in tests/unit.
 
-import { deliveryCharge, INDUSTRIAL_SERVICE, type PlanId } from "@/lib/subscriptions/plans";
+import { deliveryCharge, INDUSTRIAL_SERVICE, visitFees, type PlanId } from "@/lib/subscriptions/plans";
 import { addDays, addMonths } from "@/lib/subscriptions/schedule";
 
 /** A subscription whose shipment date has come. */
@@ -63,35 +63,44 @@ const draft = (lines: DraftLine[]): Draft => {
   return { lines, subtotalCents, serviceCents, totalCents: subtotalCents + serviceCents };
 };
 
-/** What a shipment costs: each filter at its plan's price, plus visit fees. Shipping is free. */
+/** What a shipment costs: each filter at its plan's price, plus one visit's fees. Shipping is free. */
 export function renewalDraft(shipment: DueShipment): Draft {
+  const fees = visitFees(shipment.items);
   return draft(
-    shipment.items.map((it) => {
-      const c = deliveryCharge(it.listCents, it.quantity, it.plan);
+    shipment.items.map((it, i) => {
+      const { filtersCents } = deliveryCharge(it.listCents, it.quantity, it.plan);
       return {
         variantId: it.variantId,
         subscriptionId: it.subscriptionId,
         sku: it.sku,
         name: it.name,
         quantity: it.quantity,
-        unitCents: c.filtersCents / it.quantity,
+        unitCents: filtersCents / it.quantity,
         plan: it.plan,
-        serviceCents: c.serviceCents,
-        totalCents: c.totalCents,
+        serviceCents: fees[i],
+        totalCents: filtersCents + fees[i],
       };
     }),
   );
 }
 
-type PricedLine = { subscriptionId: string | null; unitCents: number; quantity: number; serviceCents: number };
+type PricedLine = { subscriptionId: string | null; unitCents: number; quantity: number; plan: PlanId | null };
 
 /**
  * An unpaid shipment with one cancelled filter taken out: the lines left and
- * their totals, worked out as renewalDraft does. Null when nothing is left to send.
+ * their totals. The visit's fees are worked out again, as renewalDraft does,
+ * because the line that went may be the one that carried them. Null when
+ * nothing is left to send.
  */
 export function withoutSubscription<L extends PricedLine>(lines: L[], subscriptionId: string, shippingCents = 0) {
-  const kept = lines.filter((l) => l.subscriptionId !== subscriptionId);
-  if (kept.length === 0) return null;
+  const left = lines.filter((l) => l.subscriptionId !== subscriptionId);
+  if (left.length === 0) return null;
+  const fees = visitFees(left);
+  const kept = left.map((l, i) => ({
+    ...l,
+    serviceCents: fees[i],
+    totalCents: l.unitCents * l.quantity + fees[i],
+  }));
   const subtotalCents = kept.reduce((n, l) => n + l.unitCents * l.quantity, 0);
   const serviceCents = kept.reduce((n, l) => n + l.serviceCents, 0);
   return { lines: kept, subtotalCents, serviceCents, totalCents: subtotalCents + serviceCents + shippingCents };

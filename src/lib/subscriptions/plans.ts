@@ -15,9 +15,9 @@ export type Plan = {
   includes: string[];
   /** Discount off the one-time filter price. */
   discount: number;
-  /** Charged once per delivery, whatever the quantity. */
+  /** Charged once per visit, however many filters or subscriptions are due on it (see visitFees). */
   visitFeeCents: number;
-  /** Filters per delivery covered by the visit fee (hand replacement only). */
+  /** Filters per visit covered by the visit fee (hand replacement only). */
   includedUnits: number;
   /** Per filter above includedUnits (installation labor). */
   extraUnitCents: number;
@@ -126,11 +126,46 @@ export const industrialServiceAvailable = (loc: { kind: "home" | "business"; han
 
 export type Charge = { filtersCents: number; serviceCents: number; totalCents: number };
 
-/** What one delivery of `quantity` filters costs on a plan. */
+/** Filters past the ones the visit fee covers, out of `units` on one visit. */
+const extraUnits = (plan: Plan, units: number) =>
+  plan.includedUnits > 0 ? Math.max(0, units - plan.includedUnits) : 0;
+
+/**
+ * Visit and installation fees for everything due at one location on one day,
+ * item by item. The visit is charged once, at the highest fee among its plans
+ * (a technician who comes for a Best filter hands over the Good ones too), on
+ * the first item with that plan. The filters the fee covers are counted across
+ * the whole visit, not per item.
+ */
+export function visitFees(items: readonly { plan: PlanId | null; quantity: number }[]): number[] {
+  const plans = items.map((it) => it.plan && planById(it.plan));
+  const visitFee = Math.max(0, ...plans.map((p) => p?.visitFeeCents ?? 0));
+  const chargedTo = plans.findIndex((p) => p?.visitFeeCents === visitFee);
+  const unitsSoFar = new Map<PlanId, number>();
+  return items.map((it, i) => {
+    const plan = plans[i];
+    if (!plan) return 0;
+    const before = unitsSoFar.get(plan.id) ?? 0;
+    const after = before + it.quantity;
+    unitsSoFar.set(plan.id, after);
+    const installation = (extraUnits(plan, after) - extraUnits(plan, before)) * plan.extraUnitCents;
+    return (i === chargedTo ? visitFee : 0) + installation;
+  });
+}
+
+/** What one delivery of `quantity` filters costs on a plan when nothing else comes with it. */
 export function deliveryCharge(unitPriceCents: number, quantity: number, planId: PlanId): Charge {
-  const plan = planById(planId);
-  const filtersCents = Math.round(unitPriceCents * (1 - plan.discount)) * quantity;
-  const extraUnits = plan.includedUnits > 0 ? Math.max(0, quantity - plan.includedUnits) : 0;
-  const serviceCents = plan.visitFeeCents + extraUnits * plan.extraUnitCents;
+  const filtersCents = Math.round(unitPriceCents * (1 - planById(planId).discount)) * quantity;
+  const [serviceCents] = visitFees([{ plan: planId, quantity }]);
+  return { filtersCents, serviceCents, totalCents: filtersCents + serviceCents };
+}
+
+/** What everything on one visit costs: each filter at its plan's price, plus the visit's fees. */
+export function visitCharge(filters: readonly { unitPriceCents: number; quantity: number; plan: PlanId }[]): Charge {
+  const filtersCents = filters.reduce(
+    (n, f) => n + deliveryCharge(f.unitPriceCents, f.quantity, f.plan).filtersCents,
+    0,
+  );
+  const serviceCents = visitFees(filters).reduce((n, fee) => n + fee, 0);
   return { filtersCents, serviceCents, totalCents: filtersCents + serviceCents };
 }

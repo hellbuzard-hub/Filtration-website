@@ -11,6 +11,7 @@ import {
   shouldRetry,
   withoutSubscription,
   type DueItem,
+  type DueShipment,
 } from "@/lib/billing/rules";
 import { FLAT_SHIPPING_CENTS, FREE_SHIPPING_MIN_CENTS, shippingCents } from "@/lib/cart/shipping";
 import { checkoutRequestSchema } from "@/lib/cart/pricing";
@@ -22,7 +23,7 @@ import {
 } from "@/lib/checkout/expiry";
 import { cardExpiry, cardLabel } from "@/lib/payments/card-label";
 import { declineMessage } from "@/lib/payments/decline";
-import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
+import { INDUSTRIAL_SERVICE, visitCharge } from "@/lib/subscriptions/plans";
 import { addMonths, afterShipment, defaultShipOn } from "@/lib/subscriptions/schedule";
 
 const item = (over: Partial<DueItem> = {}): DueItem => ({
@@ -116,6 +117,74 @@ test("renewals charge each plan's price and visit fees, with free shipping", () 
   assert.equal(d.totalCents, 3400 + 4800 + 2499);
 });
 
+/** One visit: the plan and quantity of each subscription due on it, named s0, s1 and so on. */
+const visit = (...due: [DueItem["plan"], number][]): DueShipment => ({
+  key: "renewal:loc1:2026-12-10",
+  locationId: "loc1",
+  shipOn: "2026-12-10",
+  items: due.map(([plan, quantity], i) => item({ subscriptionId: `s${i}`, plan, quantity })),
+});
+const visitFee = (...due: [DueItem["plan"], number][]) => renewalDraft(visit(...due)).serviceCents;
+
+test("a visit is charged once, however many subscriptions its filters are split across", () => {
+  assert.equal(visitFee(["good", 2]), 599);
+  assert.equal(visitFee(["good", 1], ["good", 1]), 599);
+  assert.equal(visitFee(["best", 2]), 1999);
+  assert.equal(visitFee(["best", 1], ["best", 1]), 1999);
+});
+
+test("the four installations a visit covers are counted across its subscriptions", () => {
+  assert.equal(visitFee(["best", 5]), 1999 + 250);
+  assert.equal(visitFee(["best", 4], ["best", 1]), 1999 + 250);
+  assert.equal(visitFee(["best", 3], ["best", 3]), 1999 + 2 * 250);
+});
+
+test("when a technician comes, other filters on the visit add no fee of their own", () => {
+  assert.equal(visitFee(["good", 1], ["best", 1]), 1999);
+  // Handed over or shipped, not installed, so they don't use up the four.
+  assert.equal(visitFee(["good", 3], ["best", 4]), 1999);
+  assert.equal(visitFee(["value", 6], ["best", 4]), 1999);
+});
+
+test("filters due on another day or at another location are a visit of their own", () => {
+  const shipments = dueShipments(
+    [
+      item({ subscriptionId: "a", plan: "best" }),
+      item({ subscriptionId: "b", plan: "best", nextShipOn: "2026-12-12" }),
+      item({ subscriptionId: "c", plan: "best", locationId: "loc2" }),
+    ],
+    "2026-12-16",
+  );
+  assert.deepEqual(
+    shipments.map((s) => renewalDraft(s).serviceCents),
+    [1999, 1999, 1999],
+  );
+});
+
+test("a visit's lines add up to its total, in whatever order they come", () => {
+  const due: [DueItem["plan"], number][] = [
+    ["value", 2],
+    ["best", 3],
+    ["good", 1],
+    ["best", 4],
+  ];
+  for (const order of [due, [...due].reverse()]) {
+    const d = renewalDraft(visit(...order));
+    assert.equal(d.serviceCents, 1999 + 3 * 250);
+    assert.equal(
+      d.lines.reduce((n, l) => n + l.totalCents, 0),
+      d.totalCents,
+    );
+  }
+});
+
+test("the hub shows the same total for a visit as the renewal charges", () => {
+  const shipment = visit(["best", 3], ["good", 1], ["best", 4], ["value", 2]);
+  const shown = visitCharge(shipment.items.map((it) => ({ ...it, unitPriceCents: it.listCents })));
+  const { subtotalCents, serviceCents, totalCents } = renewalDraft(shipment);
+  assert.deepEqual(shown, { filtersCents: subtotalCents, serviceCents, totalCents });
+});
+
 test("a cancelled filter comes out of an unpaid shipment, and an empty one has nothing to send", () => {
   const [shipment] = dueShipments(
     [
@@ -139,6 +208,21 @@ test("a cancelled filter comes out of an unpaid shipment, and an empty one has n
   assert.equal(withoutSubscription(d.lines, "other")?.totalCents, d.totalCents, "another filter's id changes nothing");
   assert.equal(withoutSubscription(withoutSubscription(d.lines, "v")!.lines, "b"), null);
   assert.equal(withoutSubscription(d.lines, "b", 699)?.totalCents, 3400 + 699, "shipping, if any, is kept");
+});
+
+test("an unpaid visit with one filter cancelled costs what the others would by themselves", () => {
+  for (const shipment of [
+    visit(["best", 1], ["best", 1]),
+    visit(["best", 4], ["best", 2]),
+    visit(["best", 1], ["good", 1], ["good", 1]),
+    visit(["value", 2], ["good", 1], ["best", 6]),
+  ]) {
+    const { lines } = renewalDraft(shipment);
+    for (const { subscriptionId } of shipment.items) {
+      const others = shipment.items.filter((it) => it.subscriptionId !== subscriptionId);
+      assert.deepEqual(withoutSubscription(lines, subscriptionId), renewalDraft({ ...shipment, items: others }));
+    }
+  }
 });
 
 test("industrial service bills monthly from the start date", () => {
