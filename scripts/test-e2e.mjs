@@ -817,6 +817,23 @@ const ok = (c, m) => {
     "a paid shipment isn't charged again by the next run",
   );
 
+  // A filter booked for a day that's already been charged goes out with the next day's visit.
+  const lateSub = subId(email, "Furnace return");
+  const lateNext = psql(`select "nextShipOn" from "Subscription" where id = '${lateSub}'`);
+  const chargedOn = addDays(today, -1);
+  psql(`update "Order" set "billingKey" = 'renewal:${homeId}:${chargedOn}' where id = '${renewal.id}'`);
+  psql(`update "Subscription" set "nextShipOn" = '${chargedOn}' where id = '${lateSub}'`);
+  await runBilling(cronSecret);
+  const lateOrder = psql(`select id from "Order" where "billingKey" = 'renewal:${homeId}:${today}'`);
+  ok(
+    psql(`select "subscriptionId" from "OrderLine" where "orderId" = '${lateOrder}'`) === lateSub &&
+      psql(`select attempts from "Order" where id = '${renewal.id}'`) === "2",
+    "a filter booked after its day was charged goes out the next day, on its own order",
+  );
+  psql(`delete from "Order" where id = '${lateOrder}'`);
+  psql(`update "Subscription" set "nextShipOn" = '${lateNext}' where id = '${lateSub}'`);
+  psql(`update "Order" set "billingKey" = 'renewal:${homeId}:${today}' where id = '${renewal.id}'`);
+
   // A renewal payment that doesn't match the charge is kept and held; the subscription doesn't move on.
   const renewalHolds = [
     ["amount_mismatch", (pi) => ({ ...pi, amount: pi.amount - 1, amount_received: pi.amount - 1 })],

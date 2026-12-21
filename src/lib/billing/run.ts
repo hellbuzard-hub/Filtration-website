@@ -7,11 +7,13 @@ import { declineMessage } from "@/lib/payments/decline";
 import { dropCancelledRenewals, markBillingFailed, markBillingPaid } from "@/lib/payments/orders";
 import { billingPayment } from "@/lib/payments/webhooks";
 import { paymentReadiness, sandboxBillingBlock } from "@/lib/payments/readiness";
-import { isoDay } from "@/lib/subscriptions/schedule";
+import { defaultShipOn, isoDay } from "@/lib/subscriptions/schedule";
 import {
   dueShipments,
+  lateBooking,
   previousAttempt,
   renewalDraft,
+  renewalKey,
   serviceDraft,
   serviceDueOn,
   serviceKey,
@@ -91,6 +93,7 @@ export async function runBilling(today: string): Promise<BillingSummary> {
     flagged: await flagStuckAttempts(),
   };
   await dropCancelledRenewals(db(), { livemode: ctx.livemode });
+  await moveLateBookings(ctx);
   const payers = new Map<string, Payer | null>();
   const payer = async (userId: string) => {
     if (!payers.has(userId)) payers.set(userId, await loadPayer(userId, ctx.livemode));
@@ -154,6 +157,38 @@ export async function runBilling(today: string): Promise<BillingSummary> {
     if (job) await run(job);
   }
   return summary;
+}
+
+/**
+ * A location has one order a day, so a filter booked for a day that was already
+ * charged ("Book a visit now", after the morning's run) can't get on that order
+ * and would never be billed or sent. The next day's run moves it to that day,
+ * where it shares the visit with whatever else is due.
+ */
+async function moveLateBookings({ today, livemode }: Run) {
+  const late = await db().subscription.findMany({
+    where: { status: "ACTIVE", livemode, nextShipOn: { lt: toDbDate(today) } },
+    select: { id: true, locationId: true, installedOn: true, intervalDays: true, nextShipOn: true },
+  });
+  const keyOf = (s: (typeof late)[number]) => renewalKey(s.locationId, isoDay(s.nextShipOn!.getTime()));
+  const closed = await db().order.findMany({
+    where: { livemode, billingKey: { in: late.map(keyOf) }, status: { in: ["PAID", "REFUNDED", "CANCELLED"] } },
+    select: { billingKey: true, status: true, needsReview: true, lines: { select: { subscriptionId: true } } },
+  });
+  const orders = new Map(closed.map((o) => [o.billingKey, o]));
+  for (const s of late) {
+    const order = orders.get(keyOf(s));
+    const move = order ? lateBooking(order, s.id) : "held";
+    if (move === "held") continue;
+    const installedOn = isoDay(s.installedOn.getTime());
+    const nextShipOn = move === "today" ? today : defaultShipOn({ installedOn, intervalDays: s.intervalDays }, today);
+    // Only while it's still due that day: a date just set by a payment, another
+    // run or the customer stays as it is, so nothing is charged twice.
+    await db().subscription.updateMany({
+      where: { id: s.id, status: "ACTIVE", nextShipOn: s.nextShipOn },
+      data: { nextShipOn: toDbDate(nextShipOn) },
+    });
+  }
 }
 
 /**

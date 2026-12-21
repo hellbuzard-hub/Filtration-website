@@ -42,6 +42,22 @@ export const serviceKey = (locationId: string, periodStart: string) => `service:
 /** The period start a service order's key was made for. */
 export const periodFromServiceKey = (key: string) => key.split(":")[2] ?? "";
 
+/** A renewal order that's done with: paid, refunded or cancelled. */
+export type ClosedOrder = { status: string; needsReview: boolean; lines: { subscriptionId: string | null }[] };
+
+/**
+ * What to do with a filter still due on an earlier day whose order is closed.
+ * It was booked for that day after the day was charged, and there's one order
+ * per day, so it goes out today instead. A filter that order paid for isn't
+ * charged twice for the same day: it goes back to its regular schedule. One
+ * whose payment is held for review waits for a person.
+ */
+export function lateBooking(order: ClosedOrder, subscriptionId: string): "today" | "regular" | "held" {
+  if (!order.lines.some((l) => l.subscriptionId === subscriptionId)) return "today";
+  if (order.needsReview) return "held";
+  return order.status === "PAID" ? "regular" : "today";
+}
+
 export type DraftLine = {
   variantId: string | null;
   subscriptionId: string | null;

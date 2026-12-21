@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   dueShipments,
+  lateBooking,
   MAX_ATTEMPTS,
   periodFromServiceKey,
   renewalDraft,
@@ -223,6 +224,29 @@ test("an unpaid visit with one filter cancelled costs what the others would by t
       assert.deepEqual(withoutSubscription(lines, subscriptionId), renewalDraft({ ...shipment, items: others }));
     }
   }
+});
+
+/** A day's closed order, for the furnace filter only. */
+const closedOrder = (status: string, needsReview = false) => ({
+  status,
+  needsReview,
+  lines: [{ subscriptionId: "furnace" }],
+});
+
+test("a filter booked for a day after that day was charged goes out today instead", () => {
+  assert.equal(lateBooking(closedOrder("PAID"), "upstairs"), "today");
+  assert.equal(lateBooking(closedOrder("PAID", true), "upstairs"), "today");
+  assert.equal(lateBooking(closedOrder("CANCELLED"), "upstairs"), "today");
+});
+
+test("a filter isn't charged twice for the same day, unless the first charge was refunded", () => {
+  assert.equal(lateBooking(closedOrder("PAID"), "furnace"), "regular");
+  assert.equal(lateBooking(closedOrder("REFUNDED"), "furnace"), "today");
+});
+
+test("a filter whose payment is held for review waits for a person", () => {
+  assert.equal(lateBooking(closedOrder("PAID", true), "furnace"), "held");
+  assert.equal(lateBooking(closedOrder("REFUNDED", true), "furnace"), "held");
 });
 
 test("industrial service bills monthly from the start date", () => {
