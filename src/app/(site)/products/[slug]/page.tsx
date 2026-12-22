@@ -120,10 +120,10 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             </h2>
             <p className="mt-2 leading-relaxed text-housing-700">
               We ship the next filter a week before it&apos;s due, and you skip, move or pause it from My filters. For
-              addresses {SERVICE_AREA_TEXT}, a driver can hand deliver it, or a technician can replace it for you.
+              addresses {SERVICE_AREA_TEXT}, we can bring it and replace it for you.
             </p>
             <Link href="/#plans" className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline">
-              Compare Value, Good and Best
+              Compare home plans
             </Link>
           </section>
         </div>

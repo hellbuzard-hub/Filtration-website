@@ -40,7 +40,7 @@ async function Form() {
         variants: {
           where: { active: true },
           orderBy: [{ depthIn: "asc" }, { widthIn: "asc" }, { heightIn: "asc" }, { name: "asc" }],
-          select: { id: true, name: true, priceCents: true },
+          select: { id: true, name: true, priceCents: true, merv: true, depthIn: true },
         },
       },
     }),

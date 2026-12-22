@@ -183,7 +183,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                 "subscribe",
                 `Subscribe, ships ${every}`,
                 sub,
-                `Save ${Math.round(SUBSCRIBE_DISCOUNT * 100)}%, free shipping. Skip or cancel any time.`,
+                `Save ${Math.round(SUBSCRIBE_DISCOUNT * 100)}%, shipping included. Skip or cancel any time.`,
               ],
               ["once", "One time", once, "Shipping added at checkout."],
             ] as const

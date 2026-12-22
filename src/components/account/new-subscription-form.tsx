@@ -6,6 +6,7 @@ import { createSubscription, type NewSubscriptionState } from "@/app/(site)/acco
 import { formatCents } from "@/lib/money";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { deliveryCharge, planAllowed, PLANS, type PlanId } from "@/lib/subscriptions/plans";
+import { SETUP_FEE_CENTS, visitCharge, type VisitItem } from "@/lib/subscriptions/visits";
 import { INTERVAL_OPTIONS, intervalLabel } from "@/lib/subscriptions/schedule";
 import { placeCategory } from "@/lib/catalog/divisions";
 
@@ -15,7 +16,7 @@ export type PickerProduct = {
   name: string;
   category: string;
   ratedDays: number;
-  variants: { id: string; name: string; priceCents: number }[];
+  variants: { id: string; name: string; priceCents: number; merv: number | null; depthIn: number | null }[];
 };
 
 const control =
@@ -28,6 +29,12 @@ function Err({ id, errors }: { id: string; errors?: string[] }) {
     </p>
   ) : null;
 }
+
+/** What this filter would cost on a plan, on its own. */
+const planCents = (item: VisitItem, id: PlanId) =>
+  id === "good" || id === "best"
+    ? visitCharge([item], id).totalCents
+    : deliveryCharge(item.unitPriceCents, item.quantity, id).totalCents;
 
 /** The rated interval, or the nearest schedule option to it. */
 const nearestInterval = (days: number) =>
@@ -69,6 +76,7 @@ export function NewSubscriptionForm({
   const handService = !!location?.handService;
   const industrial = !!location?.industrial;
   const effectivePlan = planAllowed(plan, { handService }) ? plan : "value";
+  const setupFee = effectivePlan !== "value";
   const safeQty = Number.isInteger(quantity) && quantity >= 1 && quantity <= 500 ? quantity : 1;
 
   return (
@@ -232,11 +240,7 @@ export function NewSubscriptionForm({
         <p className="rounded-field bg-media-deep px-3 py-2.5 text-sm">
           <input type="hidden" name="plan" value="industrial" />
           <span className="font-semibold">Covered by Industrial service.</span> A technician replaces this filter with
-          the rest of the site
-          {variant
-            ? `, at ${formatCents(deliveryCharge(variant.priceCents, safeQty, "industrial").totalCents)} per delivery`
-            : ""}
-          .
+          the rest of the site.
         </p>
       ) : (
         <fieldset>
@@ -271,7 +275,17 @@ export function NewSubscriptionForm({
                     {!allowed
                       ? "Not offered here"
                       : variant
-                        ? `${formatCents(deliveryCharge(variant.priceCents, safeQty, p.id).totalCents)} per delivery`
+                        ? `${formatCents(
+                            planCents(
+                              {
+                                quantity: safeQty,
+                                unitPriceCents: variant.priceCents,
+                                merv: variant.merv,
+                                depthIn: variant.depthIn,
+                              },
+                              p.id,
+                            ),
+                          )} per ${p.id === "value" ? "delivery" : "visit"}`
                         : ""}
                   </span>
                 </label>
@@ -279,8 +293,12 @@ export function NewSubscriptionForm({
             })}
           </div>
           {!handService && (
+            <p className="mt-2 text-sm text-housing-500">Value and Best visits are offered {SERVICE_AREA_TEXT}.</p>
+          )}
+          {setupFee && (
             <p className="mt-2 text-sm text-housing-500">
-              Hand delivery and replacement are offered {SERVICE_AREA_TEXT}.
+              A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee. Filters replaced on
+              the same visit share one visit price. Charged after each visit, plus sales tax.
             </p>
           )}
           <Err id="sub-plan-err" errors={fe?.plan} />

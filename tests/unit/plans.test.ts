@@ -1,39 +1,93 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveryCharge, PLANS, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
+import { deliveryCharge, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
+import {
+  dayCharge,
+  industrialVisitCharge,
+  MERV_RATINGS,
+  mervTier,
+  VISIT_PRICE_CENTS,
+  visitCharge,
+} from "@/lib/subscriptions/visits";
 import { inServiceArea } from "@/lib/service-area";
 import {
   addDays,
   applyAction,
+  dueWithin,
+  nextCharge,
   setIndustrialService,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 
-test("plans step up in price and service, Value to Best", () => {
-  assert.deepEqual(
-    PLANS.map((p) => p.id),
-    ["value", "good", "best"],
-  );
-  const totals = PLANS.map((p) => deliveryCharge(1099, 2, p.id).totalCents);
-  assert.ok(totals[0] < totals[1] && totals[1] < totals[2], `totals ${totals}`);
+const air = (quantity: number, merv: number, depthIn = 1) => ({ quantity, unitPriceCents: 1099, merv, depthIn });
+
+test("a higher MERV rating costs more on every visit plan, and Best more than Value", () => {
+  for (const id of ["good", "best"] as const) {
+    const [m8, m11, m13] = MERV_RATINGS.map((m) => visitCharge([air(2, m)], id).totalCents);
+    assert.ok(m8 < m11 && m11 < m13, `${id}: ${m8} ${m11} ${m13}`);
+  }
+  for (const m of MERV_RATINGS) assert.ok(VISIT_PRICE_CENTS.good[m] < VISIT_PRICE_CENTS.best[m]);
+  assert.deepEqual([7, 8, 11, 12, 13, 14].map(mervTier), [8, 8, 11, 11, 13, 13]);
 });
 
-test("Value is the discounted filter price with free shipping", () => {
-  assert.deepEqual(deliveryCharge(1099, 2, "value"), { filtersCents: 934 * 2, serviceCents: 0, totalCents: 1868 });
+test("Shipped is the discounted filter price with nothing added", () => {
+  assert.deepEqual(deliveryCharge(1099, 2, "value"), { filtersCents: 934 * 2, totalCents: 1868 });
 });
 
-test("Good adds one hand-delivery fee per delivery, whatever the quantity", () => {
-  assert.equal(deliveryCharge(1099, 1, "good").serviceCents, 599);
-  assert.equal(deliveryCharge(1099, 40, "good").serviceCents, 599);
+test("Value covers two filters, then each extra is priced by its rating", () => {
+  assert.equal(visitCharge([air(1, 11)], "good").totalCents, 6900);
+  assert.equal(visitCharge([air(2, 11)], "good").totalCents, 6900);
+  assert.equal(visitCharge([air(3, 11)], "good").totalCents, 6900 + 1400);
+  assert.equal(visitCharge([air(4, 8)], "good").totalCents, 6500 + 2 * 1200);
+  // Mixed ratings: the highest sets the plan price and is covered first.
+  assert.equal(visitCharge([air(2, 8), air(1, 13)], "good").totalCents, 7500 + 1200);
 });
 
-test("Best charges a visit fee, plus installation above four filters", () => {
-  const one = deliveryCharge(1099, 1, "best");
-  assert.equal(one.filtersCents, 879); // 20% off
-  assert.equal(one.serviceCents, 1999);
-  assert.equal(deliveryCharge(1099, 4, "best").serviceCents, 1999);
-  assert.equal(deliveryCharge(1099, 48, "best").serviceCents, 1999 + 44 * 250);
+test("Best covers four filters", () => {
+  assert.equal(visitCharge([air(4, 13)], "best").totalCents, 11500);
+  assert.equal(visitCharge([air(5, 13)], "best").totalCents, 11500 + 1600);
+});
+
+test("thicker filters and water filters add to the visit", () => {
+  assert.equal(visitCharge([air(1, 11, 2)], "good").totalCents, 6900 + 600);
+  assert.equal(visitCharge([air(1, 11, 4)], "good").totalCents, 6900 + 1700);
+  assert.equal(visitCharge([air(2, 11, 5)], "good").totalCents, 6900 + 2 * 4700);
+  assert.equal(visitCharge([air(2, 11), { quantity: 1, unitPriceCents: 1999 }], "good").totalCents, 6900 + 1699);
+});
+
+test("filters due the same day share one visit price", () => {
+  const f = (id: string, nextShipOn: string): SubscribedFilter => ({
+    id,
+    label: id,
+    product: "20 × 25 × 1",
+    sku: "X",
+    quantity: 1,
+    unitPriceCents: 1099,
+    merv: 11,
+    depthIn: 1,
+    ratedDays: 90,
+    intervalDays: 90,
+    installedOn: "2026-12-01",
+    nextShipOn,
+    paused: false,
+    plan: "good",
+  });
+  const home = (filters: SubscribedFilter[]): Location => ({
+    id: "h",
+    name: "Home",
+    address: "",
+    kind: "home",
+    handService: true,
+    filters,
+  });
+  const same = home([f("a", "2027-01-10"), f("b", "2027-01-10")]);
+  assert.deepEqual(nextCharge(same, same.filters[0]), { filters: 2, totalCents: 6900 });
+  assert.equal(dayCharge(same.filters), 6900);
+  assert.equal(dueWithin([same], "2027-01-01", 90), 6900);
+  assert.equal(dueWithin([same], "2027-01-01", 99), 2 * 6900, "the repeat visit counts too");
+  const apart = home([f("a", "2027-01-10"), f("b", "2027-02-10")]);
+  assert.equal(dueWithin([apart], "2027-01-01", 90), 2 * 6900);
 });
 
 test("setPlan switches plan and rejects unknown plans", () => {
@@ -60,7 +114,7 @@ test("setPlan switches plan and rejects unknown plans", () => {
   assert.equal(isPlanId("GOOD"), false);
 });
 
-test("hand delivery and replacement need the service area", () => {
+test("Value and Best visits need the service area", () => {
   const f: SubscribedFilter = {
     id: "a",
     label: "Furnace",
@@ -79,7 +133,7 @@ test("hand delivery and replacement need the service area", () => {
   assert.equal(applyAction(f, { type: "setPlan", id: "a", plan: "good" }, "2026-12-16", outside), f);
   assert.equal(applyAction(f, { type: "setPlan", id: "a", plan: "best" }, "2026-12-16"), f, "no context means outside");
   const back = applyAction({ ...f, plan: "best" }, { type: "setPlan", id: "a", plan: "value" }, "2026-12-16", outside);
-  assert.equal(back.plan, "value", "anyone can move down to Value");
+  assert.equal(back.plan, "value", "anyone can move down to Shipped");
 });
 
 test("service area: 25 miles of Dayton or Springfield, Ohio, by ZIP", () => {
@@ -94,8 +148,11 @@ test("service area: 25 miles of Dayton or Springfield, Ohio, by ZIP", () => {
   assert.equal(inServiceArea(null), false);
 });
 
-test("Industrial service: 25% off, no fees, only at business sites in the area", () => {
-  assert.deepEqual(deliveryCharge(1000, 10, "industrial"), { filtersCents: 7500, serviceCents: 0, totalCents: 7500 });
+test("Industrial service: priced per visit, only at business sites in the area", () => {
+  assert.equal(industrialVisitCharge([air(10, 8, 2)]).totalCents, 27900);
+  assert.equal(industrialVisitCharge([air(11, 8, 2)]).totalCents, 64900);
+  assert.equal(industrialVisitCharge([air(100, 8, 2)]).totalCents, 185000);
+  assert.equal(industrialVisitCharge([air(4, 8, 2), { quantity: 1, unitPriceCents: 1000 }]).totalCents, 27900 + 850);
   // At an industrial site every filter is on the industrial plan and nothing else.
   for (const id of ["value", "good", "best"] as const)
     assert.equal(planAllowed(id, { handService: true, industrial: true }), false);

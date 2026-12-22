@@ -172,7 +172,7 @@ const ok = (c, m) => {
     "Dayton ZIP gets hand service",
   );
   ok(
-    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("Value plan"),
+    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("shipped to you"),
     "Columbus ZIP is shipping only",
   );
 
@@ -205,11 +205,11 @@ const ok = (c, m) => {
   }
   ok(
     (await addFilter("Home", "MERV 11", "20 × 25 × 1,", "Furnace return", "best")) === false,
-    "Good and Best offered at the Dayton home",
+    "Value and Best offered at the Dayton home",
   );
   ok(
     (await addFilter("Office", "MERV 13", "24 × 24 × 2", "RTU-1", "value")) === true,
-    "Good and Best not offered at the Columbus office",
+    "Value and Best not offered at the Columbus office",
   );
 
   await p.goto(base + "/account/subscriptions");
@@ -225,7 +225,7 @@ const ok = (c, m) => {
       captured = { url: r.url(), headers: r.headers() };
   });
   await card.locator("label:has(input[value=good])").click();
-  await card.locator('[role=status]:has-text("Switched to Good")').waitFor();
+  await card.locator('[role=status]:has-text("Switched to Value")').waitFor();
   await card.locator('button:has-text("Skip next")').click();
   await card.locator('[role=status]:has-text("Skipped")').waitFor();
   await p.reload();
@@ -270,7 +270,7 @@ const ok = (c, m) => {
   ok(snapshot(demoSub) === demoBefore, "another customer's filter unchanged in the database");
   ok(
     (await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("isn't offered at this address"),
-    "forged Good outside the service area is refused",
+    "forged Value outside the service area is refused",
   );
   ok(
     (await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"),
@@ -298,8 +298,8 @@ const ok = (c, m) => {
   const iceCard = v('li:has(h3:text-is("Ice machine"))');
   ok((await iceCard.innerText()).includes("Covered by Industrial service"), "filters covered by Industrial service");
   ok(
-    (await v("#billing-title").locator("..").innerText()).includes("Diner, site service"),
-    "billing shows the monthly site service",
+    (await v("#billing-title").locator("..").innerText()).includes("Industrial service"),
+    "billing shows the Industrial service visit",
   );
   await p.reload();
   await v('[role=tab]:has-text("Diner")').click();

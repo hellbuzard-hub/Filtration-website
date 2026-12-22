@@ -179,8 +179,8 @@ export async function updateIndustrialService(input: unknown): Promise<ServiceAc
   if (on && !industrialServiceAvailable(loc)) {
     return { ok: false, error: `Industrial service is for business locations ${SERVICE_AREA_TEXT}.` };
   }
-  if (on && loc.filters.reduce((n, f) => n + f.quantity, 0) > INDUSTRIAL_SERVICE.maxFilters) {
-    return { ok: false, error: "This site is larger than our standard contract. Contact us for a quote." };
+  if (on && loc.filters.reduce((n, f) => n + (f.merv ? f.quantity : 0), 0) > INDUSTRIAL_SERVICE.maxFilters) {
+    return { ok: false, error: "This site is larger than our standard plans. Contact us for a quote." };
   }
   const next = setIndustrialService(loc, on);
   if (next === loc) return { ok: true, location: loc };

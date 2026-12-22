@@ -1,7 +1,8 @@
 // Pure scheduling rules for filter subscriptions. No I/O: shared by the hub UI
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
-import { isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
+import { dayCharge, industrialVisitCharge, visitCharge } from "./visits";
+import { deliveryCharge, isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
 
 const DAY_MS = 86_400_000;
 /** Ship this many days before the filter is due, so the new one is on hand. */
@@ -32,6 +33,9 @@ export type SubscribedFilter = {
   sku: string;
   quantity: number;
   unitPriceCents: number;
+  /** Air filters only: rating and thickness set the visit price. */
+  merv?: number | null;
+  depthIn?: number | null;
   /** Manufacturer-rated life in days; the default interval. */
   ratedDays: number;
   intervalDays: number;
@@ -40,7 +44,7 @@ export type SubscribedFilter = {
   /** ISO date of the next shipment, or null while paused. */
   nextShipOn: string | null;
   paused: boolean;
-  /** Service plan: shipped, hand delivered or hand replaced. */
+  /** Service plan: shipped, or replaced on a Value, Best or Industrial visit. */
   plan: PlanId;
 };
 
@@ -154,12 +158,42 @@ export function upcomingShipments(locations: Location[]): Shipment[] {
 
 /**
  * Turns a location's Industrial service on or off. On: every filter moves to
- * the industrial plan. Off: every filter drops to Value, the plan open to any
- * address; the customer can then pick Good or Best per filter.
+ * the industrial plan. Off: every filter drops to Shipped, the plan open to
+ * any address; the customer can then pick Value or Best per filter.
  */
 export function setIndustrialService(loc: Location, on: boolean): Location {
   if (on && !(loc.kind === "business" && loc.handService)) return loc;
   if (!!loc.industrialService === on) return loc;
   const plan: PlanId = on ? "industrial" : "value";
   return { ...loc, industrialService: on, filters: loc.filters.map((f) => ({ ...f, plan })) };
+}
+
+/** What the customer pays the next time this filter is due: the whole visit, or the shipped filter. */
+export function nextCharge(loc: Location, f: SubscribedFilter, plan: PlanId = f.plan) {
+  const own = { ...f, plan };
+  if (plan === "value") {
+    return { filters: f.quantity, totalCents: deliveryCharge(f.unitPriceCents, f.quantity, plan).totalCents };
+  }
+  // Everything on the same plan and day is one visit.
+  const others = loc.filters.filter(
+    (o) => o.id !== f.id && !o.paused && o.plan === plan && f.nextShipOn !== null && o.nextShipOn === f.nextShipOn,
+  );
+  const items = [own, ...others];
+  const { totalCents } = plan === "industrial" ? industrialVisitCharge(items) : visitCharge(items, plan);
+  return { filters: items.reduce((n, i) => n + i.quantity, 0), totalCents };
+}
+
+/** Total due over the next `days`, counting each repeat and pricing each day as one visit. */
+export function dueWithin(locations: Location[], today: string, days: number) {
+  let total = 0;
+  for (const loc of locations) {
+    const byDay = new Map<string, SubscribedFilter[]>();
+    for (const f of loc.filters) {
+      if (f.paused || !f.nextShipOn) continue;
+      for (let d = f.nextShipOn; daysBetween(today, d) <= days; d = addDays(d, f.intervalDays))
+        byDay.set(d, [...(byDay.get(d) ?? []), f]);
+    }
+    for (const items of byDay.values()) total += dayCharge(items);
+  }
+  return total;
 }

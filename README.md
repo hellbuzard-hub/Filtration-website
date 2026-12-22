@@ -10,7 +10,7 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 | 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
 | 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
 | 3    | Storefront: Find my filter, division and product pages, cart                                                                         | ✅ done |
-| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook                         | next    |
+| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, Industrial service billing per visit, webhook                       | next    |
 | 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      |         |
 | 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
 | 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
@@ -48,7 +48,7 @@ Each variant records its main supplier; seven suppliers are seeded with their pu
 ## Storefront
 
 - **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its starting price and subscription price. `/shop` links to all of them.
-- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the Value discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
+- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the subscription discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
 - **Find my filter** (`/find`) reads what the customer types:
   - a size such as `16x25x1`, `20 × 25` or an actual size like `19.75 x 24.75 x 0.75`, rounded to the nominal size;
   - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
@@ -72,16 +72,19 @@ The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Sh
 
 ### Plans and the service area
 
-| Plan               | How it arrives                                            | Price                                                            |
-| ------------------ | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| Value              | Shipped; the customer swaps it                            | 15% off, free shipping                                           |
-| Good               | Hand delivered; old filter taken for recycling            | 15% off, +$5.99 per delivery                                     |
-| Best               | Hand replaced by a technician                             | 20% off, +$19.99 per visit for up to 4 filters, $2.50 each after |
-| Industrial service | Per business site: technicians replace every filter there | $149 per site per month, filters 25% off, no visit fees          |
+| Plan               | Stored as    | What it is                                   | Price                                                            |
+| ------------------ | ------------ | -------------------------------------------- | ---------------------------------------------------------------- |
+| Shipped            | `VALUE`      | Shipped per filter; the customer swaps it    | 15% below the one-time price, shipping included                  |
+| Base               | not in hub   | Twelve 1-inch filters in one yearly box      | $109, $129 or $149 for MERV 8, 11 or 13; largest sizes +$45      |
+| Value              | `GOOD`       | We replace up to two 1-inch filters a visit  | $65, $69 or $75 a visit for MERV 8, 11 or 13                     |
+| Best               | `BEST`       | We replace up to four 1-inch filters a visit | $99, $105 or $115 a visit for MERV 8, 11 or 13                   |
+| Industrial service | `INDUSTRIAL` | Per business site, one visit every 3 months  | $279, $649 or $1,850 a visit for up to 10, 30 or 100 air filters |
 
-**Good, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
+Value and Best add a one-time $49 setup fee with a home's first visit. Extra 1-inch filters are $12, $14 or $16 by rating. A 2, 4 or 5 inch filter adds $6, $17 or $47. A carbon filter adds $8, and MERV 14 adds $4 to the MERV 13 price. A visit is priced as a whole in `src/lib/subscriptions/visits.ts`: everything on one plan, place and day is one visit, and the highest rating sets the plan price. The setup fee, Base box and specialty filters are shown on the home page but are not tracked in the database yet; step 4 (payments) must add them before charging.
 
-**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Value, and the customer can then choose Good or Best per filter. It is offered to business locations in the service area, up to 150 filters per site; larger sites are quoted. The hub's billing table shows the monthly site charge.
+**Value, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
+
+**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Shipped, and the customer can then choose Value or Best per filter. It is offered to business locations in the service area, up to 100 air filters per site; larger sites are quoted.
 
 ## Folder structure
 

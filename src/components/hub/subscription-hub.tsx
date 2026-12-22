@@ -9,11 +9,13 @@ import {
   applyAction,
   daysBetween,
   dueOn,
+  dueWithin,
   INTERVAL_OPTIONS,
   intervalLabel,
   intervalText,
   lifeUsed,
   MAX_QUANTITY,
+  nextCharge,
   setIndustrialService,
   status,
   upcomingShipments,
@@ -22,7 +24,6 @@ import {
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 import {
-  deliveryCharge,
   industrialServiceAvailable,
   INDUSTRIAL_SERVICE,
   planAllowed,
@@ -30,6 +31,7 @@ import {
   PLANS,
   type PlanId,
 } from "@/lib/subscriptions/plans";
+import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS } from "@/lib/subscriptions/visits";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
@@ -43,18 +45,16 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
 
-const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
-
 /** What the next delivery is called on each plan. */
 const NEXT_LABEL: Record<PlanId, string> = {
   value: "Next shipment",
-  good: "Next delivery",
+  good: "Next visit",
   best: "Next visit",
   industrial: "Next service visit",
 };
 const SEND_LABEL: Record<PlanId, string> = {
   value: "Ship now",
-  good: "Deliver now",
+  good: "Book a visit now",
   best: "Book a visit now",
   industrial: "Request a visit now",
 };
@@ -79,10 +79,10 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
     case "resume":
       return `Resumed. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}.`;
     case "setQuantity":
-      return `Quantity set to ${after.quantity}. ${formatCents(charge(after).totalCents)} per delivery.`;
+      return `Quantity set to ${after.quantity}.`;
     case "setPlan": {
       const plan = planById(after.plan);
-      return `Switched to ${plan.name}, ${plan.method.toLowerCase()}. ${formatCents(charge(after).totalCents)} per delivery from the next one.`;
+      return `Switched to ${plan.name}. ${NEXT_LABEL[after.plan]} ${after.nextShipOn ? fmt(after.nextShipOn, today) : "not scheduled"}.`;
     }
   }
 }
@@ -122,7 +122,7 @@ export function SubscriptionHub({
         );
         const notice = change.change.on
           ? "Industrial service started. Every filter here is now replaced by a technician."
-          : "Industrial service ended. Filters here moved to Value; choose Good or Best per filter.";
+          : "Industrial service ended. Filters here moved to Shipped; choose Value or Best per filter.";
         return { locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
@@ -178,15 +178,8 @@ export function SubscriptionHub({
 
   const all = state.locations.flatMap((l) => l.filters);
   const shipments = upcomingShipments(state.locations);
-  // Every delivery in the window, so a monthly filter counts three times.
-  const next90 =
-    all.reduce((n, f) => {
-      if (!f.nextShipOn) return n;
-      const ahead = 90 - daysBetween(today, f.nextShipOn);
-      return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
-    }, 0) +
-    state.locations.filter((l) => l.industrialService).length * INDUSTRIAL_SERVICE.monthlyCents * 3;
-  const industrialSites = state.locations.filter((l) => l.industrialService);
+  // Every delivery in the window, with everything due on one day priced as one visit.
+  const next90 = dueWithin(state.locations, today, 90);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
 
   return (
@@ -259,7 +252,7 @@ export function SubscriptionHub({
             {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
             {!active.handService && (
               <p className="mt-2 text-sm text-housing-500">
-                Hand delivery and replacement are offered {SERVICE_AREA_TEXT}. Filters here ship on the Value plan.
+                Value and Best visits are offered {SERVICE_AREA_TEXT}. Filters here are shipped to you.
               </p>
             )}
             {active.kind === "business" && (
@@ -286,6 +279,7 @@ export function SubscriptionHub({
                 <FilterCard
                   key={f.id}
                   filter={f}
+                  location={active}
                   business={active.kind === "business"}
                   handService={active.handService}
                   industrial={!!active.industrialService}
@@ -312,7 +306,7 @@ export function SubscriptionHub({
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
                 {shipments.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
-                  const total = s.items.reduce((n, { filter }) => n + charge(filter).totalCents, 0);
+                  const total = dayCharge(s.items.map(({ filter }) => filter));
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
                       <span
@@ -329,7 +323,7 @@ export function SubscriptionHub({
                             {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
                             {filter.label}
                             {filter.plan !== "value" && (
-                              <span className="text-sediment-700">, {planById(filter.plan).method.toLowerCase()}</span>
+                              <span className="text-sediment-700">, {planById(filter.plan).name} visit</span>
                             )}
                           </li>
                         ))}
@@ -347,12 +341,12 @@ export function SubscriptionHub({
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
-              stored by Filtronix.
+              Each delivery is charged when it ships or the visit is done, plus sales tax. A home&apos;s first Value or
+              Best visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
-                Charge per delivery for each active filter, and monthly site service
+                Next charge for each active filter. Filters on one visit share one charge.
               </caption>
               <thead className="text-xs text-housing-500">
                 <tr>
@@ -363,29 +357,25 @@ export function SubscriptionHub({
                     Plan
                   </th>
                   <th scope="col" className="pb-2 text-right font-medium">
-                    Per delivery
+                    Next charge
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {industrialSites.map((l) => (
-                  <tr key={l.id} className="border-t border-line align-top">
-                    <th scope="row" className="py-2 pr-2 font-normal">
-                      {l.name}, site service
-                    </th>
-                    <td className="py-2 pr-2">Industrial</td>
-                    <td className="py-2 text-right tabular-nums">{formatCents(INDUSTRIAL_SERVICE.monthlyCents)}/mo</td>
-                  </tr>
-                ))}
-                {all
-                  .filter((f) => !f.paused)
-                  .map((f) => (
+                {state.locations
+                  .flatMap((l) => l.filters.filter((f) => !f.paused).map((f) => ({ l, f })))
+                  .map(({ l, f }) => (
                     <tr key={f.id} className="border-t border-line align-top">
                       <th scope="row" className="py-2 pr-2 font-normal">
                         {f.label}
                       </th>
                       <td className="py-2 pr-2">{planById(f.plan).name}</td>
-                      <td className="py-2 text-right tabular-nums">{formatCents(charge(f).totalCents)}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {formatCents(nextCharge(l, f).totalCents)}
+                        {nextCharge(l, f).filters > f.quantity && (
+                          <span className="block text-xs text-housing-500">shared visit</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -410,6 +400,7 @@ export function SubscriptionHub({
 
 function FilterCard({
   filter: f,
+  location,
   business,
   handService,
   industrial,
@@ -419,6 +410,7 @@ function FilterCard({
   dispatch,
 }: {
   filter: SubscribedFilter;
+  location: Location;
   business: boolean;
   handService: boolean;
   industrial: boolean;
@@ -510,15 +502,12 @@ function FilterCard({
             </>
           ) : (
             <>
-              <p className="text-housing-500">Per delivery</p>
+              <p className="text-housing-500">{f.plan === "value" ? "Per delivery" : "Per visit"}</p>
               <p className="mt-1 flex h-9 items-center font-medium tabular-nums">
-                {formatCents(charge(f).totalCents)}
-                {f.plan === "value" ? (
-                  <s className="ml-2 font-normal text-housing-500">{formatCents(f.unitPriceCents * f.quantity)}</s>
-                ) : (
+                {formatCents(nextCharge(location, f).totalCents)}
+                {f.plan !== "value" && (
                   <span className="ml-2 text-xs font-normal text-housing-500">
-                    {formatCents(charge(f).filtersCents)} filter + {formatCents(charge(f).serviceCents)}{" "}
-                    {f.plan === "best" ? "visit" : "delivery"}
+                    covers {nextCharge(location, f).filters} filter{nextCharge(location, f).filters === 1 ? "" : "s"}
                   </span>
                 )}
               </p>
@@ -539,10 +528,10 @@ function FilterCard({
           <legend className="text-sm text-housing-500">Plan</legend>
           <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
             {PLANS.map((p, i) => {
-              const c = charge(f, p.id);
+              const c = nextCharge(location, f, p.id);
               const checked = f.plan === p.id;
               const allowed = planAllowed(p.id, { handService });
-              const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
+              const Icon = p.id === "value" ? Truck : Wrench;
               return (
                 <label
                   key={p.id}
@@ -587,12 +576,9 @@ function FilterCard({
                   ) : (
                     <span className="mt-1.5 font-medium tabular-nums">
                       {formatCents(c.totalCents)}
-                      {c.serviceCents > 0 && (
-                        <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
-                          {" "}
-                          incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
-                        </span>
-                      )}
+                      <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
+                        {p.id === "value" ? " per delivery" : " per visit"}
+                      </span>
                     </span>
                   )}
                 </label>
@@ -621,7 +607,7 @@ function FilterCard({
               disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
-              {f.plan === "best" || f.plan === "industrial" ? (
+              {f.plan !== "value" ? (
                 <Wrench className="size-4" aria-hidden />
               ) : (
                 <Truck className="size-4" aria-hidden />
@@ -679,8 +665,10 @@ function IndustrialServicePanel({
             <span>Industrial service{on && <span className="font-normal"> is on at this site</span>}</span>
           </h2>
           <p className={`mt-1 ${on ? "text-white/80" : "text-housing-500"}`}>
-            {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month for this site. Our technicians handle every filter
-            here, air, water and kitchen, on one schedule.
+            {INDUSTRIAL_TIERS.map((t) => `${formatCents(t.visitCents)} a visit for up to ${t.upTo} air filters`).join(
+              ", ",
+            )}
+            . One visit every three months.
           </p>
         </div>
         {available || on ? (

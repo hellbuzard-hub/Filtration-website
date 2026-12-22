@@ -137,8 +137,8 @@ export function LocationForm() {
       <p role="status" aria-live="polite" className="text-sm text-housing-500">
         {zipComplete &&
           (inServiceArea(zip)
-            ? "Good news: hand delivery and replacement are offered at this ZIP code."
-            : `Filters here ship on the Value plan. Hand delivery and replacement are offered ${SERVICE_AREA_TEXT}.`)}
+            ? "Good news: Value and Best visits are offered at this ZIP code."
+            : `Filters here are shipped to you. Value and Best visits are offered ${SERVICE_AREA_TEXT}.`)}
       </p>
       {kind === "BUSINESS" && (
         <Field label="Purchase order number" name="poNumber" state={state} optional maxLength={40} />
