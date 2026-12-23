@@ -2,7 +2,7 @@
 // the home page, the hub and the server. A visit is priced as a whole, so two
 // filters replaced on the same day are one visit, not two.
 // Prices are proposals until supplier quotes are in.
-import { planById, type PlanId } from "./plans";
+import { INDUSTRIAL_SERVICE, planById, type PlanId } from "./plans";
 
 export const MERV_RATINGS = [8, 11, 13] as const;
 export type Merv = (typeof MERV_RATINGS)[number];
@@ -98,6 +98,9 @@ export const INDUSTRIAL_TIERS = [
   { name: "Medium", upTo: 30, visitCents: 64900 },
   { name: "Large", upTo: 100, visitCents: 185000 },
 ] as const;
+
+/** Whether a site is small enough for a standard Industrial visit. Only air filters count. */
+export const industrialFits = (items: readonly VisitItem[]) => airCount(items) <= INDUSTRIAL_SERVICE.maxFilters;
 
 export function industrialVisitCharge(items: readonly VisitItem[]) {
   const count = airCount(items);

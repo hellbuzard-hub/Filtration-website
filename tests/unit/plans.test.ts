@@ -6,6 +6,7 @@ import {
   BASE_VISIT_CENTS,
   dayCharge,
   EXTRA_FILTER_CENTS,
+  industrialFits,
   industrialVisitCharge,
   installedCents,
   MERV_RATINGS,
@@ -190,6 +191,12 @@ test("service area: 25 miles of Dayton or Springfield, Ohio, by ZIP", () => {
   assert.equal(inServiceArea(""), false);
   assert.equal(inServiceArea("4540"), false);
   assert.equal(inServiceArea(null), false);
+});
+
+test("Industrial service covers up to 100 air filters a site, and other filters don't count", () => {
+  assert.equal(industrialFits([air(100, 8, 2)]), true);
+  assert.equal(industrialFits([air(60, 8), air(41, 8)]), false);
+  assert.equal(industrialFits([air(100, 8), { quantity: 40, unitPriceCents: 1000 }]), true);
 });
 
 test("Industrial service: priced per visit, only at business sites in the area", () => {

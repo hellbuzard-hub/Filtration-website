@@ -7,6 +7,7 @@ import {
   defaultShipOn,
   dueOn,
   lifeUsed,
+  localDay,
   status,
   upcomingVisits,
   type SubscribedFilter,
@@ -32,6 +33,12 @@ test("date helpers are timezone-safe", () => {
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.equal(addDays("2028-02-28", 1), "2028-02-29");
   assert.equal(daysBetween("2026-03-07", "2026-03-09"), 2); // spans a US DST change
+});
+
+test("today is the date in Ohio, not in UTC", () => {
+  assert.equal(localDay(Date.parse("2026-12-23T02:09:00Z")), "2026-12-22", "9:09 pm the evening before");
+  assert.equal(localDay(Date.parse("2026-12-23T05:00:00Z")), "2026-12-23", "midnight");
+  assert.equal(localDay(Date.parse("2026-07-05T03:59:00Z")), "2026-07-04", "daylight time");
 });
 
 test("due date, life used and status", () => {

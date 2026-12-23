@@ -63,6 +63,19 @@ export type Location = {
 
 const toDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+const OHIO = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+/** The date in Ohio, where we work, as yyyy-mm-dd. In the evening it's a day behind UTC. */
+export function localDay(ms: number) {
+  const part = Object.fromEntries(OHIO.formatToParts(ms).map((p) => [p.type, p.value]));
+  return `${part.year}-${part.month}-${part.day}`;
+}
+
 export const addDays = (iso: string, days: number) => isoDay(toDay(iso) + days * DAY_MS);
 export const daysBetween = (fromIso: string, toIso: string) => Math.round((toDay(toIso) - toDay(fromIso)) / DAY_MS);
 
