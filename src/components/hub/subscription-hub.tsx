@@ -32,6 +32,7 @@ import {
   type PlanId,
 } from "@/lib/subscriptions/plans";
 import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS, visitName } from "@/lib/subscriptions/visits";
+import { addFilterUrl } from "@/lib/subscriptions/add-filter";
 import { OutsideArea } from "@/components/layout/outside-area";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
@@ -60,7 +61,12 @@ const SEND_LABEL: Record<PlanId, string> = {
   industrial: "Request a visit now",
 };
 
-type State = { locations: Location[]; notices: Record<string, string> };
+type State = {
+  /** The list as the server last sent it. */
+  from: Location[];
+  locations: Location[];
+  notices: Record<string, string>;
+};
 
 function describe(
   loc: Location,
@@ -94,6 +100,7 @@ function describe(
 
 type ServiceChange = { locationId: string; on: boolean };
 type Change =
+  | { kind: "load"; locations: Location[] }
   | { kind: "filter"; action: HubAction; result?: HubActionResult }
   | { kind: "service"; change: ServiceChange; result?: ServiceActionResult };
 
@@ -114,6 +121,7 @@ export function SubscriptionHub({
 }) {
   const [state, apply] = useReducer(
     (s: State, change: Change): State => {
+      if (change.kind === "load") return { from: change.locations, locations: change.locations, notices: {} };
       if (change.kind === "service") {
         const key = `service:${change.change.locationId}`;
         const { result } = change;
@@ -128,7 +136,7 @@ export function SubscriptionHub({
         const notice = change.change.on
           ? "Industrial service started. Every filter here is now replaced by a technician."
           : "Industrial service ended. Nothing more is scheduled or charged here until you choose Base, Value or Best for a filter.";
-        return { locations, notices: { ...s.notices, [key]: notice } };
+        return { ...s, locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
       if (result && !result.ok) return { ...s, notices: { ...s.notices, [action.id]: result.error } };
@@ -144,10 +152,13 @@ export function SubscriptionHub({
           return next;
         }),
       }));
-      return { locations, notices: { ...s.notices, [action.id]: notice } };
+      return { ...s, locations, notices: { ...s.notices, [action.id]: notice } };
     },
-    { locations: initial, notices: {} },
+    { from: initial, locations: initial, notices: {} },
   );
+  // Next.js keeps this page in memory between visits, so start over when the server sends a new list:
+  // a filter was added, or someone else signed in on the same computer.
+  if (state.from !== initial) apply({ kind: "load", locations: initial });
   const [pending, startTransition] = useTransition();
   const failed = "That change didn't save. Check your connection and try again.";
   const dispatch = (action: HubAction) => {
@@ -181,6 +192,16 @@ export function SubscriptionHub({
     );
   }
 
+  // Arrow keys move between location tabs, as screen readers announce for tabs.
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const last = state.locations.length - 1;
+    const to = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setActiveId(state.locations[to].id);
+    (e.currentTarget.parentElement?.children[to] as HTMLElement).focus();
+  };
+
   const all = state.locations.flatMap((l) => l.filters);
   const visits = upcomingVisits(state.locations);
   // Every visit in the window, with everything due on one day priced as one visit.
@@ -193,7 +214,8 @@ export function SubscriptionHub({
         <div>
           <h1 className="text-3xl font-bold font-plate sm:text-4xl">Your filters</h1>
           <p className="mt-2 text-housing-500">
-            {all.length} filters at {state.locations.length} locations.{" "}
+            {all.length} {all.length === 1 ? "filter" : "filters"} at {state.locations.length}{" "}
+            {state.locations.length === 1 ? "location" : "locations"}.{" "}
             {needsAttention > 0 ? `${needsAttention} due within two weeks.` : "Nothing due in the next two weeks."}
           </p>
         </div>
@@ -201,7 +223,7 @@ export function SubscriptionHub({
 
       {persist ? (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/account/subscriptions/new" className="btn text-sm btn-primary">
+          <Link href={addFilterUrl({ location: active.id })} className="btn text-sm btn-primary">
             Add a filter
           </Link>
           <Link href="/account/locations/new" className="btn text-sm btn-outline">
@@ -227,7 +249,7 @@ export function SubscriptionHub({
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Filters by location" className="min-w-0">
           <div role="tablist" aria-label="Locations" className="flex gap-2 overflow-x-auto border-b border-line">
-            {state.locations.map((loc) => {
+            {state.locations.map((loc, i) => {
               const selected = loc.id === active.id;
               const Icon = loc.kind === "home" ? House : Building2;
               return (
@@ -236,8 +258,10 @@ export function SubscriptionHub({
                   role="tab"
                   id={`tab-${loc.id}`}
                   aria-selected={selected}
-                  aria-controls={`panel-${loc.id}`}
+                  aria-controls={selected ? `panel-${loc.id}` : undefined}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveId(loc.id)}
+                  onKeyDown={(e) => onTabKey(e, i)}
                   className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${
                     selected
                       ? "border-clearwater text-housing"
@@ -273,7 +297,7 @@ export function SubscriptionHub({
               <p className="mt-4 text-housing-500">
                 No filters here yet.{" "}
                 <Link
-                  href="/account/subscriptions/new"
+                  href={addFilterUrl({ location: active.id })}
                   className="font-semibold text-clearwater-600 underline underline-offset-2"
                 >
                   Add a filter
@@ -431,6 +455,8 @@ function FilterCard({
   // Unique radio names: Next.js keeps a hidden copy of the page mounted, and
   // two mounted radio groups with one name break React's radio handling.
   const uid = useId();
+  // What's being typed in the quantity box. Otherwise it shows the saved number.
+  const [typed, setTyped] = useState<string>();
   const st = status(f, today);
   const due = dueOn(f);
   const left = daysBetween(today, due);
@@ -446,7 +472,7 @@ function FilterCard({
 
   return (
     <li
-      className={`rounded-panel border bg-white p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "opacity-80" : ""}`}
+      className={`rounded-panel border p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "bg-media" : "bg-white"}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
@@ -505,8 +531,13 @@ function FilterCard({
                 inputMode="numeric"
                 min={1}
                 max={MAX_QUANTITY}
-                defaultValue={f.quantity}
-                onBlur={(e) => dispatch({ type: "setQuantity", id: f.id, quantity: Number(e.target.value) })}
+                value={typed ?? f.quantity}
+                onChange={(e) => setTyped(e.target.value)}
+                onBlur={() => {
+                  const quantity = Number(typed ?? f.quantity);
+                  setTyped(undefined);
+                  if (quantity !== f.quantity) dispatch({ type: "setQuantity", id: f.id, quantity });
+                }}
                 className="mt-1 h-9 w-28 rounded-field border border-line px-2 font-medium tabular-nums"
               />
             </>

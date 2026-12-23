@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Factory } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
@@ -7,9 +8,12 @@ import { FindForm } from "@/components/layout/find-form";
 import { DIVISION_ICON } from "@/components/layout/division-icon";
 import { DIVISIONS, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
+import { signUpUrl } from "@/lib/subscriptions/add-filter";
 import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
 import { INDUSTRIAL_TIERS } from "@/lib/subscriptions/visits";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const LOOKUPS = [
   {
@@ -25,7 +29,7 @@ const LOOKUPS = [
   {
     title: "By part number",
     example: "EDR1RXD1",
-    body: "Any manufacturer or cross-reference number on the old cartridge works.",
+    body: "Printed on the old cartridge. We check it against the maker's and cross-reference numbers we list.",
   },
 ];
 
@@ -56,7 +60,6 @@ const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
     { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
     { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
     { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
-    { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
   ],
 };
 
@@ -71,7 +74,7 @@ const CAPABILITIES: { spec: string; value: string }[] = [
 ];
 
 const KITCHEN = [
-  { name: "Ice machines", detail: "Genuine Everpure i2000², i4000² and 7FC-S cartridges, every 6 months" },
+  { name: "Ice machines", detail: "Everpure i2000², i4000² and 7FC-S cartridges, every 6 months" },
   { name: "Coffee and espresso", detail: "Scale-control cartridges sized to daily volume" },
   { name: "Combi and steam ovens", detail: "Scale-reduction cartridges that protect steam generators" },
   { name: "Exhaust hoods", detail: "Stainless baffle grease filters in 8 sizes, sold in 6-packs" },
@@ -141,7 +144,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="divisions-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-16 sm:px-6">
+      <section aria-labelledby="divisions-title" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         <h2 id="divisions-title" className="text-2xl font-bold font-plate sm:text-3xl">
           One supplier for all your filtration
         </h2>
@@ -164,7 +167,7 @@ export default function HomePage() {
                 key={id}
                 id={id}
                 aria-labelledby={`${id}-title`}
-                className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7"
+                className="flex scroll-mt-2 flex-col bg-white p-6 sm:p-7"
               >
                 <Icon className="size-7 text-clearwater" aria-hidden />
                 <h3 id={`${id}-title`} className="mt-4 text-2xl font-bold font-plate">
@@ -188,7 +191,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="business" aria-labelledby="business-title" className="scroll-mt-16 bg-housing text-white">
+      <section id="business" aria-labelledby="business-title" className="bg-housing text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
           <div>
             <Factory className="size-8 text-[#3fbcb6]" aria-hidden />
@@ -201,8 +204,8 @@ export default function HomePage() {
             </p>
           </div>
           {/* Styled after an equipment rating plate. */}
-          <dl className="rounded-panel border border-white/25 p-1">
-            <div className="rounded-[7px] border border-white/15">
+          <div className="rounded-panel border border-white/25 p-1">
+            <dl className="rounded-[7px] border border-white/15">
               {CAPABILITIES.map((row, i) => (
                 <div
                   key={row.spec}
@@ -212,12 +215,12 @@ export default function HomePage() {
                   <dd className="font-medium">{row.value}</dd>
                 </div>
               ))}
-            </div>
-          </dl>
+            </dl>
+          </div>
         </div>
       </section>
 
-      <section id="foodservice" aria-labelledby="food-title" className="scroll-mt-20 border-b border-line bg-white">
+      <section id="foodservice" aria-labelledby="food-title" className="border-b border-line bg-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.5fr]">
           <div>
             <h2 id="food-title" className="text-2xl font-bold font-plate sm:text-3xl">
@@ -229,7 +232,7 @@ export default function HomePage() {
               a service log for your inspections.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/account/register" className="btn btn-primary">
+              <Link href={signUpUrl()} className="btn btn-primary">
                 Set up your kitchen
               </Link>
               <Link href="#industrial-service" className="btn btn-outline">
@@ -248,11 +251,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section
-        id="subscriptions"
-        aria-labelledby="subs-title"
-        className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6"
-      >
+      <section id="subscriptions" aria-labelledby="subs-title" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <h2 id="subs-title" className="text-2xl font-bold font-plate sm:text-3xl">
@@ -304,7 +303,7 @@ export default function HomePage() {
       </section>
 
       <section id="plans" aria-labelledby="plans-title" className="border-t border-line bg-media-deep">
-        <div className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <h2 id="plans-title" className="text-2xl font-bold font-plate sm:text-3xl">
             Plans for your home
           </h2>
@@ -320,7 +319,7 @@ export default function HomePage() {
           <section
             id="industrial-service"
             aria-labelledby="industrial-service-title"
-            className="mt-12 grid scroll-mt-20 gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
+            className="mt-12 grid scroll-mt-2 gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
           >
             <div>
               <h3 id="industrial-service-title" className="flex items-center gap-3 text-2xl font-bold font-plate">

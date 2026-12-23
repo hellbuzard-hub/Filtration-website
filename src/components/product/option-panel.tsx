@@ -8,6 +8,7 @@ import { formatCents } from "@/lib/money";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { BASE_VISIT_CENTS, installedCents, SETUP_FEE_CENTS } from "@/lib/subscriptions/visits";
 import { intervalText } from "@/lib/subscriptions/schedule";
+import { addFilterUrl } from "@/lib/subscriptions/add-filter";
 import { airSku, FORMAT_LABEL } from "@/lib/catalog/sku";
 import type { VariantView } from "@/lib/data/catalog";
 
@@ -112,18 +113,22 @@ export function OptionPanel({ product, variants, airLines, initialSku }: Props &
             <legend className="text-sm font-semibold">
               Size <span className="font-normal text-housing-500">(width × height, as printed on the frame)</span>
             </legend>
-            <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Size">
+            <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
               {sizesAtDepth.map((x) => (
-                <button
+                <label
                   key={x.sku}
-                  type="button"
-                  role="radio"
-                  aria-checked={x.sku === v.sku}
-                  onClick={() => setSku(x.sku)}
-                  className={`rounded-field px-2 py-2 text-base font-condensed tabular-nums ${x.sku === v.sku ? "bg-clearwater font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
+                  className={`cursor-pointer rounded-field px-2 py-2 text-center text-base font-condensed tabular-nums has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${x.sku === v.sku ? "bg-clearwater-600 font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
                 >
+                  <input
+                    type="radio"
+                    name={`size-${uid}`}
+                    value={x.sku}
+                    checked={x.sku === v.sku}
+                    onChange={() => setSku(x.sku)}
+                    className="sr-only"
+                  />
                   {x.widthIn} × {x.heightIn}
-                </button>
+                </label>
               ))}
             </div>
           </fieldset>
@@ -183,10 +188,7 @@ export function OptionPanel({ product, variants, airLines, initialSku }: Props &
           A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee.
         </p>
       </div>
-      <Link
-        href={`/account/subscriptions/new?sku=${encodeURIComponent(v.sku)}`}
-        className="mt-5 btn w-full btn-primary"
-      >
+      <Link href={addFilterUrl({ sku: v.sku })} className="mt-5 btn w-full btn-primary">
         <Wrench className="size-4" aria-hidden /> Have us install it
       </Link>
       <p className="mt-2 text-sm text-housing-500">Offered {SERVICE_AREA_TEXT}.</p>

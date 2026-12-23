@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { Check, Star, Wrench } from "lucide-react";
 import { formatCents } from "@/lib/money";
+import { signUpUrl } from "@/lib/subscriptions/add-filter";
 import { planById } from "@/lib/subscriptions/plans";
 import {
   BASE_VISIT_CENTS,
@@ -110,7 +111,7 @@ export function HomePlans() {
               "A reminder before each visit",
             ]}
           />
-          <Link href="/account/register" className="mt-auto btn w-full btn-primary">
+          <Link href={signUpUrl({ plan: "good" })} className="mt-auto btn w-full btn-primary">
             Set up Base
           </Link>
         </li>
@@ -151,7 +152,7 @@ export function HomePlans() {
                 setup fee.
               </p>
               <Includes items={plan.includes} dark={top} />
-              <Link href="/account/register" className="mt-auto btn w-full btn-primary">
+              <Link href={signUpUrl({ plan: id })} className="mt-auto btn w-full btn-primary">
                 Set up {plan.name}
               </Link>
             </li>
@@ -159,17 +160,18 @@ export function HomePlans() {
         })}
       </ul>
 
-      <div className="mt-8 overflow-x-auto rounded-panel border border-line bg-white">
-        <table className="w-full min-w-[34rem] text-left text-sm">
-          <caption className="px-5 pt-4 pb-2 text-left font-semibold">Prices by MERV rating</caption>
+      <div className="mt-8 rounded-panel border border-line bg-white">
+        <table className="w-full text-left text-sm">
+          <caption className="px-4 pt-4 pb-2 text-left font-semibold sm:px-5">Prices by MERV rating</caption>
           <thead className="text-housing-500">
             <tr>
-              <th scope="col" className="px-5 py-2 font-medium">
+              <th scope="col" className="px-4 py-2 font-medium sm:px-5">
                 Plan
               </th>
               {MERV_RATINGS.map((m) => (
-                <th key={m} scope="col" className="px-5 py-2 text-right font-medium">
-                  MERV {m}
+                <th key={m} scope="col" className="py-2 pr-4 text-right font-medium sm:px-5">
+                  <span className="sr-only sm:not-sr-only">MERV </span>
+                  {m}
                 </th>
               ))}
             </tr>
@@ -182,12 +184,12 @@ export function HomePlans() {
               { name: "Each extra 1-inch filter", prices: EXTRA_FILTER_CENTS },
             ].map((row) => (
               <tr key={row.name} className="border-t border-line">
-                <th scope="row" className="px-5 py-2.5 font-medium">
+                <th scope="row" className="px-4 py-2.5 font-medium sm:px-5">
                   {row.name}
                 </th>
                 {MERV_RATINGS.map((m) => (
-                  <td key={m} className="px-5 py-2.5 text-right tabular-nums">
-                    {formatCents(row.prices[m])}
+                  <td key={m} className="py-2.5 pr-4 text-right tabular-nums sm:px-5">
+                    {formatCents(row.prices[m]).replace(".00", "")}
                   </td>
                 ))}
               </tr>

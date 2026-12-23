@@ -48,6 +48,7 @@ export function NewSubscriptionForm({
   today,
   initialLocationId,
   initialSku,
+  initialPlan = "good",
 }: {
   locations: PickerLocation[];
   products: PickerProduct[];
@@ -55,6 +56,8 @@ export function NewSubscriptionForm({
   initialLocationId?: string;
   /** Opens the form on this option, from a product page. */
   initialSku?: string;
+  /** Opens the form on this plan, from the home page. */
+  initialPlan?: "good" | "best";
 }) {
   const startProduct = products.find((p) => p.variants.some((v) => v.sku === initialSku)) ?? products[0];
   const startVariant = startProduct?.variants.find((v) => v.sku === initialSku) ?? startProduct?.variants[0];
@@ -67,7 +70,7 @@ export function NewSubscriptionForm({
   // Controlled so a failed submit keeps what the customer typed.
   const [label, setLabel] = useState("");
   const [installedOn, setInstalledOn] = useState(today);
-  const [plan, setPlan] = useState<"good" | "best">("good");
+  const [plan, setPlan] = useState(initialPlan);
 
   const location = locations.find((l) => l.id === locationId);
   const product = products.find((p) => p.id === productId);
