@@ -26,7 +26,14 @@ export const subscriptionSelect = {
   nextShipOn: true,
   status: true,
   variant: {
-    select: { sku: true, name: true, priceCents: true, product: { select: { name: true, ratedDays: true } } },
+    select: {
+      sku: true,
+      name: true,
+      priceCents: true,
+      merv: true,
+      depthIn: true,
+      product: { select: { name: true, ratedDays: true } },
+    },
   },
 } satisfies Prisma.SubscriptionSelect;
 
@@ -41,6 +48,8 @@ export function toHubFilter(s: SubscriptionRow): SubscribedFilter {
     sku: s.variant.sku,
     quantity: s.quantity,
     unitPriceCents: s.variant.priceCents,
+    merv: s.variant.merv,
+    depthIn: s.variant.depthIn,
     ratedDays: s.variant.product.ratedDays,
     intervalDays: s.intervalDays,
     installedOn: dateOnly(s.installedOn),

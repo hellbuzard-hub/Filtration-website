@@ -6,6 +6,7 @@ import { FindForm } from "@/components/layout/find-form";
 import { ProductCard } from "@/components/product/product-card";
 import { searchCatalog, type ProductSummary } from "@/lib/data/catalog";
 import { parseQuery, sizeLabel, type ParsedQuery } from "@/lib/catalog/query";
+import { installedCents } from "@/lib/subscriptions/visits";
 import { safeText } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Find my filter", robots: { index: false } };
@@ -25,7 +26,7 @@ export default function FindPage({ searchParams }: PageProps<"/find">) {
 
 const HELP = [
   ["A filter size", "16x25x1 or 20 × 20 × 4, as printed on the frame of an air filter"],
-  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or any number on the old cartridge"],
+  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or another number printed on the old cartridge"],
   ["A refrigerator model", "From the sticker inside the fridge, like WRS325SDHZ"],
   ["What it is", "ice machine, big blue carbon, hood filter, hydraulic"],
 ] as const;
@@ -97,7 +98,7 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
                 <ProductCard
                   product={m.product}
                   sku={v.sku}
-                  priceCents={v.priceCents}
+                  priceCents={installedCents(v)}
                   detail={`${v.name} in, MERV ${v.merv}`}
                 />
               </li>

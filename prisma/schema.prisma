@@ -2,7 +2,7 @@
 //
 // Money is integer cents everywhere. Prices are never taken from the client:
 // checkout and subscription billing re-read Variant.priceCents from this table.
-// Dates that are calendar days (install, next shipment) use @db.Date so they
+// Dates that are calendar days (install, next visit) use @db.Date so they
 // don't shift with time zones.
 
 generator client {
@@ -50,7 +50,7 @@ model Location {
   region      String       @db.VarChar(2) // US state code
   postalCode  String       @db.VarChar(10)
   poNumber    String? // business locations only
-  /// Monthly Industrial service contract: technicians replace every filter here.
+  /// Industrial service: technicians replace every filter here, one visit every 3 months.
   /// Business locations inside the service area only.
   industrialService Boolean @default(false)
   createdAt   DateTime     @default(now())
@@ -181,11 +181,11 @@ model Supplier {
 
 // ─────────────────────────── Subscriptions ───────────────────────────
 
-/// Service plan, cheapest first. Prices and fees live in src/lib/subscriptions/plans.ts.
+/// Service plan, cheapest first. Prices live in src/lib/subscriptions/visits.ts.
 enum Plan {
-  VALUE // shipped
-  GOOD // hand delivered
-  BEST // hand replaced by a technician
+  VALUE // no plan chosen; was filters shipped to the customer
+  GOOD // Base or Value visit
+  BEST // Best visit
   INDUSTRIAL // covered by the location's Industrial service contract
 }
 
@@ -206,7 +206,7 @@ model Subscription {
   plan         Plan               @default(VALUE)
   intervalDays Int
   installedOn  DateTime           @db.Date
-  /// Null while paused or cancelled.
+  /// The next visit. Null while paused or cancelled.
   nextShipOn   DateTime?          @db.Date
   status       SubscriptionStatus @default(ACTIVE)
   /// Set in step 4 when billing moves to Stripe.

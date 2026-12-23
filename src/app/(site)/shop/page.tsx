@@ -4,7 +4,8 @@ import { DIVISIONS } from "@/lib/catalog/divisions";
 
 export const metadata: Metadata = {
   title: "Shop filters",
-  description: "Air, water and industrial filters, one time or on a subscription.",
+  description: "Air, water and industrial filters, installed on a schedule around Dayton and Springfield, Ohio.",
+  alternates: { canonical: "/shop" },
 };
 
 export default function ShopPage() {

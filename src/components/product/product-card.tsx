@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
-import { unitPriceCents } from "@/lib/cart/pricing";
 import { intervalText } from "@/lib/subscriptions/schedule";
 import type { ProductSummary } from "@/lib/data/catalog";
 
@@ -14,7 +13,7 @@ export function ProductCard({
   /** Open the product on this option. */
   sku?: string;
   detail?: string;
-  /** The option's own price, when the card stands for one option. */
+  /** The option's own installed price, when the card stands for one option. */
   priceCents?: number;
 }) {
   const href = `/products/${product.slug}${sku ? `?sku=${encodeURIComponent(sku)}` : ""}`;
@@ -34,8 +33,8 @@ export function ProductCard({
           {from}
           <span className="text-base font-semibold text-housing tabular-nums">{formatCents(price)}</span>
         </span>
-        <span className="text-right text-sm text-clearwater-600 tabular-nums">
-          {formatCents(unitPriceCents(price, "subscribe"))} on subscription
+        <span className="text-right text-sm text-clearwater-600">
+          {product.category === "AIR" ? "a visit, installed" : "added to a visit"}
         </span>
       </span>
     </Link>

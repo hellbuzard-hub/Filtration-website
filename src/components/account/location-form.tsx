@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createLocation, type LocationFormState } from "@/app/(site)/account/locations/actions";
 import { inServiceArea, SERVICE_AREA_TEXT } from "@/lib/service-area";
+import type { FilterChoice } from "@/lib/subscriptions/add-filter";
 import { US_STATES } from "@/lib/validation";
 
 const input =
@@ -49,7 +50,8 @@ function Field({
   );
 }
 
-export function LocationForm() {
+/** With a `choice`, the customer is on the way to adding a filter and goes on to it after saving. */
+export function LocationForm({ choice }: { choice?: FilterChoice }) {
   const [state, action, pending] = useActionState<LocationFormState, FormData>(createLocation, {});
   const [kind, setKind] = useState(state.values?.kind ?? "HOME");
   const [zip, setZip] = useState(state.values?.postalCode ?? "");
@@ -66,6 +68,9 @@ export function LocationForm() {
           {state.error}
         </p>
       )}
+      {choice && <input type="hidden" name="next" value="filter" />}
+      {choice?.sku && <input type="hidden" name="sku" value={choice.sku} />}
+      {choice?.plan && <input type="hidden" name="plan" value={choice.plan} />}
       <fieldset>
         <legend className="text-sm font-semibold">Type</legend>
         <div className="mt-1 grid grid-cols-2 gap-2">
@@ -137,8 +142,8 @@ export function LocationForm() {
       <p role="status" aria-live="polite" className="text-sm text-housing-500">
         {zipComplete &&
           (inServiceArea(zip)
-            ? "Good news: hand delivery and replacement are offered at this ZIP code."
-            : `Filters here ship on the Value plan. Hand delivery and replacement are offered ${SERVICE_AREA_TEXT}.`)}
+            ? "Good news: Base, Value and Best visits are offered at this ZIP code."
+            : `We don't visit this ZIP code yet, and we don't ship filters. Visits are offered ${SERVICE_AREA_TEXT}.`)}
       </p>
       {kind === "BUSINESS" && (
         <Field label="Purchase order number" name="poNumber" state={state} optional maxLength={40} />

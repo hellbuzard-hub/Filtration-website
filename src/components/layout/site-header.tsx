@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Search, User } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { CartButton } from "@/components/cart/cart-button";
 
 const NAV = [
   { href: "/shop/air", label: "Air" },
@@ -34,7 +33,6 @@ export function SiteHeader() {
           <Link href="/account/subscriptions" className="btn hidden min-h-10 text-sm btn-ink md:inline-flex">
             <User className="size-4" aria-hidden /> My filters
           </Link>
-          <CartButton />
         </div>
       </div>
     </header>

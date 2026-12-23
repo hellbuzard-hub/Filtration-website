@@ -1,6 +1,9 @@
 // Service plans for filter subscriptions, from least to most hands-on.
-// Pure data and arithmetic: the hub and home page show these, and the server
-// will price deliveries with the same function once billing is live (step 4).
+// Pure data: the hub and home page show these. Visit prices are in visits.ts.
+// The ids are stored in the database and predate the current names: "value" is
+// left from when we shipped filters and now means no plan chosen, "good" is
+// shown as Base (one filter a visit) or Value (two or more) and "best" as Best.
+// Keep them stable.
 // Prices are proposals until supplier quotes and local labor costs are in.
 
 export const PLAN_IDS = ["value", "good", "best", "industrial"] as const;
@@ -13,65 +16,49 @@ export type Plan = {
   method: string;
   summary: string;
   includes: string[];
-  /** Discount off the one-time filter price. */
-  discount: number;
-  /** Charged once per delivery, whatever the quantity. */
-  visitFeeCents: number;
-  /** Filters per delivery covered by the visit fee (hand replacement only). */
-  includedUnits: number;
-  /** Per filter above includedUnits (installation labor). */
-  extraUnitCents: number;
-  /** Needs a driver or technician, so only offered inside the service area. */
-  inPerson: boolean;
 };
 
-/** The three plans a customer picks per filter, cheapest first. */
+/** The plans a customer picks per filter, cheapest first. */
 export const PLANS: readonly Plan[] = [
   {
-    id: "value",
-    name: "Value",
-    method: "Shipped",
-    summary: "We ship each filter a week before it's due. You swap it yourself.",
-    includes: ["15% off every filter", "Free shipping", "Skip, move or pause any time"],
-    discount: 0.15,
-    visitFeeCents: 0,
-    includedUnits: 0,
-    extraUnitCents: 0,
-    inPerson: false,
-  },
-  {
     id: "good",
-    name: "Good",
-    method: "Hand delivered",
-    summary: "A Filtronix driver brings it to your door on a set day and takes the old filter away for recycling.",
-    includes: ["Everything in Value", "Hand delivery on a day you choose", "Old filters taken for recycling"],
-    discount: 0.15,
-    visitFeeCents: 599,
-    includedUnits: 0,
-    extraUnitCents: 0,
-    inPerson: true,
+    name: "Value",
+    method: "We replace it",
+    summary:
+      "We bring your filters, install them and take the old ones away. A visit with fewer than two air filters is billed at the lower Base price.",
+    includes: [
+      "Up to two 1-inch air filters each visit",
+      "MERV 8, 11 or 13, your choice",
+      "Installed for you, old filters taken away",
+      "A reminder before each visit",
+    ],
   },
   {
     id: "best",
     name: "Best",
-    method: "Hand replaced",
-    summary: "A technician brings the filter, installs it, checks the seals and housing, and takes the old one away.",
+    method: "We replace it",
+    summary: "For homes with three or four filters. Everything in Value, with priority scheduling.",
     includes: [
-      "Everything in Good",
-      "20% off every filter",
-      "Installed by a technician",
-      "Seal and housing check at each visit",
+      "Up to four 1-inch air filters each visit",
+      "MERV 8, 11 or 13, your choice",
+      "Priority scheduling",
+      "One spare filter a year",
+      "A record of every filter we change",
     ],
-    discount: 0.2,
-    visitFeeCents: 1999,
-    includedUnits: 4,
-    extraUnitCents: 250,
-    inPerson: true,
   },
 ];
 
+/** A filter with no visit plan: nothing is scheduled or charged until the customer picks one. */
+const NO_PLAN: Plan = {
+  id: "value",
+  name: "No plan",
+  method: "",
+  summary: "Nothing is scheduled or charged for this filter until you choose a plan.",
+  includes: [],
+};
+
 /**
- * Industrial service is a monthly contract per business site, not a per-filter
+ * Industrial service is an agreement per business site, not a per-filter
  * choice: while it's on, every filter at the site is on this plan.
  */
 const INDUSTRIAL_PLAN: Plan = {
@@ -80,27 +67,21 @@ const INDUSTRIAL_PLAN: Plan = {
   method: "Site service",
   summary: "A technician replaces it on schedule with every other filter at this site.",
   includes: [],
-  discount: 0.25,
-  visitFeeCents: 0,
-  includedUnits: 0,
-  extraUnitCents: 0,
-  inPerson: true,
 };
 
 export const INDUSTRIAL_SERVICE = {
-  monthlyCents: 14900,
-  /** Larger sites are quoted. */
-  maxFilters: 150,
+  /** Air filters per visit. Larger sites are quoted. */
+  maxFilters: 100,
   includes: [
-    "A technician replaces every filter at the site on schedule, in one visit where dates line up",
-    "25% off every filter, with no visit or installation fees",
-    "Kitchen hood grease filters swapped on your schedule",
+    "Up to 2-inch MERV 8 air filters and the labor to replace them",
+    "One visit every three months, billed after the work is done",
+    "Water, kitchen and other filters replaced on the same visit, priced per filter",
     "Service log for each visit, for inspections and audits",
-    "Next-business-day visit when something fails between visits",
   ],
 } as const;
 
-export const planById = (id: PlanId) => (id === "industrial" ? INDUSTRIAL_PLAN : PLANS.find((p) => p.id === id)!);
+export const planById = (id: PlanId) =>
+  id === "industrial" ? INDUSTRIAL_PLAN : (PLANS.find((p) => p.id === id) ?? NO_PLAN);
 export const isPlanId = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
 
 export type PlanContext = {
@@ -112,25 +93,14 @@ export type PlanContext = {
 
 /**
  * Whether a filter at a location may use a plan. Industrial sites use only the
- * industrial plan; elsewhere in-person plans need the service area.
+ * industrial plan; elsewhere every plan is a visit, so it needs the service area.
+ * Nobody can choose "value", which means no plan.
  */
 export function planAllowed(id: PlanId, ctx: PlanContext) {
   if (ctx.industrial) return id === "industrial";
-  if (id === "industrial") return false;
-  return ctx.handService || !planById(id).inPerson;
+  return ctx.handService && (id === "good" || id === "best");
 }
 
 /** Industrial service can be added to business locations inside the service area. */
 export const industrialServiceAvailable = (loc: { kind: "home" | "business"; handService: boolean }) =>
   loc.kind === "business" && loc.handService;
-
-export type Charge = { filtersCents: number; serviceCents: number; totalCents: number };
-
-/** What one delivery of `quantity` filters costs on a plan. */
-export function deliveryCharge(unitPriceCents: number, quantity: number, planId: PlanId): Charge {
-  const plan = planById(planId);
-  const filtersCents = Math.round(unitPriceCents * (1 - plan.discount)) * quantity;
-  const extraUnits = plan.includedUnits > 0 ? Math.max(0, quantity - plan.includedUnits) : 0;
-  const serviceCents = plan.visitFeeCents + extraUnits * plan.extraUnitCents;
-  return { filtersCents, serviceCents, totalCents: filtersCents + serviceCents };
-}

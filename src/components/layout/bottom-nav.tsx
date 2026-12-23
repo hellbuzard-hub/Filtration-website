@@ -36,7 +36,7 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 py-2.5 text-[0.7rem] font-medium ${active ? "text-clearwater" : "text-housing-500"}`}
+                className={`flex flex-col items-center gap-1 py-2.5 text-[0.7rem] font-medium ${active ? "text-clearwater-600" : "text-housing-500"}`}
               >
                 <Icon className="size-5" aria-hidden />
                 {label}

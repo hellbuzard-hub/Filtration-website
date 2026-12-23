@@ -7,8 +7,9 @@ import {
   defaultShipOn,
   dueOn,
   lifeUsed,
+  localDay,
   status,
-  upcomingShipments,
+  upcomingVisits,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 
@@ -25,13 +26,19 @@ const base: SubscribedFilter = {
   installedOn: addDays(TODAY, -100),
   nextShipOn: addDays(TODAY, 73),
   paused: false,
-  plan: "value",
+  plan: "good",
 };
 
 test("date helpers are timezone-safe", () => {
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.equal(addDays("2028-02-28", 1), "2028-02-29");
   assert.equal(daysBetween("2026-03-07", "2026-03-09"), 2); // spans a US DST change
+});
+
+test("today is the date in Ohio, not in UTC", () => {
+  assert.equal(localDay(Date.parse("2026-12-23T02:09:00Z")), "2026-12-22", "9:09 pm the evening before");
+  assert.equal(localDay(Date.parse("2026-12-23T05:00:00Z")), "2026-12-23", "midnight");
+  assert.equal(localDay(Date.parse("2026-07-05T03:59:00Z")), "2026-07-04", "daylight time");
 });
 
 test("due date, life used and status", () => {
@@ -44,16 +51,16 @@ test("due date, life used and status", () => {
   assert.equal(lifeUsed({ ...base, installedOn: addDays(TODAY, -999) }, TODAY), 1);
 });
 
-test("default shipment is a week before due, never in the past", () => {
+test("default visit is a week before due, never in the past", () => {
   assert.equal(defaultShipOn(base, TODAY), addDays(TODAY, 73));
   assert.equal(defaultShipOn({ ...base, installedOn: addDays(TODAY, -178) }, TODAY), TODAY);
 });
 
-test("skip pushes the next shipment back one interval", () => {
+test("skip pushes the next visit back one interval", () => {
   assert.equal(applyAction(base, { type: "skip", id: "a" }, TODAY).nextShipOn, addDays(TODAY, 253));
 });
 
-test("ship now, pause and resume", () => {
+test("visit now, pause and resume", () => {
   assert.equal(applyAction(base, { type: "shipNow", id: "a" }, TODAY).nextShipOn, TODAY);
   const paused = applyAction(base, { type: "pause", id: "a" }, TODAY);
   assert.equal(paused.paused, true);
@@ -71,11 +78,11 @@ test("changing the interval reschedules; unknown intervals and quantities are ig
   assert.equal(applyAction(base, { type: "skip", id: "other" }, TODAY), base);
 });
 
-test("upcoming shipments group by date and location, soonest first, excluding paused", () => {
+test("upcoming visits group by date and location, soonest first, excluding paused", () => {
   const b = { ...base, id: "b" };
   const c = { ...base, id: "c", nextShipOn: addDays(TODAY, 5) };
   const d = { ...base, id: "d", paused: true, nextShipOn: null };
-  const out = upcomingShipments([
+  const out = upcomingVisits([
     { id: "home", name: "Home", address: "", kind: "home", handService: false, filters: [base, b, c, d] },
   ]);
   assert.deepEqual(

@@ -1,4 +1,4 @@
-// End-to-end check of the storefront and cart, accounts, locations, the
+// End-to-end check of the storefront, accounts, locations, the
 // service area and the hub.
 // Needs a running server (npm start), a migrated and seeded database with the
 // demo customer, and Playwright available to Node.
@@ -36,6 +36,31 @@ const ok = (c, m) => {
   const atHub = (u) => u.pathname === "/account/subscriptions";
 
   // ─────────── Storefront ───────────
+  // On its own page, because the browser logs a missing page as an error.
+  const other = await b.newPage();
+  await other.goto(base + "/no-such-page");
+  ok(
+    (await other.title()) === "Page not found | Filtronix" &&
+      (await other.locator("h1").innerText()).includes("doesn't exist"),
+    "an unknown address shows the site's own page",
+  );
+  await other.goto(base + "/account/subscriptions");
+  await other.waitForURL((u) => u.pathname === "/account/login");
+  ok(true, "hub requires sign-in");
+  await other.setViewportSize({ width: 320, height: 640 });
+  await other.goto(base + "/");
+  ok(
+    await other
+      .locator('table:has(caption:text("Prices by MERV rating"))')
+      .evaluate((t) => t.parentElement.scrollWidth <= t.parentElement.clientWidth),
+    "plan prices fit a small phone",
+  );
+  ok(
+    (await other.locator("text=/smoke detector/i").count()) === 0,
+    "smoke detector batteries stay hidden while they're switched off",
+  );
+  await other.close();
+
   const cards = () => p.locator("[data-testid=product-card]").filter({ visible: true });
 
   await p.goto(base + "/shop/water");
@@ -74,7 +99,7 @@ const ok = (c, m) => {
   await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
   await v("[data-testid=spec-plate]").waitFor();
   ok(
-    (await v("[role=radio][aria-checked=true]").innerText()).includes("16 × 25"),
+    (await v("label:has(input[name^=size]:checked)").innerText()).includes("16 × 25"),
     "product page opens on the size from the link",
   );
   await v('a:has-text("MERV 13")').click();
@@ -82,80 +107,25 @@ const ok = (c, m) => {
   await v('[data-testid=spec-plate]:has-text("PF-AF-16X25X1-M13")').waitFor();
   ok(true, "switching MERV keeps the size");
 
-  const list = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-AF-16X25X1-M13\''));
-  const sub = Math.round(list * 0.85);
-  await v('[aria-label="One more"]').click();
-  await v('button:has-text("Add to cart")').click();
-  await v("[data-testid=cart-line]").waitFor();
-  const money = (c) => "$" + (c / 100).toFixed(2);
-  await p.waitForFunction(
-    (t) => document.querySelector("[data-testid=cart-subtotal]")?.textContent === t,
-    money(sub * 2),
-  );
-  ok(true, `cart opens with 2 on subscription at ${money(sub)} each`);
-  await p.keyboard.press("Escape");
-
-  await p.evaluate(() => {
-    const k = "pureflow.cart.v1";
-    const c = JSON.parse(localStorage.getItem(k));
-    c[0].unitCents = 1;
-    localStorage.setItem(k, JSON.stringify(c));
-  });
-  await p.reload();
-  await v('[data-testid=cart-button][aria-label="Cart, 2 filters"]').waitFor();
-  ok(true, "cart survives a reload");
-  await v("[data-testid=cart-button]").click();
-  await v('dialog [role=status]:has-text("is now")').waitFor();
+  const text = (sel) => v(sel).innerText();
+  ok((await text("[data-testid=visit-price]")).startsWith("$59.00"), "a MERV 13 filter shows the Base visit price");
+  ok((await p.locator("text=/add to cart|shipping/i").filter({ visible: true }).count()) === 0, "no cart or shipping");
   ok(
-    (await v("[data-testid=cart-subtotal]").innerText()) === money(sub * 2),
-    "an edited price in the browser is replaced by the server price",
-  );
-
-  const api = (data, headers = { origin: base }) => p.request.post(base + "/api/cart/price", { data, headers });
-  const priced = await (
-    await api({
-      items: [
-        { sku: "PF-AF-16X25X1-M13", quantity: 1, mode: "once", unitCents: 1 },
-        { sku: "PF-NOPE-1", quantity: 1, mode: "once" },
-      ],
-    })
-  ).json();
-  ok(
-    priced.subtotalCents === list && priced.removed.includes("PF-NOPE-1"),
-    "price API uses database prices and drops unknown SKUs",
+    (await p
+      .locator("[data-testid=outside-area] a")
+      .filter({ visible: true })
+      .evaluateAll((a) => a.every((x) => x.href.startsWith("https://") && x.rel.includes("noopener")))) &&
+      (await v("[data-testid=outside-area]").innerText()).includes("not from Filtronix"),
+    "links to companies that ship say you buy from them",
   );
   ok(
-    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }] }, {})).status() === 403,
-    "price API refuses cross-site requests",
+    (await v('a:has-text("Have us install it")').getAttribute("href")) ===
+      "/account/subscriptions/new?sku=PF-AF-16X25X1-M13",
+    "install link carries the chosen option",
   );
-  ok(
-    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1000, mode: "once" }] })).status() === 400,
-    "price API refuses out-of-range quantities",
-  );
-
-  await v('dialog button:has-text("Remove")').click();
-  await v('dialog :text("Your cart is empty")').waitFor();
-  ok(true, "removing the last line empties the cart");
-  await p.keyboard.press("Escape");
 
   // ─────────── Accounts and the hub ───────────
-  await p.goto(base + "/account/subscriptions");
-  await p.waitForURL((u) => u.pathname === "/account/login");
-  ok(true, "hub requires sign-in");
-
-  const email = `e2e${Date.now()}@example.com`;
-  const password = "Filters2026x";
-  await p.goto(base + "/account/register?callbackUrl=/account/subscriptions");
-  await v("#f-name").fill("Test Customer");
-  await v("#f-email").fill(email);
-  await v("#f-password").fill(password);
-  await v("button[type=submit]").click();
-  await p.waitForURL(atHub);
-  await v('a:has-text("Add a location")').waitFor();
-  ok(true, "new account starts with an empty hub");
-
-  async function addLocation(name, line1, city, zip, kind = "HOME") {
-    await p.goto(base + "/account/locations/new");
+  async function saveLocation(name, line1, city, zip, kind = "HOME") {
     if (kind === "BUSINESS") await v('label:has-text("Business")').click();
     await v("#loc-name").fill(name);
     await v("#loc-line1").fill(line1);
@@ -163,17 +133,56 @@ const ok = (c, m) => {
     await v("#loc-postalCode").fill(zip);
     const hint = await v("[role=status]").innerText();
     await v('button:has-text("Save location")').click();
+    return hint;
+  }
+  async function addLocation(name, ...rest) {
+    await p.goto(base + "/account/locations/new");
+    const hint = await saveLocation(name, ...rest);
     await p.waitForURL(atHub);
     await v(`[role=tab]:has-text("${name}")`).waitFor();
     return hint;
   }
+
+  // A new customer clicks through from the product page. No page loads here: Next.js keeps recent
+  // pages in memory, and an old copy must not get in the way.
+  const email = `e2e${Date.now()}@example.com`;
+  const password = "Filters2026x";
+  await v('a:has-text("Have us install it")').click();
+  await v('a:has-text("Create an account")').click();
+  await v("#f-name").fill("Test Customer");
+  await v("#f-email").fill(email);
+  await v("#f-password").fill(password);
+  await v("button[type=submit]").click();
+  await v("#loc-name").waitFor();
+  ok(true, "a new customer is asked for the address first");
+  await v('header a:has-text("My filters")').click();
+  await v('main a:has-text("Add a location")').waitFor();
+  ok(true, "new account starts with an empty hub");
+  await p.goBack();
+  await v("#loc-name").waitFor();
   ok(
-    (await addLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"),
-    "Dayton ZIP gets hand service",
+    (await saveLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"),
+    "Dayton ZIP is in the visit area",
   );
+  await v("#sub-variant").waitFor();
   ok(
-    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("Value plan"),
-    "Columbus ZIP is shipping only",
+    (await v("#sub-variant").evaluate((s) => s.selectedOptions[0].text)).startsWith("16 × 25 × 1"),
+    "the filter picked on the product page is kept through sign-up and the first address",
+  );
+  await v("#sub-label").fill("Upstairs return");
+  await v('button:has-text("Add filter")').click();
+  await v('h3:text-is("Upstairs return")').waitFor();
+  await v('main a:has-text("Add a filter")').click();
+  await v("#sub-label").fill("Basement return");
+  await v('button:has-text("Add filter")').click();
+  await v('h3:text-is("Basement return")').waitFor();
+  ok(true, "filters show in the hub as soon as they're added");
+
+  ok(
+    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes(
+      "don't visit this ZIP code",
+    ),
+    "Columbus ZIP is outside the visit area",
   );
 
   await p.goto(base + "/account/locations/new");
@@ -196,20 +205,25 @@ const ok = (c, m) => {
         await v("#sub-variant").locator("option", { hasText: size }).first().getAttribute("value"),
       );
     await v("#sub-label").fill(label);
-    const inPersonDisabled = await v("input[name=plan][value=good]").isDisabled();
-    if (plan !== "value") await v(`label:has(input[name=plan][value=${plan}])`).click();
+    await v(`label:has(input[name=plan][value=${plan}])`).click();
     await v('button:has-text("Add filter")').click();
     await p.waitForURL(atHub);
     await v(`h3:text-is("${label}")`).waitFor();
-    return inPersonDisabled;
+    return true;
   }
   ok(
-    (await addFilter("Home", "MERV 11", "20 × 25 × 1,", "Furnace return", "best")) === false,
-    "Good and Best offered at the Dayton home",
+    (await addFilter("Home", "MERV 11", "20 × 25 × 1", "Furnace return", "best")) === true,
+    "Value and Best offered at the Dayton home",
   );
+  await p.goto(base + "/account/subscriptions/new");
+  await v("#sub-location").selectOption({ label: "Office" });
   ok(
-    (await addFilter("Office", "MERV 13", "24 × 24 × 2", "RTU-1", "value")) === true,
-    "Good and Best not offered at the Columbus office",
+    (await v('button:has-text("Add filter")').isDisabled()) && (await v("[data-testid=outside-area]").isVisible()),
+    "no plans at the Columbus office, with links to companies that ship",
+  );
+  // A filter saved while we still shipped: it has no plan now.
+  psql(
+    `insert into "Subscription" (id, "locationId", "variantId", label, plan, "intervalDays", "installedOn", "nextShipOn", "updatedAt") select 'e2eoffice${Date.now()}', l.id, v.id, 'RTU-1', 'VALUE', 90, current_date, current_date + 83, now() from "Location" l join "User" u on u.id = l."userId", "Variant" v where u.email = '${email}' and l.name = 'Office' and v.sku = 'PF-AF-24X24X2-M13'`,
   );
 
   await p.goto(base + "/account/subscriptions");
@@ -225,7 +239,8 @@ const ok = (c, m) => {
       captured = { url: r.url(), headers: r.headers() };
   });
   await card.locator("label:has(input[value=good])").click();
-  await card.locator('[role=status]:has-text("Switched to Good")').waitFor();
+  // Every air filter at this home is due the same day, so the visit is a Value one.
+  await card.locator('[role=status]:has-text("Switched to Value")').waitFor();
   await card.locator('button:has-text("Skip next")').click();
   await card.locator('[role=status]:has-text("Skipped")').waitFor();
   await p.reload();
@@ -236,9 +251,10 @@ const ok = (c, m) => {
   );
 
   await v('[role=tab]:has-text("Office")').click();
+  const office = await v('li:has(h3:text-is("RTU-1"))').innerText();
   ok(
-    await v('li:has(h3:text-is("RTU-1"))').locator("input[value=best]").isDisabled(),
-    "Best disabled on the office card",
+    office.includes("No charge") || office.includes("Nothing is scheduled or charged"),
+    "an old shipped filter outside the area is not scheduled or charged",
   );
 
   // ── Server-side checks: replay the action with tampered input ──
@@ -270,7 +286,11 @@ const ok = (c, m) => {
   ok(snapshot(demoSub) === demoBefore, "another customer's filter unchanged in the database");
   ok(
     (await send({ type: "setPlan", id: officeSub, plan: "good" })).includes("isn't offered at this address"),
-    "forged Good outside the service area is refused",
+    "forged Value outside the service area is refused",
+  );
+  ok(
+    (await send({ type: "setPlan", id: subId(email, "Furnace return"), plan: "value" })).includes("isn't offered"),
+    "the old shipped plan can't be chosen",
   );
   ok(
     (await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"),
@@ -284,8 +304,15 @@ const ok = (c, m) => {
 
   // ── Industrial service ──
   await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
+  await v('main a:has-text("Add a filter")').click();
+  await v("#sub-location").waitFor();
   ok(
-    (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === false,
+    (await v("#sub-location").evaluate((s) => s.selectedOptions[0].text)) === "Diner",
+    "adding a filter starts at the location on screen",
+  );
+  await addFilter("Diner", "MERV 8", "24 × 24 × 2", "Dining room", "good");
+  ok(
+    (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === true,
     "food service filter added at the Dayton diner",
   );
   let capturedService;
@@ -298,8 +325,8 @@ const ok = (c, m) => {
   const iceCard = v('li:has(h3:text-is("Ice machine"))');
   ok((await iceCard.innerText()).includes("Covered by Industrial service"), "filters covered by Industrial service");
   ok(
-    (await v("#billing-title").locator("..").innerText()).includes("Diner, site service"),
-    "billing shows the monthly site service",
+    (await v("#billing-title").locator("..").innerText()).includes("Industrial service"),
+    "billing shows the Industrial service visit",
   );
   await p.reload();
   await v('[role=tab]:has-text("Diner")').click();
@@ -347,12 +374,35 @@ const ok = (c, m) => {
     psql(`select plan from "Subscription" where id = '${iceId}'`) === "INDUSTRIAL",
     "industrial filter unchanged in the database",
   );
+  const dining = v('li:has(h3:text-is("Dining room"))');
+  await dining.locator("input[type=number]").fill("101");
+  await p.keyboard.press("Tab");
+  await dining.locator('[role=status]:has-text("larger than our standard plans")').waitFor();
+  ok(
+    snapshot(subId(email, "Dining room")).endsWith("|INDUSTRIAL|1"),
+    "more than 100 air filters at an industrial site is refused",
+  );
+  ok(
+    (await dining.locator("input[type=number]").inputValue()) === "1",
+    "a refused quantity goes back to the saved number",
+  );
 
-  // ── Sign out, wrong password, demo account ──
-  await p.goto(base + "/account");
+  // ── Signed-in customers and the sign-in pages ──
+  await p.goto(base + "/account/register");
+  await p.waitForURL((u) => u.pathname === "/account");
+  ok(true, "a signed-in customer skips sign-up");
+  await p.goto(base + "/admin");
+  await v("#f-email").waitFor();
+  ok(true, "a customer at /admin gets the sign-in form, not a redirect loop");
+
+  // ── Sign out, wrong password, then the demo customer on the same computer ──
+  // Clicks again, not page loads: nothing kept in memory may reach the next customer.
+  await v('header a:has-text("My filters")').click();
+  await v('[role=tab]:has-text("Office")').waitFor();
+  await v('main a:text-is("Account")').click();
   await v('button:has-text("Sign out")').click();
   await p.waitForURL((u) => u.pathname === "/");
-  await p.goto(base + "/account/login?callbackUrl=/account/subscriptions");
+  await v('header a:has-text("My filters")').click();
   await v("#f-email").fill(demoEmail);
   await v("#f-password").fill("wrong-password-1");
   await v("button[type=submit]").click();
@@ -362,7 +412,11 @@ const ok = (c, m) => {
   await v("button[type=submit]").click();
   await p.waitForURL(atHub);
   await v("[role=tab]").waitFor();
-  ok((await p.locator("[role=tab]").filter({ visible: true }).count()) === 3, "demo customer sees 3 locations");
+  const demoTabs = await p.locator("[role=tab]").filter({ visible: true }).allInnerTexts();
+  ok(
+    demoTabs.length === 3 && demoTabs.some((t) => t.startsWith("Riverside Diner")),
+    "the next customer sees their own 3 locations " + JSON.stringify(demoTabs),
+  );
 
   ok(errors.length === 0, "no console errors " + JSON.stringify(errors));
   await b.close();

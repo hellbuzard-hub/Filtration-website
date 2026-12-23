@@ -101,7 +101,7 @@ Housings come in four standard formats. A cartridge fits only its own format.
 
 ## 4. Proposed Filtronix prices
 
-Subscription price is 15% off the one-time price (the hub already uses this). Air filters are priced per filter and ship in packs matched to the schedule (for example 2 per quarter, or 4 per half-year).
+**Superseded:** Filtronix no longer ships filters. Home and industrial visit prices are in `src/lib/subscriptions/visits.ts`. The site uses the subscription column below only for water and other filters added to a visit; the air prices are kept as research.
 
 | Product                                      | One-time                             | Subscription    | Notes                                                     |
 | -------------------------------------------- | ------------------------------------ | --------------- | --------------------------------------------------------- |
@@ -121,15 +121,7 @@ Subscription price is 15% off the one-time price (the hub already uses this). Ai
 | Shower cartridge                             | $14.99                               | $12.74          |                                                           |
 | Air purifier set                             | $24.99 to $34.99                     | 15% off         | By model                                                  |
 
-**Service plans.** Every subscription is on one of three plans, defined in `src/lib/subscriptions/plans.ts`:
-
-| Plan  | How it arrives                                      | Filter price | Service fee                                           |
-| ----- | --------------------------------------------------- | ------------ | ----------------------------------------------------- |
-| Value | Shipped, customer swaps it                          | 15% off      | none, shipping free                                   |
-| Good  | Hand delivered, old filter taken for recycling      | 15% off      | $5.99 per delivery                                    |
-| Best  | Hand replaced: technician installs and checks seals | 20% off      | $19.99 per visit for up to 4 filters, then $2.50 each |
-
-Hand delivery and replacement need local drivers or technicians, so for now they are offered only within 25 miles of Dayton or Springfield, Ohio (133 ZIP codes; see the README). Before launch, check the fees against real labor and drive time (a visit that takes 30 minutes with travel must cover wages and vehicle cost from the $19.99 fee plus the filter margin).
+**Service plans.** Plan prices are in the README under "Plans and the service area", and the code is in `src/lib/subscriptions/visits.ts`. Base, Value and Best are visits where we install the filters and take the old ones away. They are offered only within 25 miles of Dayton or Springfield, Ohio. All prices are proposals until supplier quotes are in.
 
 **Margin rule.** Keep at least 40% gross margin at the subscription price after shipping. For a 1-inch MERV 11 that means a landed cost of no more than about $5.60. If quotes come in higher, raise the price or ship in larger packs rather than cutting the discount.
 

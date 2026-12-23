@@ -3,11 +3,12 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Minus, Plus, ShoppingCart } from "lucide-react";
-import { useCart } from "@/components/cart/cart-provider";
+import { Wrench } from "lucide-react";
 import { formatCents } from "@/lib/money";
-import { MAX_LINE_QTY, SUBSCRIBE_DISCOUNT, unitPriceCents, type PurchaseMode } from "@/lib/cart/pricing";
+import { SERVICE_AREA_TEXT } from "@/lib/service-area";
+import { BASE_VISIT_CENTS, installedCents, SETUP_FEE_CENTS } from "@/lib/subscriptions/visits";
 import { intervalText } from "@/lib/subscriptions/schedule";
+import { addFilterUrl } from "@/lib/subscriptions/add-filter";
 import { airSku, FORMAT_LABEL } from "@/lib/catalog/sku";
 import type { VariantView } from "@/lib/data/catalog";
 
@@ -18,20 +19,17 @@ type Props = {
   airLines?: { merv: number; slug: string }[];
 };
 
-/** Reads ?sku= so search results and cart links open on the right size. */
-export function PurchasePanelWithParams(props: Props) {
+/** Reads ?sku= so search results open on the right size. */
+export function OptionPanelWithParams(props: Props) {
   const sku = useSearchParams().get("sku")?.toUpperCase() ?? undefined;
-  return <PurchasePanel key={sku ?? ""} {...props} initialSku={sku} />;
+  return <OptionPanel key={sku ?? ""} {...props} initialSku={sku} />;
 }
 
-export function PurchasePanel({ product, variants, airLines, initialSku }: Props & { initialSku?: string }) {
-  const { add } = useCart();
+export function OptionPanel({ product, variants, airLines, initialSku }: Props & { initialSku?: string }) {
   // Radio names must be unique: Next.js keeps hidden copies of earlier pages mounted.
   const uid = useId();
   const start = variants.find((v) => v.sku === initialSku) ?? variants[0];
   const [sku, setSku] = useState(start.sku);
-  const [mode, setMode] = useState<PurchaseMode>("subscribe");
-  const [qty, setQty] = useState(1);
   const v = variants.find((x) => x.sku === sku) ?? start;
   const isAir = product.category === "AIR";
 
@@ -42,9 +40,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
   const [depth, setDepth] = useState(start.depthIn ?? depths[0]);
   const sizesAtDepth = variants.filter((x) => x.depthIn === depth);
 
-  const once = v.priceCents;
-  const sub = unitPriceCents(v.priceCents, "subscribe");
-  const unit = mode === "subscribe" ? sub : once;
+  const cents = installedCents(v);
   const every = intervalText(product.ratedDays);
 
   const specs: [string, string][] = [
@@ -117,18 +113,22 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
             <legend className="text-sm font-semibold">
               Size <span className="font-normal text-housing-500">(width × height, as printed on the frame)</span>
             </legend>
-            <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Size">
+            <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
               {sizesAtDepth.map((x) => (
-                <button
+                <label
                   key={x.sku}
-                  type="button"
-                  role="radio"
-                  aria-checked={x.sku === v.sku}
-                  onClick={() => setSku(x.sku)}
-                  className={`rounded-field px-2 py-2 text-base font-condensed tabular-nums ${x.sku === v.sku ? "bg-clearwater font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
+                  className={`cursor-pointer rounded-field px-2 py-2 text-center text-base font-condensed tabular-nums has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clearwater ${x.sku === v.sku ? "bg-clearwater-600 font-semibold text-white" : "bg-media hover:bg-media-deep"}`}
                 >
+                  <input
+                    type="radio"
+                    name={`size-${uid}`}
+                    value={x.sku}
+                    checked={x.sku === v.sku}
+                    onChange={() => setSku(x.sku)}
+                    className="sr-only"
+                  />
                   {x.widthIn} × {x.heightIn}
-                </button>
+                </label>
               ))}
             </div>
           </fieldset>
@@ -153,7 +153,7 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
                     />
                     <span className="text-sm font-medium">{x.name}</span>
                   </span>
-                  <span className="text-sm tabular-nums">{formatCents(x.priceCents)}</span>
+                  <span className="text-sm tabular-nums">{formatCents(installedCents(x))}</span>
                 </label>
               ))}
             </div>
@@ -174,101 +174,24 @@ export function PurchasePanel({ product, variants, airLines, initialSku }: Props
         ))}
       </dl>
 
-      <fieldset className="mt-5">
-        <legend className="text-sm font-semibold">How to buy</legend>
-        <div className="mt-2 space-y-2">
-          {(
-            [
-              [
-                "subscribe",
-                `Subscribe, ships ${every}`,
-                sub,
-                `Save ${Math.round(SUBSCRIBE_DISCOUNT * 100)}%, free shipping. Skip or cancel any time.`,
-              ],
-              ["once", "One time", once, "Shipping added at checkout."],
-            ] as const
-          ).map(([m, label, price, note]) => (
-            <label
-              key={m}
-              className={`flex cursor-pointer items-start gap-3 rounded-field border px-3 py-3 has-focus-visible:outline-2 has-focus-visible:outline-clearwater ${mode === m ? "border-clearwater bg-clearwater-100" : "border-line hover:border-housing-500"}`}
-            >
-              <input
-                type="radio"
-                name={`mode-${uid}`}
-                className="mt-1 accent-clearwater"
-                checked={mode === m}
-                onChange={() => setMode(m)}
-              />
-              <span className="flex-1">
-                <span className="flex justify-between gap-3 font-semibold">
-                  {label}
-                  <span className="tabular-nums">
-                    {m === "subscribe" && (
-                      <span className="mr-2 text-sm font-normal text-housing-500 line-through">
-                        {formatCents(once)}
-                      </span>
-                    )}
-                    {formatCents(price)}
-                  </span>
-                </span>
-                <span className="mt-0.5 block text-sm text-housing-500">{note}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="mt-5 flex gap-2">
-        <div className="flex items-center rounded-field border border-line">
-          <button
-            type="button"
-            className="grid size-11 place-items-center disabled:opacity-30"
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
-            disabled={qty <= 1}
-            aria-label="One fewer"
-          >
-            <Minus className="size-4" />
-          </button>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_LINE_QTY}
-            value={qty}
-            onChange={(e) => setQty(Math.max(1, Math.min(MAX_LINE_QTY, Math.floor(Number(e.target.value) || 1))))}
-            aria-label="Quantity"
-            className="w-12 [appearance:textfield] bg-transparent text-center font-semibold tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
-          />
-          <button
-            type="button"
-            className="grid size-11 place-items-center disabled:opacity-30"
-            onClick={() => setQty((q) => Math.min(MAX_LINE_QTY, q + 1))}
-            disabled={qty >= MAX_LINE_QTY}
-            aria-label="One more"
-          >
-            <Plus className="size-4" />
-          </button>
-        </div>
-        <button
-          type="button"
-          className="btn flex-1 btn-primary"
-          onClick={() =>
-            add({
-              sku: v.sku,
-              quantity: qty,
-              mode,
-              slug: product.slug,
-              productName: product.name,
-              variantName: v.name,
-              intervalDays: product.ratedDays,
-              listCents: v.priceCents,
-              unitCents: unit,
-            })
-          }
-        >
-          <ShoppingCart className="size-4" aria-hidden /> Add to cart
-        </button>
+      <div className="mt-5">
+        <p className="text-2xl font-bold font-plate tabular-nums" data-testid="visit-price">
+          {formatCents(cents)}
+          <span className="ml-2 font-sans text-sm font-normal text-housing-500">
+            {v.merv ? "a visit, filter and labor included" : "added to a visit"}
+          </span>
+        </p>
+        <p className="mt-1 text-sm text-housing-500">
+          {v.merv
+            ? "This is the Base price, for one filter replaced on a visit. A second filter on the same visit costs less."
+            : `Installed on the same visit as your other filters. Home visits start at ${formatCents(BASE_VISIT_CENTS[8])}.`}{" "}
+          A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee.
+        </p>
       </div>
+      <Link href={addFilterUrl({ sku: v.sku })} className="mt-5 btn w-full btn-primary">
+        <Wrench className="size-4" aria-hidden /> Have us install it
+      </Link>
+      <p className="mt-2 text-sm text-housing-500">Offered {SERVICE_AREA_TEXT}.</p>
     </div>
   );
 }

@@ -1,19 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, Factory, House, Truck, Wrench } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Check, Factory } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
+import { HomePlans } from "@/components/home/home-plans";
+import { OutsideArea } from "@/components/layout/outside-area";
 import { FindForm } from "@/components/layout/find-form";
 import { DIVISION_ICON } from "@/components/layout/division-icon";
 import { DIVISIONS, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
-import { deliveryCharge, INDUSTRIAL_SERVICE, PLANS } from "@/lib/subscriptions/plans";
+import { signUpUrl } from "@/lib/subscriptions/add-filter";
+import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
+import { INDUSTRIAL_TIERS } from "@/lib/subscriptions/visits";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 
-const PLAN_ICON: Record<string, LucideIcon> = { value: Truck, good: House, best: Wrench };
-// Worked example on every plan card: one 20 × 25 × 1 MERV 11 at $10.99.
-const EXAMPLE_PRICE_CENTS = 1099;
-// Stair-step offsets: each plan card sits higher than the one before it.
-const PLAN_OFFSET = ["lg:mt-16", "lg:mt-8", "lg:mt-0"];
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const LOOKUPS = [
   {
@@ -29,7 +29,7 @@ const LOOKUPS = [
   {
     title: "By part number",
     example: "EDR1RXD1",
-    body: "Any manufacturer or cross-reference number on the old cartridge works.",
+    body: "Printed on the old cartridge. We check it against the maker's and cross-reference numbers we list.",
   },
 ];
 
@@ -60,19 +60,21 @@ const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
     { name: "Hydraulic filters", detail: "Spin-on elements, 10 and 25 µm" },
     { name: "Lube and compressor oil filters", detail: "Spin-on filters for compressors, generators and engines" },
     { name: "Dust collection", detail: "Pleated cartridges and polyester felt bags" },
-    { name: "Process water cartridges", detail: "Sediment and carbon in 10 and 20 in Big Blue housings" },
   ],
 };
 
 const CAPABILITIES: { spec: string; value: string }[] = [
-  { spec: "Sales", value: "Online and in person, with one-time purchases and replacement subscriptions" },
-  { spec: "Local delivery", value: "Hand delivery and replacement within 25 miles of Dayton or Springfield, Ohio" },
-  { spec: "Subscriptions", value: "Per filter, per site: Value, Good, Best and Industrial service" },
+  { spec: "Sales", value: "Online and in person, on replacement subscriptions" },
+  {
+    spec: "Local service",
+    value: "We bring, install and take away filters within 25 miles of Dayton or Springfield, Ohio",
+  },
+  { spec: "Subscriptions", value: "Base, Value and Best for homes, and Industrial service for business sites" },
   { spec: "Wholesale distribution", value: "Trade accounts for contractors, facilities and resellers. Opening soon" },
 ];
 
 const KITCHEN = [
-  { name: "Ice machines", detail: "Genuine Everpure i2000², i4000² and 7FC-S cartridges, every 6 months" },
+  { name: "Ice machines", detail: "Everpure i2000², i4000² and 7FC-S cartridges, every 6 months" },
   { name: "Coffee and espresso", detail: "Scale-control cartridges sized to daily volume" },
   { name: "Combi and steam ovens", detail: "Scale-reduction cartridges that protect steam generators" },
   { name: "Exhaust hoods", detail: "Stainless baffle grease filters in 8 sizes, sold in 6-packs" },
@@ -88,12 +90,12 @@ const STEPS = [
     body: "Starting from the manufacturer's rating. Change it any time if your water or air is harder on filters.",
   },
   {
-    title: "Check your next delivery",
+    title: "Check your next visit",
     body: "Check the next due date in My filters. You can adjust it when your needs change.",
   },
   {
     title: "Skip, move, pause or change plan",
-    body: "From the subscription hub, per filter: shipped, hand delivered or hand replaced. No calls, no cancellation fees.",
+    body: "From the subscription hub, per filter: choose Base, Value or Best. No cancellation fees.",
   },
 ];
 
@@ -107,8 +109,8 @@ export default function HomePage() {
               The right filter. <span>At the right time.</span> Without hassle.
             </h1>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-housing-700">
-              Shop air, water and industrial filters online and in person. We ship filters and offer local delivery and
-              installation near Dayton and Springfield, Ohio.
+              Shop air, water and industrial filters online and in person. We bring them, install them and take the old
+              ones away near Dayton and Springfield, Ohio.
             </p>
             <div className="mt-8 max-w-xl">
               <FindForm />
@@ -121,7 +123,7 @@ export default function HomePage() {
               <span className="font-semibold">Kitchen refrigerator filter</span>
               <span className="text-right text-sm font-semibold text-sediment-700">Replace by March 14</span>
               <span className="text-sm text-housing-500">Installed September 14, rated for 6 months</span>
-              <span className="text-right text-sm text-housing-500">Ships March 7</span>
+              <span className="text-right text-sm text-housing-500">Visit March 7</span>
             </figcaption>
           </figure>
         </div>
@@ -142,7 +144,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="divisions-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-16 sm:px-6">
+      <section aria-labelledby="divisions-title" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         <h2 id="divisions-title" className="text-2xl font-bold font-plate sm:text-3xl">
           One supplier for all your filtration
         </h2>
@@ -165,7 +167,7 @@ export default function HomePage() {
                 key={id}
                 id={id}
                 aria-labelledby={`${id}-title`}
-                className="flex scroll-mt-20 flex-col bg-white p-6 sm:p-7"
+                className="flex scroll-mt-2 flex-col bg-white p-6 sm:p-7"
               >
                 <Icon className="size-7 text-clearwater" aria-hidden />
                 <h3 id={`${id}-title`} className="mt-4 text-2xl font-bold font-plate">
@@ -189,7 +191,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="business" aria-labelledby="business-title" className="scroll-mt-16 bg-housing text-white">
+      <section id="business" aria-labelledby="business-title" className="bg-housing text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
           <div>
             <Factory className="size-8 text-[#3fbcb6]" aria-hidden />
@@ -202,8 +204,8 @@ export default function HomePage() {
             </p>
           </div>
           {/* Styled after an equipment rating plate. */}
-          <dl className="rounded-panel border border-white/25 p-1">
-            <div className="rounded-[7px] border border-white/15">
+          <div className="rounded-panel border border-white/25 p-1">
+            <dl className="rounded-[7px] border border-white/15">
               {CAPABILITIES.map((row, i) => (
                 <div
                   key={row.spec}
@@ -213,12 +215,12 @@ export default function HomePage() {
                   <dd className="font-medium">{row.value}</dd>
                 </div>
               ))}
-            </div>
-          </dl>
+            </dl>
+          </div>
         </div>
       </section>
 
-      <section id="foodservice" aria-labelledby="food-title" className="scroll-mt-20 border-b border-line bg-white">
+      <section id="foodservice" aria-labelledby="food-title" className="border-b border-line bg-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.5fr]">
           <div>
             <h2 id="food-title" className="text-2xl font-bold font-plate sm:text-3xl">
@@ -230,7 +232,7 @@ export default function HomePage() {
               a service log for your inspections.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/account/register" className="btn btn-primary">
+              <Link href={signUpUrl()} className="btn btn-primary">
                 Set up your kitchen
               </Link>
               <Link href="#industrial-service" className="btn btn-outline">
@@ -249,11 +251,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section
-        id="subscriptions"
-        aria-labelledby="subs-title"
-        className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6"
-      >
+      <section id="subscriptions" aria-labelledby="subs-title" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <h2 id="subs-title" className="text-2xl font-bold font-plate sm:text-3xl">
@@ -284,9 +282,9 @@ export default function HomePage() {
             <p className="font-semibold">Your filters at 41 Alder Lane</p>
             <ul className="mt-4 space-y-5">
               {[
-                { name: "Kitchen refrigerator", used: 0.82, note: "Ships March 7", due: true },
-                { name: "Under-sink carbon stage", used: 0.35, note: "Ships July 2", due: false },
-                { name: "Furnace, 20 × 25 × 1 MERV 11", used: 0.55, note: "Ships April 18", due: false },
+                { name: "Kitchen refrigerator", used: 0.82, note: "Visit March 7", due: true },
+                { name: "Under-sink carbon stage", used: 0.35, note: "Visit July 2", due: false },
+                { name: "Furnace, 20 × 25 × 1 MERV 11", used: 0.55, note: "Visit April 18", due: false },
               ].map((f) => (
                 <li key={f.name}>
                   <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
@@ -305,74 +303,23 @@ export default function HomePage() {
       </section>
 
       <section id="plans" aria-labelledby="plans-title" className="border-t border-line bg-media-deep">
-        <div className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <h2 id="plans-title" className="text-2xl font-bold font-plate sm:text-3xl">
-            Choose how filters reach you
+            Plans for your home
           </h2>
           <p className="mt-3 max-w-[60ch] text-housing-500">
-            Every subscription runs on one of three plans, and you can change plans per filter at any time. Prices show
-            one 20 × 25 × 1 MERV 11 furnace filter.
+            Choose your MERV rating and how many filters you have. A higher rating costs more, a lower one costs less.
           </p>
-          <ol className="mt-10 grid gap-5 lg:grid-cols-3 lg:items-start">
-            {PLANS.map((plan, i) => {
-              const c = deliveryCharge(EXAMPLE_PRICE_CENTS, 1, plan.id);
-              const Icon = PLAN_ICON[plan.id];
-              const top = i === PLANS.length - 1;
-              return (
-                <li
-                  key={plan.id}
-                  className={`${PLAN_OFFSET[i]} flex flex-col rounded-panel border p-6 ${
-                    top ? "border-housing bg-housing text-white shadow-lift" : "border-line bg-white"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="text-xl font-bold font-plate">{plan.name}</h3>
-                    <span
-                      className={`flex items-center gap-1.5 text-sm font-semibold ${top ? "text-clearwater-100" : "text-clearwater-600"}`}
-                    >
-                      <Icon className="size-4" aria-hidden />
-                      {plan.method}
-                    </span>
-                  </div>
-                  <p className={`mt-2 ${top ? "text-white/80" : "text-housing-500"}`}>{plan.summary}</p>
-                  <p className="mt-5 text-3xl font-bold font-plate tabular-nums">
-                    {formatCents(c.totalCents)}
-                    <span
-                      className={`ml-1 font-sans text-sm font-normal ${top ? "text-white/70" : "text-housing-500"}`}
-                    >
-                      per delivery
-                    </span>
-                  </p>
-                  <p className={`text-sm ${top ? "text-white/70" : "text-housing-500"}`}>
-                    {c.serviceCents > 0
-                      ? `${formatCents(c.filtersCents)} filter + ${formatCents(c.serviceCents)} ${plan.id === "best" ? "visit" : "delivery"}`
-                      : "Filter only, shipping free"}
-                  </p>
-                  <ul className="mt-5 space-y-2 text-sm">
-                    {plan.includes.map((item) => (
-                      <li key={item} className="flex gap-2">
-                        <Check
-                          className={`mt-0.5 size-4 shrink-0 ${top ? "text-clearwater-100" : "text-clearwater"}`}
-                          aria-hidden
-                        />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
-          </ol>
+          <HomePlans />
           <p className="mt-6 max-w-[70ch] text-sm text-housing-500">
-            Hand delivery and hand replacement are offered {SERVICE_AREA_TEXT}; enter your ZIP code when you add a
-            location to check. Everywhere else, filters ship on Value. Best covers up to four filters per visit; each
-            one beyond that adds {formatCents(PLANS[2].extraUnitCents)} for installation.
+            Base, Value and Best are offered {SERVICE_AREA_TEXT}.
           </p>
+          <OutsideArea className="mt-4 max-w-[70ch]" />
 
           <section
             id="industrial-service"
             aria-labelledby="industrial-service-title"
-            className="mt-12 grid scroll-mt-20 gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
+            className="mt-12 grid scroll-mt-2 gap-8 rounded-panel border border-housing bg-white p-6 sm:p-8 lg:grid-cols-[1fr_1.3fr]"
           >
             <div>
               <h3 id="industrial-service-title" className="flex items-center gap-3 text-2xl font-bold font-plate">
@@ -380,14 +327,24 @@ export default function HomePage() {
                 Industrial service
               </h3>
               <p className="mt-2 text-housing-500">
-                For restaurants, offices, plants and property managers: one monthly contract per site covers the labor
-                for every filter there.
+                For restaurants, offices, plants and property managers: one visit every three months covers the air
+                filters and the labor.
               </p>
-              <p className="mt-5 text-3xl font-bold font-plate tabular-nums">
-                {formatCents(INDUSTRIAL_SERVICE.monthlyCents)}
-                <span className="ml-1 font-sans text-sm font-normal text-housing-500">per site, per month</span>
+              <dl className="mt-5 divide-y divide-line border-y border-line">
+                {INDUSTRIAL_TIERS.map((t) => (
+                  <div key={t.name} className="flex items-baseline justify-between gap-4 py-2.5">
+                    <dt>
+                      <span className="font-semibold">{t.name}</span>
+                      <span className="text-sm text-housing-500">, up to {t.upTo} air filters</span>
+                    </dt>
+                    <dd className="font-bold font-plate tabular-nums">{formatCents(t.visitCents)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-sm text-housing-500">
+                Per visit, plus sales tax where it applies. Other ratings, thicker filters and sites over{" "}
+                {INDUSTRIAL_SERVICE.maxFilters} filters are quoted.
               </p>
-              <p className="text-sm text-housing-500">Plus filters at 25% off. Sites over 150 filters are quoted.</p>
             </div>
             <ul className="space-y-2 self-center text-sm">
               {INDUSTRIAL_SERVICE.includes.map((item) => (

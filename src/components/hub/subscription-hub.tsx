@@ -2,27 +2,28 @@
 
 import { useId, useReducer, useState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
+import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
 import {
   applyAction,
   daysBetween,
   dueOn,
+  dueWithin,
   INTERVAL_OPTIONS,
   intervalLabel,
   intervalText,
   lifeUsed,
   MAX_QUANTITY,
+  nextCharge,
   setIndustrialService,
   status,
-  upcomingShipments,
+  upcomingVisits,
   type HubAction,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 import {
-  deliveryCharge,
   industrialServiceAvailable,
   INDUSTRIAL_SERVICE,
   planAllowed,
@@ -30,6 +31,9 @@ import {
   PLANS,
   type PlanId,
 } from "@/lib/subscriptions/plans";
+import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS, visitName } from "@/lib/subscriptions/visits";
+import { addFilterUrl } from "@/lib/subscriptions/add-filter";
+import { OutsideArea } from "@/components/layout/outside-area";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
@@ -43,25 +47,34 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
 
-const charge = (f: SubscribedFilter, plan: PlanId = f.plan) => deliveryCharge(f.unitPriceCents, f.quantity, plan);
-
-/** What the next delivery is called on each plan. */
+/** What the next visit is called on each plan. */
 const NEXT_LABEL: Record<PlanId, string> = {
-  value: "Next shipment",
-  good: "Next delivery",
+  value: "Next visit",
+  good: "Next visit",
   best: "Next visit",
   industrial: "Next service visit",
 };
 const SEND_LABEL: Record<PlanId, string> = {
-  value: "Ship now",
-  good: "Deliver now",
+  value: "Book a visit now",
+  good: "Book a visit now",
   best: "Book a visit now",
   industrial: "Request a visit now",
 };
 
-type State = { locations: Location[]; notices: Record<string, string> };
+type State = {
+  /** The list as the server last sent it. */
+  from: Location[];
+  locations: Location[];
+  notices: Record<string, string>;
+};
 
-function describe(before: SubscribedFilter, after: SubscribedFilter, action: HubAction, today: string): string {
+function describe(
+  loc: Location,
+  before: SubscribedFilter,
+  after: SubscribedFilter,
+  action: HubAction,
+  today: string,
+): string {
   if (before === after) return "No change.";
   switch (action.type) {
     case "skip": {
@@ -75,20 +88,19 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
     case "setInterval":
       return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
-      return "Paused. Nothing will be sent until you resume.";
+      return "Paused. No visits until you resume.";
     case "resume":
       return `Resumed. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}.`;
     case "setQuantity":
-      return `Quantity set to ${after.quantity}. ${formatCents(charge(after).totalCents)} per delivery.`;
-    case "setPlan": {
-      const plan = planById(after.plan);
-      return `Switched to ${plan.name}, ${plan.method.toLowerCase()}. ${formatCents(charge(after).totalCents)} per delivery from the next one.`;
-    }
+      return `Quantity set to ${after.quantity}.`;
+    case "setPlan":
+      return `Switched to ${nextCharge(loc, after).name}. ${NEXT_LABEL[after.plan]} ${after.nextShipOn ? fmt(after.nextShipOn, today) : "not scheduled"}.`;
   }
 }
 
 type ServiceChange = { locationId: string; on: boolean };
 type Change =
+  | { kind: "load"; locations: Location[] }
   | { kind: "filter"; action: HubAction; result?: HubActionResult }
   | { kind: "service"; change: ServiceChange; result?: ServiceActionResult };
 
@@ -109,6 +121,7 @@ export function SubscriptionHub({
 }) {
   const [state, apply] = useReducer(
     (s: State, change: Change): State => {
+      if (change.kind === "load") return { from: change.locations, locations: change.locations, notices: {} };
       if (change.kind === "service") {
         const key = `service:${change.change.locationId}`;
         const { result } = change;
@@ -122,8 +135,8 @@ export function SubscriptionHub({
         );
         const notice = change.change.on
           ? "Industrial service started. Every filter here is now replaced by a technician."
-          : "Industrial service ended. Filters here moved to Value; choose Good or Best per filter.";
-        return { locations, notices: { ...s.notices, [key]: notice } };
+          : "Industrial service ended. Nothing more is scheduled or charged here until you choose Base, Value or Best for a filter.";
+        return { ...s, locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
       if (result && !result.ok) return { ...s, notices: { ...s.notices, [action.id]: result.error } };
@@ -135,14 +148,17 @@ export function SubscriptionHub({
           const next = result
             ? result.filter
             : applyAction(f, action, today, { handService: loc.handService, industrial: loc.industrialService });
-          notice = describe(f, next, action, today);
+          notice = describe(loc, f, next, action, today);
           return next;
         }),
       }));
-      return { locations, notices: { ...s.notices, [action.id]: notice } };
+      return { ...s, locations, notices: { ...s.notices, [action.id]: notice } };
     },
-    { locations: initial, notices: {} },
+    { from: initial, locations: initial, notices: {} },
   );
+  // Next.js keeps this page in memory between visits, so start over when the server sends a new list:
+  // a filter was added, or someone else signed in on the same computer.
+  if (state.from !== initial) apply({ kind: "load", locations: initial });
   const [pending, startTransition] = useTransition();
   const failed = "That change didn't save. Check your connection and try again.";
   const dispatch = (action: HubAction) => {
@@ -176,17 +192,20 @@ export function SubscriptionHub({
     );
   }
 
+  // Arrow keys move between location tabs, as screen readers announce for tabs.
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const last = state.locations.length - 1;
+    const to = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setActiveId(state.locations[to].id);
+    (e.currentTarget.parentElement?.children[to] as HTMLElement).focus();
+  };
+
   const all = state.locations.flatMap((l) => l.filters);
-  const shipments = upcomingShipments(state.locations);
-  // Every delivery in the window, so a monthly filter counts three times.
-  const next90 =
-    all.reduce((n, f) => {
-      if (!f.nextShipOn) return n;
-      const ahead = 90 - daysBetween(today, f.nextShipOn);
-      return ahead < 0 ? n : n + charge(f).totalCents * (Math.floor(ahead / f.intervalDays) + 1);
-    }, 0) +
-    state.locations.filter((l) => l.industrialService).length * INDUSTRIAL_SERVICE.monthlyCents * 3;
-  const industrialSites = state.locations.filter((l) => l.industrialService);
+  const visits = upcomingVisits(state.locations);
+  // Every visit in the window, with everything due on one day priced as one visit.
+  const next90 = dueWithin(state.locations, today, 90);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
 
   return (
@@ -195,7 +214,8 @@ export function SubscriptionHub({
         <div>
           <h1 className="text-3xl font-bold font-plate sm:text-4xl">Your filters</h1>
           <p className="mt-2 text-housing-500">
-            {all.length} filters at {state.locations.length} locations.{" "}
+            {all.length} {all.length === 1 ? "filter" : "filters"} at {state.locations.length}{" "}
+            {state.locations.length === 1 ? "location" : "locations"}.{" "}
             {needsAttention > 0 ? `${needsAttention} due within two weeks.` : "Nothing due in the next two weeks."}
           </p>
         </div>
@@ -203,7 +223,7 @@ export function SubscriptionHub({
 
       {persist ? (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/account/subscriptions/new" className="btn text-sm btn-primary">
+          <Link href={addFilterUrl({ location: active.id })} className="btn text-sm btn-primary">
             Add a filter
           </Link>
           <Link href="/account/locations/new" className="btn text-sm btn-outline">
@@ -227,9 +247,9 @@ export function SubscriptionHub({
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <section aria-label="Filters by location">
+        <section aria-label="Filters by location" className="min-w-0">
           <div role="tablist" aria-label="Locations" className="flex gap-2 overflow-x-auto border-b border-line">
-            {state.locations.map((loc) => {
+            {state.locations.map((loc, i) => {
               const selected = loc.id === active.id;
               const Icon = loc.kind === "home" ? House : Building2;
               return (
@@ -238,8 +258,10 @@ export function SubscriptionHub({
                   role="tab"
                   id={`tab-${loc.id}`}
                   aria-selected={selected}
-                  aria-controls={`panel-${loc.id}`}
+                  aria-controls={selected ? `panel-${loc.id}` : undefined}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveId(loc.id)}
+                  onKeyDown={(e) => onTabKey(e, i)}
                   className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${
                     selected
                       ? "border-clearwater text-housing"
@@ -258,9 +280,10 @@ export function SubscriptionHub({
             <p className="text-sm text-housing-500">{active.address}</p>
             {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
             {!active.handService && (
-              <p className="mt-2 text-sm text-housing-500">
-                Hand delivery and replacement are offered {SERVICE_AREA_TEXT}. Filters here ship on the Value plan.
-              </p>
+              <div className="mt-3 rounded-panel border border-line bg-white p-5">
+                <p className="text-sm">We only visit addresses {SERVICE_AREA_TEXT}, so no visits are planned here.</p>
+                <OutsideArea className="mt-3" />
+              </div>
             )}
             {active.kind === "business" && (
               <IndustrialServicePanel
@@ -274,7 +297,7 @@ export function SubscriptionHub({
               <p className="mt-4 text-housing-500">
                 No filters here yet.{" "}
                 <Link
-                  href="/account/subscriptions/new"
+                  href={addFilterUrl({ location: active.id })}
                   className="font-semibold text-clearwater-600 underline underline-offset-2"
                 >
                   Add a filter
@@ -286,6 +309,7 @@ export function SubscriptionHub({
                 <FilterCard
                   key={f.id}
                   filter={f}
+                  location={active}
                   business={active.kind === "business"}
                   handService={active.handService}
                   industrial={!!active.industrialService}
@@ -302,17 +326,22 @@ export function SubscriptionHub({
         <aside className="space-y-6">
           <section aria-labelledby="upcoming-title" className="rounded-panel border border-line bg-white p-5">
             <h2 id="upcoming-title" className="flex items-center gap-2 font-semibold">
-              <Truck className="size-4 text-clearwater" aria-hidden /> Upcoming deliveries
+              <Wrench className="size-4 text-clearwater" aria-hidden /> Upcoming visits
             </h2>
-            {shipments.length === 0 ? (
+            {visits.length === 0 ? (
               <p className="mt-3 text-sm text-housing-500">
-                Nothing scheduled. Resume a filter to plan its next delivery.
+                Nothing scheduled. Choose a plan or resume a filter to plan its next visit.
               </p>
             ) : (
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
-                {shipments.slice(0, 6).map((s) => {
+                {visits.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
-                  const total = s.items.reduce((n, { filter }) => n + charge(filter).totalCents, 0);
+                  const total = dayCharge(s.items.map(({ filter }) => filter));
+                  const nameOn = (plan: PlanId) =>
+                    visitName(
+                      s.items.map(({ filter }) => filter).filter((f) => f.plan === plan),
+                      plan,
+                    );
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
                       <span
@@ -321,16 +350,14 @@ export function SubscriptionHub({
                       />
                       <p className="text-sm font-semibold">
                         {s.date === today ? "Today" : fmt(s.date, today)}{" "}
-                        <span className="font-normal text-housing-500">to {loc.name}</span>
+                        <span className="font-normal text-housing-500">at {loc.name}</span>
                       </p>
                       <ul className="mt-1 text-sm text-housing-500">
                         {s.items.map(({ filter }) => (
                           <li key={filter.id}>
                             {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
                             {filter.label}
-                            {filter.plan !== "value" && (
-                              <span className="text-sediment-700">, {planById(filter.plan).method.toLowerCase()}</span>
-                            )}
+                            <span className="text-sediment-700">, {nameOn(filter.plan)} visit</span>
                           </li>
                         ))}
                       </ul>
@@ -347,12 +374,12 @@ export function SubscriptionHub({
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each delivery is charged when it ships or the visit is done. Card details are handled by Stripe and never
-              stored by Filtronix.
+              Each visit is charged after it&apos;s done, plus sales tax. A home&apos;s first Base, Value or Best visit
+              adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
-                Charge per delivery for each active filter, and monthly site service
+                Next charge for each active filter. Filters on one visit share one charge.
               </caption>
               <thead className="text-xs text-housing-500">
                 <tr>
@@ -363,29 +390,25 @@ export function SubscriptionHub({
                     Plan
                   </th>
                   <th scope="col" className="pb-2 text-right font-medium">
-                    Per delivery
+                    Next charge
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {industrialSites.map((l) => (
-                  <tr key={l.id} className="border-t border-line align-top">
-                    <th scope="row" className="py-2 pr-2 font-normal">
-                      {l.name}, site service
-                    </th>
-                    <td className="py-2 pr-2">Industrial</td>
-                    <td className="py-2 text-right tabular-nums">{formatCents(INDUSTRIAL_SERVICE.monthlyCents)}/mo</td>
-                  </tr>
-                ))}
-                {all
-                  .filter((f) => !f.paused)
-                  .map((f) => (
+                {state.locations
+                  .flatMap((l) => l.filters.filter((f) => !f.paused && f.plan !== "value").map((f) => ({ l, f })))
+                  .map(({ l, f }) => (
                     <tr key={f.id} className="border-t border-line align-top">
                       <th scope="row" className="py-2 pr-2 font-normal">
                         {f.label}
                       </th>
-                      <td className="py-2 pr-2">{planById(f.plan).name}</td>
-                      <td className="py-2 text-right tabular-nums">{formatCents(charge(f).totalCents)}</td>
+                      <td className="py-2 pr-2">{nextCharge(l, f).name}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {formatCents(nextCharge(l, f).totalCents)}
+                        {nextCharge(l, f).filters > f.quantity && (
+                          <span className="block text-xs text-housing-500">shared visit</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -410,6 +433,7 @@ export function SubscriptionHub({
 
 function FilterCard({
   filter: f,
+  location,
   business,
   handService,
   industrial,
@@ -419,6 +443,7 @@ function FilterCard({
   dispatch,
 }: {
   filter: SubscribedFilter;
+  location: Location;
   business: boolean;
   handService: boolean;
   industrial: boolean;
@@ -430,6 +455,8 @@ function FilterCard({
   // Unique radio names: Next.js keeps a hidden copy of the page mounted, and
   // two mounted radio groups with one name break React's radio handling.
   const uid = useId();
+  // What's being typed in the quantity box. Otherwise it shows the saved number.
+  const [typed, setTyped] = useState<string>();
   const st = status(f, today);
   const due = dueOn(f);
   const left = daysBetween(today, due);
@@ -440,11 +467,12 @@ function FilterCard({
         ? `Overdue by ${-left} day${left === -1 ? "" : "s"}`
         : `Replace by ${fmt(due, today)}, ${left} day${left === 1 ? "" : "s"} left`;
   const urgent = st === "overdue" || st === "due-soon";
+  const noPlan = f.plan === "value";
   const intervalId = `interval-${f.id}`;
 
   return (
     <li
-      className={`rounded-panel border bg-white p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "opacity-80" : ""}`}
+      className={`rounded-panel border p-5 ${urgent ? "border-sediment" : "border-line"} ${f.paused ? "bg-media" : "bg-white"}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
@@ -488,14 +516,14 @@ function FilterCard({
           <p className="text-housing-500">{NEXT_LABEL[f.plan]}</p>
           <p className="mt-1 flex h-9 items-center gap-1.5 font-medium">
             <CalendarClock className="size-4 text-housing-500" aria-hidden />
-            {f.nextShipOn ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
+            {f.nextShipOn && !noPlan ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
           </p>
         </div>
         <div>
           {business ? (
             <>
               <label htmlFor={`qty-${f.id}`} className="block text-housing-500">
-                Quantity per delivery
+                Quantity per visit
               </label>
               <input
                 id={`qty-${f.id}`}
@@ -503,22 +531,24 @@ function FilterCard({
                 inputMode="numeric"
                 min={1}
                 max={MAX_QUANTITY}
-                defaultValue={f.quantity}
-                onBlur={(e) => dispatch({ type: "setQuantity", id: f.id, quantity: Number(e.target.value) })}
+                value={typed ?? f.quantity}
+                onChange={(e) => setTyped(e.target.value)}
+                onBlur={() => {
+                  const quantity = Number(typed ?? f.quantity);
+                  setTyped(undefined);
+                  if (quantity !== f.quantity) dispatch({ type: "setQuantity", id: f.id, quantity });
+                }}
                 className="mt-1 h-9 w-28 rounded-field border border-line px-2 font-medium tabular-nums"
               />
             </>
           ) : (
             <>
-              <p className="text-housing-500">Per delivery</p>
+              <p className="text-housing-500">Per visit</p>
               <p className="mt-1 flex h-9 items-center font-medium tabular-nums">
-                {formatCents(charge(f).totalCents)}
-                {f.plan === "value" ? (
-                  <s className="ml-2 font-normal text-housing-500">{formatCents(f.unitPriceCents * f.quantity)}</s>
-                ) : (
+                {noPlan ? "No charge" : formatCents(nextCharge(location, f).totalCents)}
+                {f.plan !== "value" && (
                   <span className="ml-2 text-xs font-normal text-housing-500">
-                    {formatCents(charge(f).filtersCents)} filter + {formatCents(charge(f).serviceCents)}{" "}
-                    {f.plan === "best" ? "visit" : "delivery"}
+                    covers {nextCharge(location, f).filters} filter{nextCharge(location, f).filters === 1 ? "" : "s"}
                   </span>
                 )}
               </p>
@@ -534,15 +564,18 @@ function FilterCard({
             <span className="font-semibold">Covered by Industrial service.</span> {planById("industrial").summary}
           </span>
         </p>
+      ) : !handService ? (
+        <p className="mt-5 text-sm text-housing-500">
+          {planById("value").summary} Plans aren&apos;t offered at this address.
+        </p>
       ) : (
         <fieldset className="mt-5">
           <legend className="text-sm text-housing-500">Plan</legend>
-          <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
             {PLANS.map((p, i) => {
-              const c = charge(f, p.id);
+              const c = nextCharge(location, f, p.id);
               const checked = f.plan === p.id;
               const allowed = planAllowed(p.id, { handService });
-              const Icon = p.id === "value" ? Truck : p.id === "good" ? House : Wrench;
               return (
                 <label
                   key={p.id}
@@ -566,20 +599,20 @@ function FilterCard({
                   <span className="flex items-center gap-2 font-semibold">
                     {/* Rising pleat bars mark the step up from Value to Best. */}
                     <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
-                      {[0, 1, 2].map((b) => (
+                      {[0, 1].map((b) => (
                         <span
                           key={b}
                           className={`w-[3px] rounded-full ${b <= i ? (checked ? "bg-clearwater-100" : "bg-clearwater") : checked ? "bg-white/25" : "bg-line"}`}
-                          style={{ height: `${(b + 1) * 33}%` }}
+                          style={{ height: `${(b + 1) * 50}%` }}
                         />
                       ))}
                     </span>
-                    {p.name}
+                    {c.name}
                   </span>
                   <span
                     className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}
                   >
-                    <Icon className="size-3.5" aria-hidden />
+                    <Wrench className="size-3.5" aria-hidden />
                     {p.method}
                   </span>
                   {!allowed ? (
@@ -587,12 +620,9 @@ function FilterCard({
                   ) : (
                     <span className="mt-1.5 font-medium tabular-nums">
                       {formatCents(c.totalCents)}
-                      {c.serviceCents > 0 && (
-                        <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
-                          {" "}
-                          incl. {formatCents(c.serviceCents)} {p.id === "best" ? "visit" : "delivery"}
-                        </span>
-                      )}
+                      <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
+                        {" per visit"}
+                      </span>
                     </span>
                   )}
                 </label>
@@ -604,7 +634,7 @@ function FilterCard({
       )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        {f.paused ? (
+        {noPlan ? null : f.paused ? (
           <button
             type="button"
             disabled={busy}
@@ -621,11 +651,7 @@ function FilterCard({
               disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
-              {f.plan === "best" || f.plan === "industrial" ? (
-                <Wrench className="size-4" aria-hidden />
-              ) : (
-                <Truck className="size-4" aria-hidden />
-              )}
+              <Wrench className="size-4" aria-hidden />
               {SEND_LABEL[f.plan]}
             </button>
             <button
@@ -679,8 +705,10 @@ function IndustrialServicePanel({
             <span>Industrial service{on && <span className="font-normal"> is on at this site</span>}</span>
           </h2>
           <p className={`mt-1 ${on ? "text-white/80" : "text-housing-500"}`}>
-            {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month for this site. Our technicians handle every filter
-            here, air, water and kitchen, on one schedule.
+            {INDUSTRIAL_TIERS.map((t) => `${formatCents(t.visitCents)} a visit for up to ${t.upTo} air filters`).join(
+              ", ",
+            )}
+            . One visit every three months.
           </p>
         </div>
         {available || on ? (

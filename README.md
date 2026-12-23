@@ -1,6 +1,6 @@
 # Filtronix
 
-_The right filter. At the right time. Without hassle._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online and in person, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
+_The right filter. At the right time. Without hassle._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online and in person, on subscription, installed on a visit around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
 
 ## Status
 
@@ -9,15 +9,15 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 | 1    | Project setup, brand and design system, security headers, subscription hub design                                                    | ✅ done |
 | 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
 | 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
-| 3    | Storefront: Find my filter, division and product pages, cart                                                                         | ✅ done |
-| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, monthly Industrial service billing, webhook                         | next    |
-| 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      |         |
+| 3    | Storefront: Find my filter, division and product pages                                                                               | ✅ done |
+| 4    | Payments: Stripe Checkout, billing after each visit, webhook                                                                         | next    |
+| 5    | Admin and operations: orders, upcoming visits and technician routes, supplier purchase orders, service logs                          |         |
 | 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
 | 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
 
 ## Design system
 
-- **Colors** (in `src/app/globals.css`): media `#f3f7f8` (background), housing `#0e2a33` (ink and dark bands), clearwater `#138a8a` (actions, clean filter), sediment `#b8892e` (loaded filter, replacement due; never decorative), line `#c9d6da`.
+- **Colors** (in `src/app/globals.css`): media `#f5f9fa` (background), housing `#163646` (ink and dark bands), clearwater `#07868a` (actions, clean filter), sediment `#b8892e` (loaded filter, replacement due; never decorative), line `#c9d6da`.
 - **Type:** Archivo, one family. Headlines use the expanded width (`font-plate`), like a stamped rating plate; sizes and part numbers use the condensed width (`font-condensed`). Figures are tabular.
 - **Signature graphic:** the pleated cartridge (`PleatCartridge`, `PleatMeter`). Pleats shade from clean to loaded as a filter ages, which is how the site shows time until replacement.
 - **Utilities:** `btn` with `btn-primary`, `btn-ink` and `btn-outline`; `rounded-field` (inputs, buttons) and `rounded-panel` (panels); `shadow-lift`; `pb-safe-nav` for the mobile bottom nav.
@@ -37,7 +37,7 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 - **Whole-house sediment and carbon:** Big Blue 10 and 20 in spun, pleated and string-wound sediment; carbon block; catalytic carbon for chloramine; iron and manganese.
 - **Reverse osmosis:** 3, 4 and 5-stage replacement kits, complete kits with 50, 75 or 100 GPD membranes, single membranes and post-filters.
 - **Under-sink, shower and pitcher** cartridges.
-- **Commercial food service:** genuine Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
+- **Commercial food service:** Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
 
 **Industrial** (starter range; the OEM cross-reference catalog is step 7)
 
@@ -47,14 +47,14 @@ Each variant records its main supplier; seven suppliers are seeded with their pu
 
 ## Storefront
 
-- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its starting price and subscription price. `/shop` links to all of them.
-- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the Value discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
+- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its installed price. `/shop` links to all of them.
+- **Product pages** (`/products/[slug]`) pick the option and show its installed price: a one-filter Base visit for air filters, or the amount added to a visit for others. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
 - **Find my filter** (`/find`) reads what the customer types:
   - a size such as `16x25x1`, `20 × 25` or an actual size like `19.75 x 24.75 x 0.75`, rounded to the nominal size;
   - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
   - a refrigerator model number, which we can't map to a filter yet, so its brand prefix narrows the results to that brand's filters and the page says to check the part number;
   - words, matched against names, descriptions and the equipment each filter fits.
-- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. Checkout arrives with payments in step 4.
+- **No shipping.** Filtronix only installs filters inside the service area, so there is no cart or one-time purchase. Everyone else sees links to companies that ship to homes, listed in `src/lib/outside-area.ts`. Customers buy from those companies directly.
 
 Catalog pages are prerendered at build time from the database and cached for an hour under the `catalog` tag, so `npm run build` needs a migrated, seeded database.
 
@@ -62,26 +62,29 @@ Catalog pages are prerendered at build time from the database and cached for an 
 
 Email and password sign-in with Auth.js (bcrypt hashes, 8-hour JWT sessions). Sign-in and sign-up are rate limited per IP and per email, and failed sign-ins take the same time whether or not the account exists. `/account` pages require sign-in (checked in `proxy.ts` and again in each page). New accounts are always customers; the first admin comes from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`.
 
-A customer adds **locations** (a home or business address) and then **filters** at each location: the product and size, where it's installed, quantity, schedule, the date it was last replaced and the plan.
+A customer adds **locations** (a home or business address) and then **filters** at each location: the product and size, where it's installed, quantity, schedule, the date it was last replaced and the plan. Whatever someone picked first (a filter, a plan, a location) travels in the URL through sign-in, sign-up and adding a first address (`src/lib/subscriptions/add-filter.ts`).
 
 ## Subscription hub
 
-`/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location, with its lifecycle meter, replacement date, schedule, next delivery, plan and price. Per filter, the customer can send now, skip the next delivery, change the interval, change the plan, pause or resume. Business locations also set the quantity per delivery and show the purchase order. The sidebar lists upcoming deliveries and a billing table with the total for the next 90 days. A sample hub with made-up filters is at `/subscriptions/sample`.
+`/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location, with its lifecycle meter, replacement date, schedule, next visit, plan and price. Per filter, the customer can book a visit now, skip the next visit, change the interval, change the plan, pause or resume. Business locations also set the quantity per visit and show the purchase order. The sidebar lists upcoming visits and a billing table with the total for the next 90 days. A sample hub with made-up filters is at `/subscriptions/sample`.
 
-The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Shipments go out 7 days before a filter is due, a skip moves the next delivery back one interval, and changing the interval reschedules from the install date. Every change goes through one server action that validates the input, checks the filter belongs to the signed-in customer, applies the same rules and saves the result.
+The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Visits are planned 7 days before a filter is due, a skip moves the next visit back one interval, and changing the interval reschedules from the install date. Every change goes through one server action that validates the input, checks the filter belongs to the signed-in customer, applies the same rules and saves the result.
 
 ### Plans and the service area
 
-| Plan               | How it arrives                                            | Price                                                            |
-| ------------------ | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| Value              | Shipped; the customer swaps it                            | 15% off, free shipping                                           |
-| Good               | Hand delivered; old filter taken for recycling            | 15% off, +$5.99 per delivery                                     |
-| Best               | Hand replaced by a technician                             | 20% off, +$19.99 per visit for up to 4 filters, $2.50 each after |
-| Industrial service | Per business site: technicians replace every filter there | $149 per site per month, filters 25% off, no visit fees          |
+| Plan               | Stored as    | What it is                                                                 | Price                                                            |
+| ------------------ | ------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| No plan            | `VALUE`      | Filters saved when we still shipped, or left after Industrial service ends | Nothing is scheduled or charged until a plan is chosen           |
+| Base               | `GOOD`       | We replace one 1-inch filter a visit                                       | $53, $55 or $59 a visit for MERV 8, 11 or 13                     |
+| Value              | `GOOD`       | We replace up to two 1-inch filters a visit                                | $65, $69 or $75 a visit for MERV 8, 11 or 13                     |
+| Best               | `BEST`       | We replace up to four 1-inch filters a visit                               | $99, $105 or $115 a visit for MERV 8, 11 or 13                   |
+| Industrial service | `INDUSTRIAL` | Per business site, one visit every 3 months                                | $279, $649 or $1,850 a visit for up to 10, 30 or 100 air filters |
 
-**Good, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
+Base and Value share one stored plan: a visit with one air filter is billed as Base, two or more as Value. Every home plan adds a one-time $49 setup fee with a home's first visit. Extra 1-inch filters are $12, $14 or $16 by rating. A 2, 4 or 5 inch filter adds $6, $17 or $47. A carbon filter adds $8, and MERV 14 adds $4 to the MERV 13 price. Changing smoke detector batteries adds $49 to a home visit. It is switched off (`SMOKE_BATTERY_OFFERED`) until we hold the State Fire Marshal certificates and the insurance for it. A visit is priced as a whole in `src/lib/subscriptions/visits.ts`: everything on one plan, place and day is one visit, and the highest rating sets the plan price. The setup fee, specialty filters and smoke detector batteries are not tracked in the database yet; step 4 (payments) must add them before charging.
 
-**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Value, and the customer can then choose Good or Best per filter. It is offered to business locations in the service area, up to 150 filters per site; larger sites are quoted. The hub's billing table shows the monthly site charge.
+**Base, Value, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
+
+**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it leaves them with no plan, so nothing is scheduled or charged until the customer chooses Base, Value or Best per filter. It is offered to business locations in the service area, up to 100 air filters per site; larger sites are quoted.
 
 ## Folder structure
 
@@ -89,16 +92,15 @@ The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Sh
 prisma/
 ├── schema.prisma                # users, locations, catalog, suppliers, subscriptions
 ├── migrations/
-├── data/catalog.ts              # residential catalog and suppliers
+├── data/catalog.ts              # catalog and suppliers
 └── seed.ts                      # idempotent seed: catalog, admin, optional demo customer
 scripts/
 ├── build-service-area.mjs       # regenerates the service-area ZIP list
 └── test-e2e.mjs                 # browser and server-action checks
 src/
 ├── app/
-│   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
+│   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx, not-found.tsx
 │   ├── api/auth/[...nextauth]/  # Auth.js
-│   ├── api/cart/price/          # prices a cart from the database
 │   ├── sitemap.ts, robots.ts
 │   └── (site)/                  # header, footer, mobile bottom nav
 │       ├── page.tsx             # home
@@ -111,19 +113,19 @@ src/
 ├── components/
 │   ├── account/                 # sign-in, location and add-a-filter forms
 │   ├── brand/                   # logo, pleated cartridge graphics
-│   ├── cart/                    # cart store, provider, drawer, header button
-│   ├── product/                 # product card, option picker and buy panel
+│   ├── home/                    # plan prices on the home page
+│   ├── product/                 # product card, option picker and installed price
 │   ├── hub/                     # subscription hub
-│   └── layout/                  # header, footer, bottom nav, find form
+│   └── layout/                  # header, footer, bottom nav, find form, links outside our area
 └── lib/
     ├── data/catalog.ts          # cached catalog reads and search
     ├── data/subscriptions.ts    # database to hub mapping
     ├── catalog/                 # divisions, search parsing, SKU helpers
-    ├── cart/                    # cart rules and server pricing
-    ├── service-area/            # hand delivery and replacement ZIP codes
-    ├── subscriptions/           # scheduling rules, plans, sample data
+    ├── service-area/            # ZIP codes we visit
+    ├── subscriptions/           # scheduling rules, plans, visit prices, sample data
     ├── validation/              # shared zod schemas
     ├── db.ts, auth-guards.ts, today.ts
+    ├── outside-area.ts          # companies that ship filters to homes
     ├── env.ts                   # zod-validated environment, read lazily
     ├── http.ts, rate-limit.ts   # same-origin checks, JSON parsing limits, rate limiting
     └── safe-redirect.ts         # same-origin redirect guard
@@ -134,6 +136,7 @@ src/
 - `next.config.ts` sets a strict Content Security Policy (no third-party scripts, `frame-ancestors 'none'`, `object-src 'none'`, forms may post only to this site and Stripe Checkout), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and adds SRI hashes to scripts. Account, admin and checkout pages are sent with `Cache-Control: private, no-store`.
 - All input goes through zod on the server; forms also check on the client for quick feedback. Free text has control characters and angle brackets removed.
 - Every query for customer data is scoped to the signed-in user, so one customer can't read or change another's locations or filters by guessing ids. Prices always come from the database.
+- Next.js keeps recently visited pages in memory between clicks. Anything that holds a customer's data must start over when the server sends new data or the customer changes (give forms a `key` with the user id), so nothing is left for the next person on a shared computer.
 - Account changes are rate limited per user.
 - Secrets come from `.env.local` only (see `.env.example`).
 

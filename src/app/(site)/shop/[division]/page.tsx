@@ -7,7 +7,7 @@ import { ProductCard } from "@/components/product/product-card";
 import { getDivisionProducts } from "@/lib/data/catalog";
 import { DIVISION_IDS, DIVISIONS, divisionById, isDivisionId, type DivisionId } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
-import { INDUSTRIAL_SERVICE } from "@/lib/subscriptions/plans";
+import { INDUSTRIAL_TIERS } from "@/lib/subscriptions/visits";
 
 export function generateStaticParams() {
   return DIVISION_IDS.map((division) => ({ division }));
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/shop/[division]">
   const { division } = await params;
   if (!isDivisionId(division)) return { title: "Not found" };
   const d = divisionById(division);
-  return { title: `${d.name} filters`, description: d.intro };
+  return { title: `${d.name} filters`, description: d.intro, alternates: { canonical: `/shop/${division}` } };
 }
 
 export default async function DivisionPage({ params }: PageProps<"/shop/[division]">) {
@@ -73,7 +73,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
           const list = products.filter((p) => p.category === c.id);
           if (list.length === 0) return null;
           return (
-            <section key={c.id} id={c.anchor} aria-labelledby={`${c.anchor}-title`} className="scroll-mt-24">
+            <section key={c.id} id={c.anchor} aria-labelledby={`${c.anchor}-title`} className="scroll-mt-6">
               <h2 id={`${c.anchor}-title`} className="text-2xl font-bold font-plate">
                 {c.name}
               </h2>
@@ -103,8 +103,8 @@ function ServiceNote({ division }: { division: DivisionId }) {
           {division === "industrial" ? "Let us run your filter schedule" : "Kitchen filters swapped for you"}
         </p>
         <p className="mt-1 max-w-[60ch] text-white/80">
-          Industrial service is {formatCents(INDUSTRIAL_SERVICE.monthlyCents)} a month per site: a technician replaces
-          every filter there on schedule, with filters 25% off and no visit fees. Around Dayton and Springfield.
+          Industrial service starts at {formatCents(INDUSTRIAL_TIERS[0].visitCents)} a visit, every three months, with
+          air filters and labor included. Around Dayton and Springfield.
         </p>
       </div>
       <Link href="/#industrial-service" className="btn shrink-0 btn-primary">

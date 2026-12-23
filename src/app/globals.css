@@ -40,6 +40,12 @@
       "tnum" 1,
       "lnum" 1;
     -webkit-font-smoothing: antialiased;
+    /* Keeps focused fields and linked sections clear of the sticky header and the phone's bottom bar. */
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    @media (width >= 48rem) {
+      scroll-padding-bottom: 0.5rem;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--color-clearwater);
@@ -113,46 +119,6 @@
   }
 }
 
-/* Cart: a native <dialog> pinned to the right edge that slides in. */
-.cart-drawer {
-  position: fixed;
-  inset: 0 0 0 auto;
-  margin: 0;
-  width: min(100%, 28rem);
-  max-width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  padding: 0;
-  border: 0;
-  background: white;
-  color: var(--color-housing);
-  box-shadow: -12px 0 40px rgb(22 54 70 / 0.18);
-  transform: translateX(100%);
-  transition:
-    transform 220ms ease-out,
-    overlay 220ms allow-discrete,
-    display 220ms allow-discrete;
-  &[open] {
-    transform: translateX(0);
-    @starting-style {
-      transform: translateX(100%);
-    }
-  }
-  &::backdrop {
-    background: rgb(22 54 70 / 0);
-    transition:
-      background-color 220ms,
-      overlay 220ms allow-discrete,
-      display 220ms allow-discrete;
-  }
-  &[open]::backdrop {
-    background: rgb(22 54 70 / 0.45);
-    @starting-style {
-      background: rgb(22 54 70 / 0);
-    }
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -163,14 +129,12 @@
   }
 }
 
-/* The original wordmark includes a generous print margin. */
 .filtronix-logo {
   display: block;
   flex-shrink: 0;
   width: 154px;
   height: 44px;
-  background: url("/filtronix.webp") center / 113% auto no-repeat;
-  border-radius: 4px;
+  background: url("/filtronix.webp") center / contain no-repeat;
 }
 
 .filtronix-tagline {

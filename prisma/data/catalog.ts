@@ -1,8 +1,9 @@
 // The launch catalog for the Air, Water and Industrial divisions, from docs/suppliers-and-sizes.md.
 // Seeded with `npm run db:seed` (idempotent: upserts by product slug and SKU).
 //
-// Prices are the proposed one-time prices in cents; subscriptions take the
-// plan discount off these. Costs are left empty until suppliers quote.
+// Prices are proposed, in cents. Air filters are priced by the visit instead, and other
+// filters added to a visit cost 15% less than this (src/lib/subscriptions/visits.ts).
+// Costs are left empty until suppliers quote.
 // Cross-reference part numbers are the commonly published ones and must be
 // checked against the chosen supplier's compatibility chart before launch.
 
@@ -646,9 +647,9 @@ const purifierProducts: ProductSeed[] = [
 ];
 
 // ─────────────────────────── Commercial food service ───────────────────────────
-// Ice machine cartridges are genuine Everpure (Pentair), resold through a
-// foodservice distributor; prices sit under the retail listings found in research.
-// Generic lines need a supplier before launch.
+// Ice machine cartridges are Everpure (Pentair), to be bought through a foodservice
+// distributor; prices sit under the retail listings found in research.
+// Every line here needs a supplier before launch.
 
 const foodserviceProducts: ProductSeed[] = [
   {
@@ -656,7 +657,7 @@ const foodserviceProducts: ProductSeed[] = [
     name: "Ice machine water filter cartridge, Everpure",
     category: "FOODSERVICE",
     description:
-      "Genuine Everpure cartridges for ice machines: reduce chlorine taste, cysts and fine particles and inhibit scale. Replace every 6 months or at the rated gallons, whichever comes first.",
+      "Everpure cartridges for ice machines: reduce chlorine taste, cysts and fine particles and inhibit scale. Replace every 6 months or at the rated gallons, whichever comes first.",
     ratedDays: 180,
     partNumbers: [
       "EV9612-22",
