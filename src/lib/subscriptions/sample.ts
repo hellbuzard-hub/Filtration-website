@@ -2,9 +2,8 @@ import type { PlanId } from "./plans";
 import { addDays, defaultShipOn, type Location, type SubscribedFilter } from "./schedule";
 
 /**
- * Sample data for the hub preview until accounts and Stripe subscriptions are
- * connected (steps 2 and 4). Dates are relative to `today` so the preview
- * always shows a realistic mix of states.
+ * Made-up filters for the sample hub at /subscriptions/sample. Dates are relative
+ * to `today` so it always shows a realistic mix of states.
  */
 export function sampleLocations(today: string): Location[] {
   const f = (

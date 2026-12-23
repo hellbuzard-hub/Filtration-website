@@ -10,14 +10,14 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 | 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
 | 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
 | 3    | Storefront: Find my filter, division and product pages                                                                               | ✅ done |
-| 4    | Payments: Stripe Checkout for one-time orders and subscriptions, Industrial service billing per visit, webhook                       | next    |
+| 4    | Payments: Stripe Checkout, billing after each visit, webhook                                                                         | next    |
 | 5    | Admin and operations: orders, upcoming visits and technician routes, supplier purchase orders, service logs                          |         |
 | 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
 | 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
 
 ## Design system
 
-- **Colors** (in `src/app/globals.css`): media `#f3f7f8` (background), housing `#0e2a33` (ink and dark bands), clearwater `#138a8a` (actions, clean filter), sediment `#b8892e` (loaded filter, replacement due; never decorative), line `#c9d6da`.
+- **Colors** (in `src/app/globals.css`): media `#f5f9fa` (background), housing `#163646` (ink and dark bands), clearwater `#07868a` (actions, clean filter), sediment `#b8892e` (loaded filter, replacement due; never decorative), line `#c9d6da`.
 - **Type:** Archivo, one family. Headlines use the expanded width (`font-plate`), like a stamped rating plate; sizes and part numbers use the condensed width (`font-condensed`). Figures are tabular.
 - **Signature graphic:** the pleated cartridge (`PleatCartridge`, `PleatMeter`). Pleats shade from clean to loaded as a filter ages, which is how the site shows time until replacement.
 - **Utilities:** `btn` with `btn-primary`, `btn-ink` and `btn-outline`; `rounded-field` (inputs, buttons) and `rounded-panel` (panels); `shadow-lift`; `pb-safe-nav` for the mobile bottom nav.
@@ -37,7 +37,7 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 - **Whole-house sediment and carbon:** Big Blue 10 and 20 in spun, pleated and string-wound sediment; carbon block; catalytic carbon for chloramine; iron and manganese.
 - **Reverse osmosis:** 3, 4 and 5-stage replacement kits, complete kits with 50, 75 or 100 GPD membranes, single membranes and post-filters.
 - **Under-sink, shower and pitcher** cartridges.
-- **Commercial food service:** genuine Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
+- **Commercial food service:** Everpure ice machine cartridges (i2000², i4000², 7FC-S), coffee and espresso cartridges, combi oven scale cartridges, and stainless hood baffle grease filters in 8 sizes.
 
 **Industrial** (starter range; the OEM cross-reference catalog is step 7)
 
@@ -62,7 +62,7 @@ Catalog pages are prerendered at build time from the database and cached for an 
 
 Email and password sign-in with Auth.js (bcrypt hashes, 8-hour JWT sessions). Sign-in and sign-up are rate limited per IP and per email, and failed sign-ins take the same time whether or not the account exists. `/account` pages require sign-in (checked in `proxy.ts` and again in each page). New accounts are always customers; the first admin comes from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`.
 
-A customer adds **locations** (a home or business address) and then **filters** at each location: the product and size, where it's installed, quantity, schedule, the date it was last replaced and the plan.
+A customer adds **locations** (a home or business address) and then **filters** at each location: the product and size, where it's installed, quantity, schedule, the date it was last replaced and the plan. Whatever someone picked first (a filter, a plan, a location) travels in the URL through sign-in, sign-up and adding a first address (`src/lib/subscriptions/add-filter.ts`).
 
 ## Subscription hub
 
@@ -92,14 +92,14 @@ Base and Value share one stored plan: a visit with one air filter is billed as B
 prisma/
 ├── schema.prisma                # users, locations, catalog, suppliers, subscriptions
 ├── migrations/
-├── data/catalog.ts              # residential catalog and suppliers
+├── data/catalog.ts              # catalog and suppliers
 └── seed.ts                      # idempotent seed: catalog, admin, optional demo customer
 scripts/
 ├── build-service-area.mjs       # regenerates the service-area ZIP list
 └── test-e2e.mjs                 # browser and server-action checks
 src/
 ├── app/
-│   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
+│   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx, not-found.tsx
 │   ├── api/auth/[...nextauth]/  # Auth.js
 │   ├── sitemap.ts, robots.ts
 │   └── (site)/                  # header, footer, mobile bottom nav
@@ -113,17 +113,19 @@ src/
 ├── components/
 │   ├── account/                 # sign-in, location and add-a-filter forms
 │   ├── brand/                   # logo, pleated cartridge graphics
+│   ├── home/                    # plan prices on the home page
 │   ├── product/                 # product card, option picker and installed price
 │   ├── hub/                     # subscription hub
-│   └── layout/                  # header, footer, bottom nav, find form
+│   └── layout/                  # header, footer, bottom nav, find form, links outside our area
 └── lib/
     ├── data/catalog.ts          # cached catalog reads and search
     ├── data/subscriptions.ts    # database to hub mapping
     ├── catalog/                 # divisions, search parsing, SKU helpers
-    ├── service-area/            # hand delivery and replacement ZIP codes
-    ├── subscriptions/           # scheduling rules, plans, sample data
+    ├── service-area/            # ZIP codes we visit
+    ├── subscriptions/           # scheduling rules, plans, visit prices, sample data
     ├── validation/              # shared zod schemas
     ├── db.ts, auth-guards.ts, today.ts
+    ├── outside-area.ts          # companies that ship filters to homes
     ├── env.ts                   # zod-validated environment, read lazily
     ├── http.ts, rate-limit.ts   # same-origin checks, JSON parsing limits, rate limiting
     └── safe-redirect.ts         # same-origin redirect guard
@@ -134,6 +136,7 @@ src/
 - `next.config.ts` sets a strict Content Security Policy (no third-party scripts, `frame-ancestors 'none'`, `object-src 'none'`, forms may post only to this site and Stripe Checkout), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and adds SRI hashes to scripts. Account, admin and checkout pages are sent with `Cache-Control: private, no-store`.
 - All input goes through zod on the server; forms also check on the client for quick feedback. Free text has control characters and angle brackets removed.
 - Every query for customer data is scoped to the signed-in user, so one customer can't read or change another's locations or filters by guessing ids. Prices always come from the database.
+- Next.js keeps recently visited pages in memory between clicks. Anything that holds a customer's data must start over when the server sends new data or the customer changes (give forms a `key` with the user id), so nothing is left for the next person on a shared computer.
 - Account changes are rate limited per user.
 - Secrets come from `.env.local` only (see `.env.example`).
 

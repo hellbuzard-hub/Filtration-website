@@ -39,7 +39,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
         <nav aria-label="Breadcrumb" className="text-sm text-housing-500">
           <ol className="flex flex-wrap items-center gap-1">
             <li>
-              <Link href={`/shop/${place.division.id}`} className="hover:underline">
+              <Link href={`/shop/${place.division.id}`} className="inline-block py-1 hover:underline">
                 {place.division.name}
               </Link>
             </li>
@@ -47,7 +47,10 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
               <ChevronRight className="size-3.5" />
             </li>
             <li>
-              <Link href={`/shop/${place.division.id}#${place.category.anchor}`} className="hover:underline">
+              <Link
+                href={`/shop/${place.division.id}#${place.category.anchor}`}
+                className="inline-block py-1 hover:underline"
+              >
                 {place.category.name}
               </Link>
             </li>
@@ -92,16 +95,18 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             {p.partNumbers.length > 0 && (
               <div className="sm:col-span-2">
                 <dt className="font-semibold">Replaces part numbers</dt>
-                <dd className="mt-2 flex flex-wrap gap-1.5">
-                  {p.partNumbers.map((n) => (
-                    <span key={n} className="rounded-field bg-media-deep px-2 py-0.5 font-condensed tabular-nums">
-                      {n}
-                    </span>
-                  ))}
+                <dd className="mt-2">
+                  <ul className="flex flex-wrap gap-1.5">
+                    {p.partNumbers.map((n) => (
+                      <li key={n} className="rounded-field bg-media-deep px-2 py-0.5 font-condensed tabular-nums">
+                        {n}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-sm text-housing-500">
+                    Check the number on the filter you have now. Compatible filters are not made by the appliance maker.
+                  </p>
                 </dd>
-                <p className="mt-2 text-sm text-housing-500">
-                  Check the number on the filter you have now. Compatible filters are not made by the appliance maker.
-                </p>
               </div>
             )}
             {p.certifications.length > 0 && (

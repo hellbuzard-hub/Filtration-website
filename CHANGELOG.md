@@ -12,6 +12,13 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 - Link to companies that ship to homes for people outside the service area.
 - Apply the Filtronix logo, colors and tagline and clarify online and in-person service. Add /support.
 - Rename the storefront to Filtronix and add filtronix@proton.me to the footer.
+- Fix: My filters could show an old list until the page was reloaded, after adding a filter or after someone else signed in on the same computer.
+- Fix: new customers lost the filter or plan they picked while signing up. The first address is now asked for on the add-a-filter page.
+- Fix: more than 100 air filters could be added to an Industrial service site.
+- Fix: dates changed to the next day in the evening. They now follow Ohio time.
+- Unknown addresses show the site's own page. Signed-in customers skip the sign-in and sign-up pages.
+- Keyboard and screen reader fixes in the size picker and location tabs, readable colors, and no fields hidden behind the header or the phone's bottom bar. Plan prices fit small phones.
+- The logo has a transparent background.
 
 ## 0.3.0: Storefront
 

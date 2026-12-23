@@ -26,7 +26,7 @@ export default function FindPage({ searchParams }: PageProps<"/find">) {
 
 const HELP = [
   ["A filter size", "16x25x1 or 20 × 20 × 4, as printed on the frame of an air filter"],
-  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or any number on the old cartridge"],
+  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or another number printed on the old cartridge"],
   ["A refrigerator model", "From the sticker inside the fridge, like WRS325SDHZ"],
   ["What it is", "ice machine, big blue carbon, hood filter, hydraulic"],
 ] as const;

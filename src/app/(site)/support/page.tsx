@@ -5,6 +5,7 @@ import { SUPPORT_EMAIL } from "@/lib/contact";
 export const metadata: Metadata = {
   title: "Customer support",
   description: "Get help with filter selection, in-person sales and Filtronix subscriptions.",
+  alternates: { canonical: "/support" },
 };
 
 const topics = [
@@ -16,7 +17,7 @@ const topics = [
   },
   {
     title: "In-person sales and service",
-    detail: "Tell us your ZIP code and filter type to ask about a purchase, or an installation visit.",
+    detail: "Tell us your ZIP code and filter type to ask about a purchase or an installation visit.",
     href: `mailto:${SUPPORT_EMAIL}`,
     action: "Email Filtronix",
   },
@@ -44,10 +45,10 @@ export default function SupportPage() {
         ))}
       </div>
       <section className="mt-10 max-w-2xl border-t border-line pt-8">
-        <h2 className="text-xl font-bold">Orders, returns and subscription help</h2>
+        <h2 className="text-xl font-bold">Visits, billing and subscription help</h2>
         <p className="mt-2 leading-relaxed text-housing-500">
-          Include your order number if you have one. A photo can help us identify a damaged filter. Please leave out
-          passwords, payment details and banking information.
+          Tell us the address and which filter it&apos;s about. A photo of the filter&apos;s label can help us identify
+          it. Please leave out passwords, payment details and banking information.
         </p>
         <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-4 inline-block max-w-full font-semibold underline">
           <span className="break-all">{SUPPORT_EMAIL}</span>

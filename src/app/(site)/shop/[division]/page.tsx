@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/shop/[division]">
   const { division } = await params;
   if (!isDivisionId(division)) return { title: "Not found" };
   const d = divisionById(division);
-  return { title: `${d.name} filters`, description: d.intro };
+  return { title: `${d.name} filters`, description: d.intro, alternates: { canonical: `/shop/${division}` } };
 }
 
 export default async function DivisionPage({ params }: PageProps<"/shop/[division]">) {
@@ -73,7 +73,7 @@ export default async function DivisionPage({ params }: PageProps<"/shop/[divisio
           const list = products.filter((p) => p.category === c.id);
           if (list.length === 0) return null;
           return (
-            <section key={c.id} id={c.anchor} aria-labelledby={`${c.anchor}-title`} className="scroll-mt-24">
+            <section key={c.id} id={c.anchor} aria-labelledby={`${c.anchor}-title`} className="scroll-mt-6">
               <h2 id={`${c.anchor}-title`} className="text-2xl font-bold font-plate">
                 {c.name}
               </h2>

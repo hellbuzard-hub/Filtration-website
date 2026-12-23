@@ -40,6 +40,12 @@
       "tnum" 1,
       "lnum" 1;
     -webkit-font-smoothing: antialiased;
+    /* Keeps focused fields and linked sections clear of the sticky header and the phone's bottom bar. */
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    @media (width >= 48rem) {
+      scroll-padding-bottom: 0.5rem;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--color-clearwater);
@@ -123,14 +129,12 @@
   }
 }
 
-/* The original wordmark includes a generous print margin. */
 .filtronix-logo {
   display: block;
   flex-shrink: 0;
   width: 154px;
   height: 44px;
-  background: url("/filtronix.webp") center / 113% auto no-repeat;
-  border-radius: 4px;
+  background: url("/filtronix.webp") center / contain no-repeat;
 }
 
 .filtronix-tagline {

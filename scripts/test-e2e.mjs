@@ -36,6 +36,27 @@ const ok = (c, m) => {
   const atHub = (u) => u.pathname === "/account/subscriptions";
 
   // ─────────── Storefront ───────────
+  // On its own page, because the browser logs a missing page as an error.
+  const other = await b.newPage();
+  await other.goto(base + "/no-such-page");
+  ok(
+    (await other.title()) === "Page not found | Filtronix" &&
+      (await other.locator("h1").innerText()).includes("doesn't exist"),
+    "an unknown address shows the site's own page",
+  );
+  await other.goto(base + "/account/subscriptions");
+  await other.waitForURL((u) => u.pathname === "/account/login");
+  ok(true, "hub requires sign-in");
+  await other.setViewportSize({ width: 320, height: 640 });
+  await other.goto(base + "/");
+  ok(
+    await other
+      .locator('table:has(caption:text("Prices by MERV rating"))')
+      .evaluate((t) => t.parentElement.scrollWidth <= t.parentElement.clientWidth),
+    "plan prices fit a small phone",
+  );
+  await other.close();
+
   const cards = () => p.locator("[data-testid=product-card]").filter({ visible: true });
 
   await p.goto(base + "/shop/water");
@@ -74,7 +95,7 @@ const ok = (c, m) => {
   await p.goto(base + "/products/pleated-air-filter-merv-8?sku=PF-AF-16X25X1-M8");
   await v("[data-testid=spec-plate]").waitFor();
   ok(
-    (await v("[role=radio][aria-checked=true]").innerText()).includes("16 × 25"),
+    (await v("label:has(input[name^=size]:checked)").innerText()).includes("16 × 25"),
     "product page opens on the size from the link",
   );
   await v('a:has-text("MERV 13")').click();
@@ -100,23 +121,7 @@ const ok = (c, m) => {
   );
 
   // ─────────── Accounts and the hub ───────────
-  await p.goto(base + "/account/subscriptions");
-  await p.waitForURL((u) => u.pathname === "/account/login");
-  ok(true, "hub requires sign-in");
-
-  const email = `e2e${Date.now()}@example.com`;
-  const password = "Filters2026x";
-  await p.goto(base + "/account/register?callbackUrl=/account/subscriptions");
-  await v("#f-name").fill("Test Customer");
-  await v("#f-email").fill(email);
-  await v("#f-password").fill(password);
-  await v("button[type=submit]").click();
-  await p.waitForURL(atHub);
-  await v('a:has-text("Add a location")').waitFor();
-  ok(true, "new account starts with an empty hub");
-
-  async function addLocation(name, line1, city, zip, kind = "HOME") {
-    await p.goto(base + "/account/locations/new");
+  async function saveLocation(name, line1, city, zip, kind = "HOME") {
     if (kind === "BUSINESS") await v('label:has-text("Business")').click();
     await v("#loc-name").fill(name);
     await v("#loc-line1").fill(line1);
@@ -124,14 +129,51 @@ const ok = (c, m) => {
     await v("#loc-postalCode").fill(zip);
     const hint = await v("[role=status]").innerText();
     await v('button:has-text("Save location")').click();
+    return hint;
+  }
+  async function addLocation(name, ...rest) {
+    await p.goto(base + "/account/locations/new");
+    const hint = await saveLocation(name, ...rest);
     await p.waitForURL(atHub);
     await v(`[role=tab]:has-text("${name}")`).waitFor();
     return hint;
   }
+
+  // A new customer clicks through from the product page. No page loads here: Next.js keeps recent
+  // pages in memory, and an old copy must not get in the way.
+  const email = `e2e${Date.now()}@example.com`;
+  const password = "Filters2026x";
+  await v('a:has-text("Have us install it")').click();
+  await v('a:has-text("Create an account")').click();
+  await v("#f-name").fill("Test Customer");
+  await v("#f-email").fill(email);
+  await v("#f-password").fill(password);
+  await v("button[type=submit]").click();
+  await v("#loc-name").waitFor();
+  ok(true, "a new customer is asked for the address first");
+  await v('header a:has-text("My filters")').click();
+  await v('main a:has-text("Add a location")').waitFor();
+  ok(true, "new account starts with an empty hub");
+  await p.goBack();
+  await v("#loc-name").waitFor();
   ok(
-    (await addLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"),
-    "Dayton ZIP gets hand service",
+    (await saveLocation("Home", "100 Main St", "Dayton", "45402")).startsWith("Good news"),
+    "Dayton ZIP is in the visit area",
   );
+  await v("#sub-variant").waitFor();
+  ok(
+    (await v("#sub-variant").evaluate((s) => s.selectedOptions[0].text)).startsWith("16 × 25 × 1"),
+    "the filter picked on the product page is kept through sign-up and the first address",
+  );
+  await v("#sub-label").fill("Upstairs return");
+  await v('button:has-text("Add filter")').click();
+  await v('h3:text-is("Upstairs return")').waitFor();
+  await v('main a:has-text("Add a filter")').click();
+  await v("#sub-label").fill("Basement return");
+  await v('button:has-text("Add filter")').click();
+  await v('h3:text-is("Basement return")').waitFor();
+  ok(true, "filters show in the hub as soon as they're added");
+
   ok(
     (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes(
       "don't visit this ZIP code",
@@ -169,12 +211,7 @@ const ok = (c, m) => {
     (await addFilter("Home", "MERV 11", "20 × 25 × 1", "Furnace return", "best")) === true,
     "Value and Best offered at the Dayton home",
   );
-  await p.goto(base + "/account/subscriptions/new?sku=PF-AF-16X25X1-M13");
-  await v("#sub-variant").waitFor();
-  ok(
-    (await v("#sub-variant").evaluate((s) => s.selectedOptions[0].text)).startsWith("16 × 25 × 1"),
-    "add-a-filter form opens on the option from the product page",
-  );
+  await p.goto(base + "/account/subscriptions/new");
   await v("#sub-location").selectOption({ label: "Office" });
   ok(
     (await v('button:has-text("Add filter")').isDisabled()) && (await v("[data-testid=outside-area]").isVisible()),
@@ -198,7 +235,8 @@ const ok = (c, m) => {
       captured = { url: r.url(), headers: r.headers() };
   });
   await card.locator("label:has(input[value=good])").click();
-  await card.locator('[role=status]:has-text("Switched to Base")').waitFor();
+  // Every air filter at this home is due the same day, so the visit is a Value one.
+  await card.locator('[role=status]:has-text("Switched to Value")').waitFor();
   await card.locator('button:has-text("Skip next")').click();
   await card.locator('[role=status]:has-text("Skipped")').waitFor();
   await p.reload();
@@ -262,6 +300,13 @@ const ok = (c, m) => {
 
   // ── Industrial service ──
   await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
+  await v('main a:has-text("Add a filter")').click();
+  await v("#sub-location").waitFor();
+  ok(
+    (await v("#sub-location").evaluate((s) => s.selectedOptions[0].text)) === "Diner",
+    "adding a filter starts at the location on screen",
+  );
+  await addFilter("Diner", "MERV 8", "24 × 24 × 2", "Dining room", "good");
   ok(
     (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === true,
     "food service filter added at the Dayton diner",
@@ -325,12 +370,35 @@ const ok = (c, m) => {
     psql(`select plan from "Subscription" where id = '${iceId}'`) === "INDUSTRIAL",
     "industrial filter unchanged in the database",
   );
+  const dining = v('li:has(h3:text-is("Dining room"))');
+  await dining.locator("input[type=number]").fill("101");
+  await p.keyboard.press("Tab");
+  await dining.locator('[role=status]:has-text("larger than our standard plans")').waitFor();
+  ok(
+    snapshot(subId(email, "Dining room")).endsWith("|INDUSTRIAL|1"),
+    "more than 100 air filters at an industrial site is refused",
+  );
+  ok(
+    (await dining.locator("input[type=number]").inputValue()) === "1",
+    "a refused quantity goes back to the saved number",
+  );
 
-  // ── Sign out, wrong password, demo account ──
-  await p.goto(base + "/account");
+  // ── Signed-in customers and the sign-in pages ──
+  await p.goto(base + "/account/register");
+  await p.waitForURL((u) => u.pathname === "/account");
+  ok(true, "a signed-in customer skips sign-up");
+  await p.goto(base + "/admin");
+  await v("#f-email").waitFor();
+  ok(true, "a customer at /admin gets the sign-in form, not a redirect loop");
+
+  // ── Sign out, wrong password, then the demo customer on the same computer ──
+  // Clicks again, not page loads: nothing kept in memory may reach the next customer.
+  await v('header a:has-text("My filters")').click();
+  await v('[role=tab]:has-text("Office")').waitFor();
+  await v('main a:text-is("Account")').click();
   await v('button:has-text("Sign out")').click();
   await p.waitForURL((u) => u.pathname === "/");
-  await p.goto(base + "/account/login?callbackUrl=/account/subscriptions");
+  await v('header a:has-text("My filters")').click();
   await v("#f-email").fill(demoEmail);
   await v("#f-password").fill("wrong-password-1");
   await v("button[type=submit]").click();
@@ -340,7 +408,11 @@ const ok = (c, m) => {
   await v("button[type=submit]").click();
   await p.waitForURL(atHub);
   await v("[role=tab]").waitFor();
-  ok((await p.locator("[role=tab]").filter({ visible: true }).count()) === 3, "demo customer sees 3 locations");
+  const demoTabs = await p.locator("[role=tab]").filter({ visible: true }).allInnerTexts();
+  ok(
+    demoTabs.length === 3 && demoTabs.some((t) => t.startsWith("Riverside Diner")),
+    "the next customer sees their own 3 locations " + JSON.stringify(demoTabs),
+  );
 
   ok(errors.length === 0, "no console errors " + JSON.stringify(errors));
   await b.close();
