@@ -2,10 +2,10 @@
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
 import { dayCharge, industrialVisitCharge, visitCharge, visitName } from "./visits";
-import { deliveryCharge, isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
+import { isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
 
 const DAY_MS = 86_400_000;
-/** Ship this many days before the filter is due, so the new one is on hand. */
+/** Visit this many days before the filter is due. */
 const LEAD_DAYS = 7;
 /** Show "replace soon" styling inside this window. */
 const DUE_SOON_DAYS = 14;
@@ -41,10 +41,10 @@ export type SubscribedFilter = {
   intervalDays: number;
   /** ISO date (yyyy-mm-dd) the current filter was installed. */
   installedOn: string;
-  /** ISO date of the next shipment, or null while paused. */
+  /** ISO date of the next visit, or null while paused. */
   nextShipOn: string | null;
   paused: boolean;
-  /** Service plan: shipped, or replaced on a Base or Value, Best or Industrial visit. */
+  /** Replaced on a Base or Value, Best or Industrial visit; "value" means no plan chosen. */
   plan: PlanId;
 };
 
@@ -85,7 +85,7 @@ export function status(f: SubscribedFilter, today: string): FilterStatus {
   return "ok";
 }
 
-/** Default next shipment: LEAD_DAYS before due, never in the past. */
+/** Default next visit: LEAD_DAYS before due, never in the past. */
 export function defaultShipOn(f: Pick<SubscribedFilter, "installedOn" | "intervalDays">, today: string) {
   const ideal = addDays(f.installedOn, f.intervalDays - LEAD_DAYS);
   return toDay(ideal) < toDay(today) ? today : ideal;
@@ -106,7 +106,7 @@ export type ActionContext = PlanContext;
 
 /**
  * Applies one customer action to a filter. Invalid input leaves it unchanged.
- * Without a context, in-person plans are refused (safe default).
+ * Without a context, plan changes are refused (safe default).
  */
 export function applyAction(
   f: SubscribedFilter,
@@ -117,7 +117,7 @@ export function applyAction(
   if (action.id !== f.id) return f;
   switch (action.type) {
     case "skip":
-      // Push the next shipment back one interval.
+      // Push the next visit back one interval.
       return f.paused || !f.nextShipOn ? f : { ...f, nextShipOn: addDays(f.nextShipOn, f.intervalDays) };
     case "shipNow":
       return f.paused ? f : { ...f, nextShipOn: today };
@@ -135,18 +135,22 @@ export function applyAction(
         ? { ...f, quantity: action.quantity }
         : f;
     case "setPlan":
-      return isPlanId(action.plan) && planAllowed(action.plan, ctx) ? { ...f, plan: action.plan } : f;
+      if (!isPlanId(action.plan) || !planAllowed(action.plan, ctx)) return f;
+      // A filter that had no plan starts its schedule now.
+      return f.plan === "value" && !f.paused
+        ? { ...f, plan: action.plan, nextShipOn: defaultShipOn(f, today) }
+        : { ...f, plan: action.plan };
   }
 }
 
-export type Shipment = { date: string; locationId: string; items: { filter: SubscribedFilter }[] };
+export type Visit = { date: string; locationId: string; items: { filter: SubscribedFilter }[] };
 
-/** Upcoming shipments, one per location and date, soonest first. */
-export function upcomingShipments(locations: Location[]): Shipment[] {
-  const map = new Map<string, Shipment>();
+/** Upcoming visits, one per location and date, soonest first. */
+export function upcomingVisits(locations: Location[]): Visit[] {
+  const map = new Map<string, Visit>();
   for (const loc of locations) {
     for (const f of loc.filters) {
-      if (f.paused || !f.nextShipOn) continue;
+      if (f.paused || !f.nextShipOn || f.plan === "value") continue;
       const key = `${f.nextShipOn}|${loc.id}`;
       const s = map.get(key) ?? { date: f.nextShipOn, locationId: loc.id, items: [] };
       s.items.push({ filter: f });
@@ -158,8 +162,8 @@ export function upcomingShipments(locations: Location[]): Shipment[] {
 
 /**
  * Turns a location's Industrial service on or off. On: every filter moves to
- * the industrial plan. Off: every filter drops to Shipped, the plan open to
- * any address; the customer can then pick a visit plan per filter.
+ * the industrial plan. Off: filters have no plan, so nothing is scheduled or
+ * charged until the customer picks one.
  */
 export function setIndustrialService(loc: Location, on: boolean): Location {
   if (on && !(loc.kind === "business" && loc.handService)) return loc;
@@ -168,16 +172,10 @@ export function setIndustrialService(loc: Location, on: boolean): Location {
   return { ...loc, industrialService: on, filters: loc.filters.map((f) => ({ ...f, plan })) };
 }
 
-/** What the customer pays the next time this filter is due: the whole visit, or the shipped filter. */
+/** What the customer pays the next time this filter is due: the whole visit, or nothing without a plan. */
 export function nextCharge(loc: Location, f: SubscribedFilter, plan: PlanId = f.plan) {
   const own = { ...f, plan };
-  if (plan === "value") {
-    return {
-      name: visitName([own], plan),
-      filters: f.quantity,
-      totalCents: deliveryCharge(f.unitPriceCents, f.quantity, plan).totalCents,
-    };
-  }
+  if (plan === "value") return { name: visitName([own], plan), filters: f.quantity, totalCents: 0 };
   // Everything on the same plan and day is one visit.
   const others = loc.filters.filter(
     (o) => o.id !== f.id && !o.paused && o.plan === plan && f.nextShipOn !== null && o.nextShipOn === f.nextShipOn,

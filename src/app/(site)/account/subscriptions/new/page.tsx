@@ -10,18 +10,20 @@ import { today } from "@/lib/today";
 
 export const metadata: Metadata = { title: "Add a filter", robots: { index: false } };
 
-export default function NewSubscriptionPage() {
+export default function NewSubscriptionPage({ searchParams }: PageProps<"/account/subscriptions/new">) {
   return (
-    <AuthShell wide title="Add a filter" subtitle="We'll schedule the next one from the date you last replaced it.">
+    <AuthShell wide title="Add a filter" subtitle="We'll schedule the next visit from the date you last replaced it.">
       <Suspense fallback={<FormSkeleton />}>
-        <Form />
+        <Form searchParams={searchParams} />
       </Suspense>
     </AuthShell>
   );
 }
 
-async function Form() {
-  const session = await requireUser("/account/subscriptions/new");
+async function Form({ searchParams }: Pick<PageProps<"/account/subscriptions/new">, "searchParams">) {
+  const { sku: raw } = await searchParams;
+  const sku = typeof raw === "string" && /^[A-Z0-9-]{3,40}$/.test(raw) ? raw : undefined;
+  const session = await requireUser(`/account/subscriptions/new${sku ? `?sku=${sku}` : ""}`);
   const [day, locations, products] = await Promise.all([
     today(),
     db().location.findMany({
@@ -40,7 +42,7 @@ async function Form() {
         variants: {
           where: { active: true },
           orderBy: [{ depthIn: "asc" }, { widthIn: "asc" }, { heightIn: "asc" }, { name: "asc" }],
-          select: { id: true, name: true, priceCents: true, merv: true, depthIn: true },
+          select: { id: true, sku: true, name: true, priceCents: true, merv: true, depthIn: true },
         },
       },
     }),
@@ -50,6 +52,7 @@ async function Form() {
   return (
     <NewSubscriptionForm
       today={day}
+      initialSku={sku}
       locations={locations.map((l) => ({
         id: l.id,
         name: l.name,

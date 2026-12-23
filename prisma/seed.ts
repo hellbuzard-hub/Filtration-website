@@ -120,10 +120,10 @@ async function seedDemoLocations(userId: string) {
         variantId: await variant(s.sku),
         label: s.label,
         quantity: s.quantity ?? 1,
-        plan: s.plan ?? "VALUE",
+        plan: s.plan ?? "GOOD",
         intervalDays: s.interval,
         installedOn: day(-s.age),
-        // Ship 7 days before due, never in the past.
+        // Visit 7 days before due, never in the past.
         nextShipOn: s.paused ? null : day(Math.max(0, s.interval - s.age - 7)),
         status: s.paused ? ("PAUSED" as const) : ("ACTIVE" as const),
       })),
@@ -158,13 +158,13 @@ async function seedDemoLocations(userId: string) {
         kind: "BUSINESS",
         line1: "1800 Industrial Way",
         line2: "Suite 4",
-        city: "Columbus",
+        city: "Fairborn",
         region: "OH",
-        postalCode: "43219",
+        postalCode: "45324",
         poNumber: "PO-24-1187",
         subscriptions: {
           create: await subs([
-            { sku: "PF-AF-24X24X2-M13", label: "Rooftop unit RTU-2", quantity: 24, interval: 90, age: 84 },
+            { sku: "PF-AF-24X24X2-M13", label: "Rooftop unit RTU-2", quantity: 4, plan: "BEST", interval: 90, age: 84 },
             { sku: "PF-SED-BB20-5", label: "Building water, sediment stage", quantity: 2, interval: 90, age: 31 },
             { sku: "PF-RF-RPWFE", label: "Break room refrigerator", interval: 180, age: 190 },
           ]),

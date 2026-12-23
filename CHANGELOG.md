@@ -6,9 +6,10 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 
 - New home plans: Base (one filter replaced a visit), Value (up to two) and Best (up to four). Prices depend on the MERV rating. Each adds a one-time $49 setup fee.
 - Show the added cost of thicker, carbon, MERV 14 and other specialty filters.
-- Price filters replaced on the same day as one visit. The old Good plan is now Value, and the old shipped Value plan is now called Shipped.
+- Price filters replaced on the same day as one visit. The old Good plan is now Value.
 - Industrial service is priced per visit by number of air filters, instead of monthly.
-- Say "shipping included" instead of "free shipping".
+- Stop offering shipped filters: remove the shipped plan, one-time purchases and the cart. Product pages show the installed price. Filters already on the shipped plan have no plan until the customer picks one.
+- Link to companies that ship to homes for people outside the service area.
 - Apply the Filtronix logo, colors and tagline and clarify online and in-person service. Add /support.
 - Rename the storefront to Filtronix and add filtronix@proton.me to the footer.
 

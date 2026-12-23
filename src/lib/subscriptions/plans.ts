@@ -1,8 +1,9 @@
 // Service plans for filter subscriptions, from least to most hands-on.
 // Pure data: the hub and home page show these. Visit prices are in visits.ts.
 // The ids are stored in the database and predate the current names: "value" is
-// shown as Shipped, "good" as Base (one filter a visit) or Value (two or more)
-// and "best" as Best. Keep them stable.
+// left from when we shipped filters and now means no plan chosen, "good" is
+// shown as Base (one filter a visit) or Value (two or more) and "best" as Best.
+// Keep them stable.
 // Prices are proposals until supplier quotes and local labor costs are in.
 
 export const PLAN_IDS = ["value", "good", "best", "industrial"] as const;
@@ -15,23 +16,10 @@ export type Plan = {
   method: string;
   summary: string;
   includes: string[];
-  /** Discount off the one-time filter price. */
-  discount: number;
-  /** Needs a driver or technician, so only offered inside the service area. */
-  inPerson: boolean;
 };
 
-/** The three plans a customer picks per filter, cheapest first. */
+/** The plans a customer picks per filter, cheapest first. */
 export const PLANS: readonly Plan[] = [
-  {
-    id: "value",
-    name: "Shipped",
-    method: "You swap it",
-    summary: "We ship each filter a week before it's due. You swap it yourself.",
-    includes: ["15% below the one-time price", "Shipping included", "Skip, move or pause any time"],
-    discount: 0.15,
-    inPerson: false,
-  },
   {
     id: "good",
     name: "Value",
@@ -44,8 +32,6 @@ export const PLANS: readonly Plan[] = [
       "Installed for you, old filters taken away",
       "A reminder before each visit",
     ],
-    discount: 0,
-    inPerson: true,
   },
   {
     id: "best",
@@ -59,10 +45,17 @@ export const PLANS: readonly Plan[] = [
       "One spare filter a year",
       "A record of every filter we change",
     ],
-    discount: 0,
-    inPerson: true,
   },
 ];
+
+/** A filter with no visit plan: nothing is scheduled or charged until the customer picks one. */
+const NO_PLAN: Plan = {
+  id: "value",
+  name: "No plan",
+  method: "",
+  summary: "Nothing is scheduled or charged for this filter until you choose a plan.",
+  includes: [],
+};
 
 /**
  * Industrial service is an agreement per business site, not a per-filter
@@ -74,8 +67,6 @@ const INDUSTRIAL_PLAN: Plan = {
   method: "Site service",
   summary: "A technician replaces it on schedule with every other filter at this site.",
   includes: [],
-  discount: 0.15,
-  inPerson: true,
 };
 
 export const INDUSTRIAL_SERVICE = {
@@ -89,7 +80,8 @@ export const INDUSTRIAL_SERVICE = {
   ],
 } as const;
 
-export const planById = (id: PlanId) => (id === "industrial" ? INDUSTRIAL_PLAN : PLANS.find((p) => p.id === id)!);
+export const planById = (id: PlanId) =>
+  id === "industrial" ? INDUSTRIAL_PLAN : (PLANS.find((p) => p.id === id) ?? NO_PLAN);
 export const isPlanId = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
 
 export type PlanContext = {
@@ -101,23 +93,14 @@ export type PlanContext = {
 
 /**
  * Whether a filter at a location may use a plan. Industrial sites use only the
- * industrial plan; elsewhere in-person plans need the service area.
+ * industrial plan; elsewhere every plan is a visit, so it needs the service area.
+ * Nobody can choose "value", which means no plan.
  */
 export function planAllowed(id: PlanId, ctx: PlanContext) {
   if (ctx.industrial) return id === "industrial";
-  if (id === "industrial") return false;
-  return ctx.handService || !planById(id).inPerson;
+  return ctx.handService && (id === "good" || id === "best");
 }
 
 /** Industrial service can be added to business locations inside the service area. */
 export const industrialServiceAvailable = (loc: { kind: "home" | "business"; handService: boolean }) =>
   loc.kind === "business" && loc.handService;
-
-export type Charge = { filtersCents: number; totalCents: number };
-
-/** What `quantity` filters cost at a plan's per-filter price. Visit prices are in visits.ts. */
-export function deliveryCharge(unitPriceCents: number, quantity: number, planId: PlanId): Charge {
-  const plan = planById(planId);
-  const filtersCents = Math.round(unitPriceCents * (1 - plan.discount)) * quantity;
-  return { filtersCents, totalCents: filtersCents };
-}

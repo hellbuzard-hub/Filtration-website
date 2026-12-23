@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s | Filtronix",
   },
   description:
-    "Shop Filtronix air, water and industrial filters online and in person. Ask about local delivery and installation near Dayton and Springfield, Ohio.",
+    "Shop Filtronix air, water and industrial filters online and in person. Ask about filter installation near Dayton and Springfield, Ohio.",
 };
 
 export const viewport: Viewport = {

@@ -17,7 +17,7 @@ export function sampleLocations(today: string): Location[] {
   ): SubscribedFilter => {
     const intervalDays = p.intervalDays ?? p.ratedDays;
     const installedOn = addDays(today, -p.ageDays);
-    const base = { ...p, intervalDays, installedOn, paused: !!p.paused, plan: p.plan ?? "value" };
+    const base = { ...p, intervalDays, installedOn, paused: !!p.paused, plan: p.plan ?? "good" };
     delete (base as { ageDays?: number }).ageDays;
     return { ...base, nextShipOn: p.paused ? null : defaultShipOn({ installedOn, intervalDays }, today) };
   };
@@ -89,9 +89,9 @@ export function sampleLocations(today: string): Location[] {
     {
       id: "loc-plant",
       name: "Eastside Office",
-      address: "1800 Industrial Way, Suite 4, Columbus, OH 43219",
+      address: "1800 Industrial Way, Suite 4, Fairborn, OH 45324",
       kind: "business",
-      handService: false,
+      handService: true,
       poNumber: "PO-24-1187",
       filters: [
         f({
@@ -99,12 +99,13 @@ export function sampleLocations(today: string): Location[] {
           label: "Rooftop unit RTU-2",
           product: "Pleated air filter, MERV 13, 24 × 24 × 2",
           sku: "PF-AF-24X24X2-M13",
-          quantity: 24,
+          quantity: 4,
           unitPriceCents: 2099,
           merv: 13,
           depthIn: 2,
           ratedDays: 90,
           ageDays: 84,
+          plan: "best",
         }),
         f({
           id: "f7",

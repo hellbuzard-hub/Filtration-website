@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
-import { PurchasePanel, PurchasePanelWithParams } from "@/components/product/purchase-panel";
+import { OutsideArea } from "@/components/layout/outside-area";
+import { OptionPanel, OptionPanelWithParams } from "@/components/product/option-panel";
 import { getActiveProductSlugs, getAirLines, getProduct } from "@/lib/data/catalog";
 import { placeCategory } from "@/lib/catalog/divisions";
 import { intervalLabel } from "@/lib/subscriptions/schedule";
@@ -54,7 +55,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
         </nav>
       )}
 
-      {/* Phones: title, buy panel, then details. Desktop: buy panel in its own column. */}
+      {/* Phones: title, option panel, then details. Desktop: option panel in its own column. */}
       <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
         <div className="lg:col-start-1">
           <h1 className="max-w-[24ch] text-3xl leading-tight font-bold font-plate sm:text-4xl">{p.name}</h1>
@@ -62,8 +63,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <Suspense fallback={<PurchasePanel {...panel} />}>
-            <PurchasePanelWithParams {...panel} />
+          <Suspense fallback={<OptionPanel {...panel} />}>
+            <OptionPanelWithParams {...panel} />
           </Suspense>
         </div>
 
@@ -119,12 +120,13 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
               On a subscription
             </h2>
             <p className="mt-2 leading-relaxed text-housing-700">
-              We ship the next filter a week before it&apos;s due, and you skip, move or pause it from My filters. For
-              addresses {SERVICE_AREA_TEXT}, we can bring it and replace it for you.
+              We bring the next filter when it&apos;s due, install it and take the old one away. Skip, move or pause it
+              from My filters. Offered {SERVICE_AREA_TEXT}.
             </p>
             <Link href="/#plans" className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline">
               Compare home plans
             </Link>
+            <OutsideArea className="mt-5 border-t border-line pt-4" />
           </section>
         </div>
       </div>

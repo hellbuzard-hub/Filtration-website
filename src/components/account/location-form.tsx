@@ -138,7 +138,7 @@ export function LocationForm() {
         {zipComplete &&
           (inServiceArea(zip)
             ? "Good news: Base, Value and Best visits are offered at this ZIP code."
-            : `Filters here are shipped to you. Base, Value and Best visits are offered ${SERVICE_AREA_TEXT}.`)}
+            : `We don't visit this ZIP code yet, and we don't ship filters. Visits are offered ${SERVICE_AREA_TEXT}.`)}
       </p>
       {kind === "BUSINESS" && (
         <Field label="Purchase order number" name="poNumber" state={state} optional maxLength={40} />

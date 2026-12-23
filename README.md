@@ -1,6 +1,6 @@
 # Filtronix
 
-_The right filter. At the right time. Without hassle._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online and in person, on subscription, delivered and replaced by hand around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
+_The right filter. At the right time. Without hassle._ One supplier for **Air** (HVAC, furnace, commercial), **Water** (residential, commercial, food service) and **Industrial** (hydraulic, oil, dust collection). Sold online and in person, on subscription, installed on a visit around Dayton and Springfield, Ohio, and later through wholesale distribution. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, PostgreSQL with Prisma 7 and Auth.js. Payments (Stripe Checkout) arrive in step 4.
 
 ## Status
 
@@ -9,9 +9,9 @@ _The right filter. At the right time. Without hassle._ One supplier for **Air** 
 | 1    | Project setup, brand and design system, security headers, subscription hub design                                                    | ✅ done |
 | 1b   | Residential sizes and supplier research ([docs/suppliers-and-sizes.md](docs/suppliers-and-sizes.md))                                 | ✅ done |
 | 2    | Database, catalog, suppliers, accounts, saved subscription hub, Air / Water / Industrial divisions, food service, Industrial service | ✅ done |
-| 3    | Storefront: Find my filter, division and product pages, cart                                                                         | ✅ done |
+| 3    | Storefront: Find my filter, division and product pages                                                                               | ✅ done |
 | 4    | Payments: Stripe Checkout for one-time orders and subscriptions, Industrial service billing per visit, webhook                       | next    |
-| 5    | Admin and operations: orders, upcoming deliveries and technician routes, supplier purchase orders, service logs                      |         |
+| 5    | Admin and operations: orders, upcoming visits and technician routes, supplier purchase orders, service logs                          |         |
 | 6    | Wholesale distribution: trade accounts, volume price tiers, purchase orders and net-30 invoicing                                     |         |
 | 7    | Industrial depth: OEM cross-reference catalog (Donaldson, Parker, Hydac, Baldwin) through an industrial distributor                  |         |
 
@@ -47,14 +47,14 @@ Each variant records its main supplier; seven suppliers are seeded with their pu
 
 ## Storefront
 
-- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its starting price and subscription price. `/shop` links to all of them.
-- **Product pages** (`/products/[slug]`) pick the option and how to buy: one time at list price, or on a subscription at the subscription discount, shipped at the product's rated interval. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
+- **Divisions** (`/shop/air`, `/shop/water`, `/shop/industrial`) list every product by category, with its installed price. `/shop` links to all of them.
+- **Product pages** (`/products/[slug]`) pick the option and show its installed price: a one-filter Base visit for air filters, or the amount added to a visit for others. Air filters pick MERV, depth and size, and switching MERV keeps the size. A `?sku=` link opens the page on that option. The specs of the chosen option show on a rating plate.
 - **Find my filter** (`/find`) reads what the customer types:
   - a size such as `16x25x1`, `20 × 25` or an actual size like `19.75 x 24.75 x 0.75`, rounded to the nominal size;
   - a part number, compared without punctuation, exact or by prefix of at least 4 characters, against each product's cross-reference list;
   - a refrigerator model number, which we can't map to a filter yet, so its brand prefix narrows the results to that brand's filters and the page says to check the part number;
   - words, matched against names, descriptions and the equipment each filter fits.
-- **Cart:** a slide-in panel on a native `<dialog>`, saved in the browser. It holds a SKU, quantity and one-time or subscription per line, and lets the customer switch between them. Each time it opens, `POST /api/cart/price` prices it from the database (same-origin only, rate limited, SKUs, quantities and modes only), so an edited price in the browser is replaced and unsold items are removed with a note. Checkout arrives with payments in step 4.
+- **No shipping.** Filtronix only installs filters inside the service area, so there is no cart or one-time purchase. Everyone else sees links to companies that ship to homes, listed in `src/lib/outside-area.ts`. Customers buy from those companies directly.
 
 Catalog pages are prerendered at build time from the database and cached for an hour under the `catalog` tag, so `npm run build` needs a migrated, seeded database.
 
@@ -66,25 +66,25 @@ A customer adds **locations** (a home or business address) and then **filters** 
 
 ## Subscription hub
 
-`/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location, with its lifecycle meter, replacement date, schedule, next delivery, plan and price. Per filter, the customer can send now, skip the next delivery, change the interval, change the plan, pause or resume. Business locations also set the quantity per delivery and show the purchase order. The sidebar lists upcoming deliveries and a billing table with the total for the next 90 days. A sample hub with made-up filters is at `/subscriptions/sample`.
+`/account/subscriptions` is the customer's control panel: every subscribed filter, grouped by location, with its lifecycle meter, replacement date, schedule, next visit, plan and price. Per filter, the customer can book a visit now, skip the next visit, change the interval, change the plan, pause or resume. Business locations also set the quantity per visit and show the purchase order. The sidebar lists upcoming visits and a billing table with the total for the next 90 days. A sample hub with made-up filters is at `/subscriptions/sample`.
 
-The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Shipments go out 7 days before a filter is due, a skip moves the next delivery back one interval, and changing the interval reschedules from the install date. Every change goes through one server action that validates the input, checks the filter belongs to the signed-in customer, applies the same rules and saves the result.
+The rules live in `src/lib/subscriptions/` as pure functions with unit tests. Visits are planned 7 days before a filter is due, a skip moves the next visit back one interval, and changing the interval reschedules from the install date. Every change goes through one server action that validates the input, checks the filter belongs to the signed-in customer, applies the same rules and saves the result.
 
 ### Plans and the service area
 
-| Plan               | Stored as    | What it is                                   | Price                                                            |
-| ------------------ | ------------ | -------------------------------------------- | ---------------------------------------------------------------- |
-| Shipped            | `VALUE`      | Shipped per filter; the customer swaps it    | 15% below the one-time price, shipping included                  |
-| Base               | `GOOD`       | We replace one 1-inch filter a visit         | $53, $55 or $59 a visit for MERV 8, 11 or 13                     |
-| Value              | `GOOD`       | We replace up to two 1-inch filters a visit  | $65, $69 or $75 a visit for MERV 8, 11 or 13                     |
-| Best               | `BEST`       | We replace up to four 1-inch filters a visit | $99, $105 or $115 a visit for MERV 8, 11 or 13                   |
-| Industrial service | `INDUSTRIAL` | Per business site, one visit every 3 months  | $279, $649 or $1,850 a visit for up to 10, 30 or 100 air filters |
+| Plan               | Stored as    | What it is                                                                 | Price                                                            |
+| ------------------ | ------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| No plan            | `VALUE`      | Filters saved when we still shipped, or left after Industrial service ends | Nothing is scheduled or charged until a plan is chosen           |
+| Base               | `GOOD`       | We replace one 1-inch filter a visit                                       | $53, $55 or $59 a visit for MERV 8, 11 or 13                     |
+| Value              | `GOOD`       | We replace up to two 1-inch filters a visit                                | $65, $69 or $75 a visit for MERV 8, 11 or 13                     |
+| Best               | `BEST`       | We replace up to four 1-inch filters a visit                               | $99, $105 or $115 a visit for MERV 8, 11 or 13                   |
+| Industrial service | `INDUSTRIAL` | Per business site, one visit every 3 months                                | $279, $649 or $1,850 a visit for up to 10, 30 or 100 air filters |
 
 Base and Value share one stored plan: a visit with one air filter is billed as Base, two or more as Value. Every home plan adds a one-time $49 setup fee with a home's first visit. Extra 1-inch filters are $12, $14 or $16 by rating. A 2, 4 or 5 inch filter adds $6, $17 or $47. A carbon filter adds $8, and MERV 14 adds $4 to the MERV 13 price. A visit is priced as a whole in `src/lib/subscriptions/visits.ts`: everything on one plan, place and day is one visit, and the highest rating sets the plan price. The setup fee and specialty filters are shown on the home page but are not tracked in the database yet; step 4 (payments) must add them before charging.
 
 **Base, Value, Best and Industrial service are offered only within 25 miles of Dayton or Springfield, Ohio.** The rule is a list of 133 ZIP codes whose center point is within 25 miles of either city (`src/lib/service-area/zips.ts`). The list is generated by `scripts/build-service-area.mjs` from GeoNames ZIP coordinates (CC BY 4.0); change the centers or radius there and regenerate it to expand the area. The server refuses these plans for any location outside the list, whatever the browser sends; the hub and forms show them as not offered. Because the check uses each ZIP's center, an address near the edge can fall either side of the exact 25-mile line.
 
-**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it moves them to Shipped, and the customer can then choose Base, Value or Best per filter. It is offered to business locations in the service area, up to 100 air filters per site; larger sites are quoted.
+**Industrial service** is a contract on the location, not a per-filter choice. Starting it moves every filter at the site to the industrial plan, and new filters added there join it. Ending it leaves them with no plan, so nothing is scheduled or charged until the customer chooses Base, Value or Best per filter. It is offered to business locations in the service area, up to 100 air filters per site; larger sites are quoted.
 
 ## Folder structure
 
@@ -101,7 +101,6 @@ src/
 ├── app/
 │   ├── layout.tsx, globals.css, icon.svg, forbidden.tsx
 │   ├── api/auth/[...nextauth]/  # Auth.js
-│   ├── api/cart/price/          # prices a cart from the database
 │   ├── sitemap.ts, robots.ts
 │   └── (site)/                  # header, footer, mobile bottom nav
 │       ├── page.tsx             # home
@@ -114,15 +113,13 @@ src/
 ├── components/
 │   ├── account/                 # sign-in, location and add-a-filter forms
 │   ├── brand/                   # logo, pleated cartridge graphics
-│   ├── cart/                    # cart store, provider, drawer, header button
-│   ├── product/                 # product card, option picker and buy panel
+│   ├── product/                 # product card, option picker and installed price
 │   ├── hub/                     # subscription hub
 │   └── layout/                  # header, footer, bottom nav, find form
 └── lib/
     ├── data/catalog.ts          # cached catalog reads and search
     ├── data/subscriptions.ts    # database to hub mapping
     ├── catalog/                 # divisions, search parsing, SKU helpers
-    ├── cart/                    # cart rules and server pricing
     ├── service-area/            # hand delivery and replacement ZIP codes
     ├── subscriptions/           # scheduling rules, plans, sample data
     ├── validation/              # shared zod schemas

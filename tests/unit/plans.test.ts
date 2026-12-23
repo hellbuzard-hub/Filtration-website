@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveryCharge, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
+import { isPlanId, planAllowed } from "@/lib/subscriptions/plans";
 import {
+  addOnCents,
   BASE_VISIT_CENTS,
   dayCharge,
   EXTRA_FILTER_CENTS,
   industrialVisitCharge,
+  installedCents,
   MERV_RATINGS,
   mervTier,
   VISIT_PRICE_CENTS,
@@ -19,6 +21,7 @@ import {
   dueWithin,
   nextCharge,
   setIndustrialService,
+  upcomingVisits,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
@@ -34,8 +37,11 @@ test("a higher MERV rating costs more on every visit plan, and Best more than Va
   assert.deepEqual([7, 8, 11, 12, 13, 14].map(mervTier), [8, 8, 11, 11, 13, 13]);
 });
 
-test("Shipped is the discounted filter price with nothing added", () => {
-  assert.deepEqual(deliveryCharge(1099, 2, "value"), { filtersCents: 934 * 2, totalCents: 1868 });
+test("the catalog shows a one-filter visit for air filters and the added amount for others", () => {
+  assert.equal(addOnCents({ unitPriceCents: 1099, quantity: 2 }), 934 * 2);
+  assert.equal(installedCents({ priceCents: 1099, merv: 11, depthIn: 1 }), 5500);
+  assert.equal(installedCents({ priceCents: 1099, merv: 11, depthIn: 4 }), 5500 + 1700);
+  assert.equal(installedCents({ priceCents: 1999, merv: null, depthIn: null }), 1699);
 });
 
 test("Value covers two filters, then each extra is priced by its rating", () => {
@@ -147,8 +153,31 @@ test("Base, Value and Best visits need the service area", () => {
   const outside = { handService: false };
   assert.equal(applyAction(f, { type: "setPlan", id: "a", plan: "good" }, "2026-12-16", outside), f);
   assert.equal(applyAction(f, { type: "setPlan", id: "a", plan: "best" }, "2026-12-16"), f, "no context means outside");
-  const back = applyAction({ ...f, plan: "best" }, { type: "setPlan", id: "a", plan: "value" }, "2026-12-16", outside);
-  assert.equal(back.plan, "value", "anyone can move down to Shipped");
+  for (const id of ["value", "good", "best"] as const) assert.equal(planAllowed(id, outside), false, id);
+  assert.equal(planAllowed("value", { handService: true }), false, "we no longer ship, so nobody can choose it");
+});
+
+test("a filter with no plan is never scheduled or charged, and starts when a plan is chosen", () => {
+  const f: SubscribedFilter = {
+    id: "a",
+    label: "Fridge",
+    product: "EDR1RXD1",
+    sku: "X",
+    quantity: 1,
+    unitPriceCents: 1999,
+    ratedDays: 180,
+    intervalDays: 180,
+    installedOn: "2026-01-01",
+    nextShipOn: "2026-06-23",
+    paused: false,
+    plan: "value",
+  };
+  const home: Location = { id: "h", name: "Home", address: "", kind: "home", handService: true, filters: [f] };
+  assert.deepEqual(upcomingVisits([home]), []);
+  assert.equal(nextCharge(home, f).totalCents, 0);
+  assert.equal(dueWithin([home], "2026-06-01", 90), 0);
+  const chosen = applyAction(f, { type: "setPlan", id: "a", plan: "good" }, "2026-12-16", { handService: true });
+  assert.deepEqual([chosen.plan, chosen.nextShipOn], ["good", "2026-12-16"], "a past date moves to today");
 });
 
 test("service area: 25 miles of Dayton or Springfield, Ohio, by ZIP", () => {

@@ -16,13 +16,13 @@ const topics = [
   },
   {
     title: "In-person sales and service",
-    detail: "Tell us your ZIP code and filter type to ask about a purchase, hand delivery or installation.",
+    detail: "Tell us your ZIP code and filter type to ask about a purchase, or an installation visit.",
     href: `mailto:${SUPPORT_EMAIL}`,
     action: "Email Filtronix",
   },
   {
-    title: "Change a delivery",
-    detail: "Choose a location and filter to skip a shipment, pause deliveries or change the interval.",
+    title: "Change a visit",
+    detail: "Choose a location and filter to skip a visit, pause visits or change the interval.",
     href: "/account/subscriptions",
     action: "Manage my filters",
   },

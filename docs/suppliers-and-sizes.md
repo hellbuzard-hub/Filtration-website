@@ -101,7 +101,7 @@ Housings come in four standard formats. A cartridge fits only its own format.
 
 ## 4. Proposed Filtronix prices
 
-Subscription price is 15% off the one-time price (the hub already uses this). Air filters are priced per filter and ship in packs matched to the schedule (for example 2 per quarter, or 4 per half-year).
+**Superseded:** Filtronix no longer ships filters. Home and industrial visit prices are in `src/lib/subscriptions/visits.ts`. The site uses the subscription column below only for water and other filters added to a visit; the air prices are kept as research.
 
 | Product                                      | One-time                             | Subscription    | Notes                                                     |
 | -------------------------------------------- | ------------------------------------ | --------------- | --------------------------------------------------------- |

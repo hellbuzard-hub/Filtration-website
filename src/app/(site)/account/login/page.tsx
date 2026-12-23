@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false } }
 
 export default function LoginPage({ searchParams }: PageProps<"/account/login">) {
   return (
-    <AuthShell title="Sign in" subtitle="See your filters, change plans and manage deliveries.">
+    <AuthShell title="Sign in" subtitle="See your filters, change plans and manage visits.">
       <Suspense fallback={<FormSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>

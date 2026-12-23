@@ -183,9 +183,9 @@ model Supplier {
 
 /// Service plan, cheapest first. Prices and fees live in src/lib/subscriptions/plans.ts.
 enum Plan {
-  VALUE // shipped
-  GOOD // hand delivered
-  BEST // hand replaced by a technician
+  VALUE // no plan chosen; was filters shipped to the customer
+  GOOD // Base or Value visit
+  BEST // Best visit
   INDUSTRIAL // covered by the location's Industrial service contract
 }
 

@@ -6,6 +6,7 @@ import { FindForm } from "@/components/layout/find-form";
 import { ProductCard } from "@/components/product/product-card";
 import { searchCatalog, type ProductSummary } from "@/lib/data/catalog";
 import { parseQuery, sizeLabel, type ParsedQuery } from "@/lib/catalog/query";
+import { installedCents } from "@/lib/subscriptions/visits";
 import { safeText } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Find my filter", robots: { index: false } };
@@ -97,7 +98,7 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
                 <ProductCard
                   product={m.product}
                   sku={v.sku}
-                  priceCents={v.priceCents}
+                  priceCents={installedCents(v)}
                   detail={`${v.name} in, MERV ${v.merv}`}
                 />
               </li>

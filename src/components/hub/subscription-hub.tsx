@@ -2,7 +2,7 @@
 
 import { useId, useReducer, useState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Truck, Wrench } from "lucide-react";
+import { Building2, CalendarClock, Factory, House, Pause, Play, SkipForward, Wrench } from "lucide-react";
 import { PleatMeter } from "@/components/brand/pleat-cartridge";
 import { formatCents } from "@/lib/money";
 import {
@@ -18,7 +18,7 @@ import {
   nextCharge,
   setIndustrialService,
   status,
-  upcomingShipments,
+  upcomingVisits,
   type HubAction,
   type Location,
   type SubscribedFilter,
@@ -32,6 +32,7 @@ import {
   type PlanId,
 } from "@/lib/subscriptions/plans";
 import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS, visitName } from "@/lib/subscriptions/visits";
+import { OutsideArea } from "@/components/layout/outside-area";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
@@ -45,15 +46,15 @@ const dateFmtYear = new Intl.DateTimeFormat("en-US", {
 const fmt = (iso: string, today: string) =>
   (iso.slice(0, 4) === today.slice(0, 4) ? dateFmt : dateFmtYear).format(new Date(`${iso}T00:00:00Z`));
 
-/** What the next delivery is called on each plan. */
+/** What the next visit is called on each plan. */
 const NEXT_LABEL: Record<PlanId, string> = {
-  value: "Next shipment",
+  value: "Next visit",
   good: "Next visit",
   best: "Next visit",
   industrial: "Next service visit",
 };
 const SEND_LABEL: Record<PlanId, string> = {
-  value: "Ship now",
+  value: "Book a visit now",
   good: "Book a visit now",
   best: "Book a visit now",
   industrial: "Request a visit now",
@@ -81,7 +82,7 @@ function describe(
     case "setInterval":
       return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
-      return "Paused. Nothing will be sent until you resume.";
+      return "Paused. No visits until you resume.";
     case "resume":
       return `Resumed. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}.`;
     case "setQuantity":
@@ -126,7 +127,7 @@ export function SubscriptionHub({
         );
         const notice = change.change.on
           ? "Industrial service started. Every filter here is now replaced by a technician."
-          : "Industrial service ended. Filters here moved to Shipped; choose Base, Value or Best per filter.";
+          : "Industrial service ended. Nothing more is scheduled or charged here until you choose Base, Value or Best for a filter.";
         return { locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
@@ -181,8 +182,8 @@ export function SubscriptionHub({
   }
 
   const all = state.locations.flatMap((l) => l.filters);
-  const shipments = upcomingShipments(state.locations);
-  // Every delivery in the window, with everything due on one day priced as one visit.
+  const visits = upcomingVisits(state.locations);
+  // Every visit in the window, with everything due on one day priced as one visit.
   const next90 = dueWithin(state.locations, today, 90);
   const needsAttention = all.filter((f) => ["overdue", "due-soon"].includes(status(f, today))).length;
 
@@ -224,7 +225,7 @@ export function SubscriptionHub({
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <section aria-label="Filters by location">
+        <section aria-label="Filters by location" className="min-w-0">
           <div role="tablist" aria-label="Locations" className="flex gap-2 overflow-x-auto border-b border-line">
             {state.locations.map((loc) => {
               const selected = loc.id === active.id;
@@ -255,9 +256,10 @@ export function SubscriptionHub({
             <p className="text-sm text-housing-500">{active.address}</p>
             {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
             {!active.handService && (
-              <p className="mt-2 text-sm text-housing-500">
-                Base, Value and Best visits are offered {SERVICE_AREA_TEXT}. Filters here are shipped to you.
-              </p>
+              <div className="mt-3 rounded-panel border border-line bg-white p-5">
+                <p className="text-sm">We only visit addresses {SERVICE_AREA_TEXT}, so no visits are planned here.</p>
+                <OutsideArea className="mt-3" />
+              </div>
             )}
             {active.kind === "business" && (
               <IndustrialServicePanel
@@ -300,15 +302,15 @@ export function SubscriptionHub({
         <aside className="space-y-6">
           <section aria-labelledby="upcoming-title" className="rounded-panel border border-line bg-white p-5">
             <h2 id="upcoming-title" className="flex items-center gap-2 font-semibold">
-              <Truck className="size-4 text-clearwater" aria-hidden /> Upcoming deliveries
+              <Wrench className="size-4 text-clearwater" aria-hidden /> Upcoming visits
             </h2>
-            {shipments.length === 0 ? (
+            {visits.length === 0 ? (
               <p className="mt-3 text-sm text-housing-500">
-                Nothing scheduled. Resume a filter to plan its next delivery.
+                Nothing scheduled. Choose a plan or resume a filter to plan its next visit.
               </p>
             ) : (
               <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
-                {shipments.slice(0, 6).map((s) => {
+                {visits.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
                   const total = dayCharge(s.items.map(({ filter }) => filter));
                   const nameOn = (plan: PlanId) =>
@@ -324,16 +326,14 @@ export function SubscriptionHub({
                       />
                       <p className="text-sm font-semibold">
                         {s.date === today ? "Today" : fmt(s.date, today)}{" "}
-                        <span className="font-normal text-housing-500">to {loc.name}</span>
+                        <span className="font-normal text-housing-500">at {loc.name}</span>
                       </p>
                       <ul className="mt-1 text-sm text-housing-500">
                         {s.items.map(({ filter }) => (
                           <li key={filter.id}>
                             {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
                             {filter.label}
-                            {filter.plan !== "value" && (
-                              <span className="text-sediment-700">, {nameOn(filter.plan)} visit</span>
-                            )}
+                            <span className="text-sediment-700">, {nameOn(filter.plan)} visit</span>
                           </li>
                         ))}
                       </ul>
@@ -350,8 +350,8 @@ export function SubscriptionHub({
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each delivery is charged when it ships or the visit is done, plus sales tax. A home&apos;s first Base,
-              Value or Best visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
+              Each visit is charged after it&apos;s done, plus sales tax. A home&apos;s first Base, Value or Best visit
+              adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
@@ -372,7 +372,7 @@ export function SubscriptionHub({
               </thead>
               <tbody>
                 {state.locations
-                  .flatMap((l) => l.filters.filter((f) => !f.paused).map((f) => ({ l, f })))
+                  .flatMap((l) => l.filters.filter((f) => !f.paused && f.plan !== "value").map((f) => ({ l, f })))
                   .map(({ l, f }) => (
                     <tr key={f.id} className="border-t border-line align-top">
                       <th scope="row" className="py-2 pr-2 font-normal">
@@ -441,6 +441,7 @@ function FilterCard({
         ? `Overdue by ${-left} day${left === -1 ? "" : "s"}`
         : `Replace by ${fmt(due, today)}, ${left} day${left === 1 ? "" : "s"} left`;
   const urgent = st === "overdue" || st === "due-soon";
+  const noPlan = f.plan === "value";
   const intervalId = `interval-${f.id}`;
 
   return (
@@ -489,14 +490,14 @@ function FilterCard({
           <p className="text-housing-500">{NEXT_LABEL[f.plan]}</p>
           <p className="mt-1 flex h-9 items-center gap-1.5 font-medium">
             <CalendarClock className="size-4 text-housing-500" aria-hidden />
-            {f.nextShipOn ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
+            {f.nextShipOn && !noPlan ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
           </p>
         </div>
         <div>
           {business ? (
             <>
               <label htmlFor={`qty-${f.id}`} className="block text-housing-500">
-                Quantity per delivery
+                Quantity per visit
               </label>
               <input
                 id={`qty-${f.id}`}
@@ -511,9 +512,9 @@ function FilterCard({
             </>
           ) : (
             <>
-              <p className="text-housing-500">{f.plan === "value" ? "Per delivery" : "Per visit"}</p>
+              <p className="text-housing-500">Per visit</p>
               <p className="mt-1 flex h-9 items-center font-medium tabular-nums">
-                {formatCents(nextCharge(location, f).totalCents)}
+                {noPlan ? "No charge" : formatCents(nextCharge(location, f).totalCents)}
                 {f.plan !== "value" && (
                   <span className="ml-2 text-xs font-normal text-housing-500">
                     covers {nextCharge(location, f).filters} filter{nextCharge(location, f).filters === 1 ? "" : "s"}
@@ -532,15 +533,18 @@ function FilterCard({
             <span className="font-semibold">Covered by Industrial service.</span> {planById("industrial").summary}
           </span>
         </p>
+      ) : !handService ? (
+        <p className="mt-5 text-sm text-housing-500">
+          {planById("value").summary} Plans aren&apos;t offered at this address.
+        </p>
       ) : (
         <fieldset className="mt-5">
           <legend className="text-sm text-housing-500">Plan</legend>
-          <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
             {PLANS.map((p, i) => {
               const c = nextCharge(location, f, p.id);
               const checked = f.plan === p.id;
               const allowed = planAllowed(p.id, { handService });
-              const Icon = p.id === "value" ? Truck : Wrench;
               return (
                 <label
                   key={p.id}
@@ -562,13 +566,13 @@ function FilterCard({
                     className="sr-only"
                   />
                   <span className="flex items-center gap-2 font-semibold">
-                    {/* Rising pleat bars mark the step up from Shipped to Best. */}
+                    {/* Rising pleat bars mark the step up from Value to Best. */}
                     <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
-                      {[0, 1, 2].map((b) => (
+                      {[0, 1].map((b) => (
                         <span
                           key={b}
                           className={`w-[3px] rounded-full ${b <= i ? (checked ? "bg-clearwater-100" : "bg-clearwater") : checked ? "bg-white/25" : "bg-line"}`}
-                          style={{ height: `${(b + 1) * 33}%` }}
+                          style={{ height: `${(b + 1) * 50}%` }}
                         />
                       ))}
                     </span>
@@ -577,7 +581,7 @@ function FilterCard({
                   <span
                     className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}
                   >
-                    <Icon className="size-3.5" aria-hidden />
+                    <Wrench className="size-3.5" aria-hidden />
                     {p.method}
                   </span>
                   {!allowed ? (
@@ -586,7 +590,7 @@ function FilterCard({
                     <span className="mt-1.5 font-medium tabular-nums">
                       {formatCents(c.totalCents)}
                       <span className={`font-normal ${checked ? "text-white/70" : "text-housing-500"}`}>
-                        {p.id === "value" ? " per delivery" : " per visit"}
+                        {" per visit"}
                       </span>
                     </span>
                   )}
@@ -599,7 +603,7 @@ function FilterCard({
       )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        {f.paused ? (
+        {noPlan ? null : f.paused ? (
           <button
             type="button"
             disabled={busy}
@@ -616,11 +620,7 @@ function FilterCard({
               disabled={busy || f.nextShipOn === today}
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
-              {f.plan !== "value" ? (
-                <Wrench className="size-4" aria-hidden />
-              ) : (
-                <Truck className="size-4" aria-hidden />
-              )}
+              <Wrench className="size-4" aria-hidden />
               {SEND_LABEL[f.plan]}
             </button>
             <button

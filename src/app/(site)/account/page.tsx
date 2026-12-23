@@ -82,7 +82,7 @@ async function Account() {
                   <p className="mt-1 text-sm">
                     {l._count.subscriptions} {l._count.subscriptions === 1 ? "filter" : "filters"}.{" "}
                     <span className={hand ? "text-clearwater-600" : "text-housing-500"}>
-                      {hand ? "Base, Value and Best visits available." : "Shipping only."}
+                      {hand ? "Base, Value and Best visits available." : "Outside our visit area."}
                     </span>
                   </p>
                 </div>

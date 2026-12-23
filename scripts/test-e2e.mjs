@@ -1,4 +1,4 @@
-// End-to-end check of the storefront and cart, accounts, locations, the
+// End-to-end check of the storefront, accounts, locations, the
 // service area and the hub.
 // Needs a running server (npm start), a migrated and seeded database with the
 // demo customer, and Playwright available to Node.
@@ -82,61 +82,22 @@ const ok = (c, m) => {
   await v('[data-testid=spec-plate]:has-text("PF-AF-16X25X1-M13")').waitFor();
   ok(true, "switching MERV keeps the size");
 
-  const list = Number(psql('SELECT "priceCents" FROM "Variant" WHERE sku = \'PF-AF-16X25X1-M13\''));
-  const sub = Math.round(list * 0.85);
-  await v('[aria-label="One more"]').click();
-  await v('button:has-text("Add to cart")').click();
-  await v("[data-testid=cart-line]").waitFor();
-  const money = (c) => "$" + (c / 100).toFixed(2);
-  await p.waitForFunction(
-    (t) => document.querySelector("[data-testid=cart-subtotal]")?.textContent === t,
-    money(sub * 2),
-  );
-  ok(true, `cart opens with 2 on subscription at ${money(sub)} each`);
-  await p.keyboard.press("Escape");
-
-  await p.evaluate(() => {
-    const k = "pureflow.cart.v1";
-    const c = JSON.parse(localStorage.getItem(k));
-    c[0].unitCents = 1;
-    localStorage.setItem(k, JSON.stringify(c));
-  });
-  await p.reload();
-  await v('[data-testid=cart-button][aria-label="Cart, 2 filters"]').waitFor();
-  ok(true, "cart survives a reload");
-  await v("[data-testid=cart-button]").click();
-  await v('dialog [role=status]:has-text("is now")').waitFor();
+  const text = (sel) => v(sel).innerText();
+  ok((await text("[data-testid=visit-price]")).startsWith("$59.00"), "a MERV 13 filter shows the Base visit price");
+  ok((await p.locator("text=/add to cart|shipping/i").filter({ visible: true }).count()) === 0, "no cart or shipping");
   ok(
-    (await v("[data-testid=cart-subtotal]").innerText()) === money(sub * 2),
-    "an edited price in the browser is replaced by the server price",
-  );
-
-  const api = (data, headers = { origin: base }) => p.request.post(base + "/api/cart/price", { data, headers });
-  const priced = await (
-    await api({
-      items: [
-        { sku: "PF-AF-16X25X1-M13", quantity: 1, mode: "once", unitCents: 1 },
-        { sku: "PF-NOPE-1", quantity: 1, mode: "once" },
-      ],
-    })
-  ).json();
-  ok(
-    priced.subtotalCents === list && priced.removed.includes("PF-NOPE-1"),
-    "price API uses database prices and drops unknown SKUs",
+    (await p
+      .locator("[data-testid=outside-area] a")
+      .filter({ visible: true })
+      .evaluateAll((a) => a.every((x) => x.href.startsWith("https://") && x.rel.includes("noopener")))) &&
+      (await v("[data-testid=outside-area]").innerText()).includes("not from Filtronix"),
+    "links to companies that ship say you buy from them",
   );
   ok(
-    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1, mode: "once" }] }, {})).status() === 403,
-    "price API refuses cross-site requests",
+    (await v('a:has-text("Have us install it")').getAttribute("href")) ===
+      "/account/subscriptions/new?sku=PF-AF-16X25X1-M13",
+    "install link carries the chosen option",
   );
-  ok(
-    (await api({ items: [{ sku: "PF-RO-SET3", quantity: 1000, mode: "once" }] })).status() === 400,
-    "price API refuses out-of-range quantities",
-  );
-
-  await v('dialog button:has-text("Remove")').click();
-  await v('dialog :text("Your cart is empty")').waitFor();
-  ok(true, "removing the last line empties the cart");
-  await p.keyboard.press("Escape");
 
   // ─────────── Accounts and the hub ───────────
   await p.goto(base + "/account/subscriptions");
@@ -172,8 +133,10 @@ const ok = (c, m) => {
     "Dayton ZIP gets hand service",
   );
   ok(
-    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes("shipped to you"),
-    "Columbus ZIP is shipping only",
+    (await addLocation("Office", "1 Capitol Sq", "Columbus", "43215", "BUSINESS")).includes(
+      "don't visit this ZIP code",
+    ),
+    "Columbus ZIP is outside the visit area",
   );
 
   await p.goto(base + "/account/locations/new");
@@ -196,20 +159,30 @@ const ok = (c, m) => {
         await v("#sub-variant").locator("option", { hasText: size }).first().getAttribute("value"),
       );
     await v("#sub-label").fill(label);
-    const inPersonDisabled = await v("input[name=plan][value=good]").isDisabled();
-    if (plan !== "value") await v(`label:has(input[name=plan][value=${plan}])`).click();
+    await v(`label:has(input[name=plan][value=${plan}])`).click();
     await v('button:has-text("Add filter")').click();
     await p.waitForURL(atHub);
     await v(`h3:text-is("${label}")`).waitFor();
-    return inPersonDisabled;
+    return true;
   }
   ok(
-    (await addFilter("Home", "MERV 11", "20 × 25 × 1,", "Furnace return", "best")) === false,
+    (await addFilter("Home", "MERV 11", "20 × 25 × 1", "Furnace return", "best")) === true,
     "Value and Best offered at the Dayton home",
   );
+  await p.goto(base + "/account/subscriptions/new?sku=PF-AF-16X25X1-M13");
+  await v("#sub-variant").waitFor();
   ok(
-    (await addFilter("Office", "MERV 13", "24 × 24 × 2", "RTU-1", "value")) === true,
-    "Value and Best not offered at the Columbus office",
+    (await v("#sub-variant").evaluate((s) => s.selectedOptions[0].text)).startsWith("16 × 25 × 1"),
+    "add-a-filter form opens on the option from the product page",
+  );
+  await v("#sub-location").selectOption({ label: "Office" });
+  ok(
+    (await v('button:has-text("Add filter")').isDisabled()) && (await v("[data-testid=outside-area]").isVisible()),
+    "no plans at the Columbus office, with links to companies that ship",
+  );
+  // A filter saved while we still shipped: it has no plan now.
+  psql(
+    `insert into "Subscription" (id, "locationId", "variantId", label, plan, "intervalDays", "installedOn", "nextShipOn", "updatedAt") select 'e2eoffice${Date.now()}', l.id, v.id, 'RTU-1', 'VALUE', 90, current_date, current_date + 83, now() from "Location" l join "User" u on u.id = l."userId", "Variant" v where u.email = '${email}' and l.name = 'Office' and v.sku = 'PF-AF-24X24X2-M13'`,
   );
 
   await p.goto(base + "/account/subscriptions");
@@ -236,9 +209,10 @@ const ok = (c, m) => {
   );
 
   await v('[role=tab]:has-text("Office")').click();
+  const office = await v('li:has(h3:text-is("RTU-1"))').innerText();
   ok(
-    await v('li:has(h3:text-is("RTU-1"))').locator("input[value=best]").isDisabled(),
-    "Best disabled on the office card",
+    office.includes("No charge") || office.includes("Nothing is scheduled or charged"),
+    "an old shipped filter outside the area is not scheduled or charged",
   );
 
   // ── Server-side checks: replay the action with tampered input ──
@@ -273,6 +247,10 @@ const ok = (c, m) => {
     "forged Value outside the service area is refused",
   );
   ok(
+    (await send({ type: "setPlan", id: subId(email, "Furnace return"), plan: "value" })).includes("isn't offered"),
+    "the old shipped plan can't be chosen",
+  );
+  ok(
     (await send({ type: "setPlan", id: officeSub, plan: "platinum" })).includes("isn't valid"),
     "unknown plan refused",
   );
@@ -285,7 +263,7 @@ const ok = (c, m) => {
   // ── Industrial service ──
   await addLocation("Diner", "5 Main St", "Dayton", "45403", "BUSINESS");
   ok(
-    (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === false,
+    (await addFilter("Diner", "Ice machine", "i2000", "Ice machine", "best")) === true,
     "food service filter added at the Dayton diner",
   );
   let capturedService;

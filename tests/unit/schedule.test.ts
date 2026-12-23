@@ -8,7 +8,7 @@ import {
   dueOn,
   lifeUsed,
   status,
-  upcomingShipments,
+  upcomingVisits,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
 
@@ -25,7 +25,7 @@ const base: SubscribedFilter = {
   installedOn: addDays(TODAY, -100),
   nextShipOn: addDays(TODAY, 73),
   paused: false,
-  plan: "value",
+  plan: "good",
 };
 
 test("date helpers are timezone-safe", () => {
@@ -44,16 +44,16 @@ test("due date, life used and status", () => {
   assert.equal(lifeUsed({ ...base, installedOn: addDays(TODAY, -999) }, TODAY), 1);
 });
 
-test("default shipment is a week before due, never in the past", () => {
+test("default visit is a week before due, never in the past", () => {
   assert.equal(defaultShipOn(base, TODAY), addDays(TODAY, 73));
   assert.equal(defaultShipOn({ ...base, installedOn: addDays(TODAY, -178) }, TODAY), TODAY);
 });
 
-test("skip pushes the next shipment back one interval", () => {
+test("skip pushes the next visit back one interval", () => {
   assert.equal(applyAction(base, { type: "skip", id: "a" }, TODAY).nextShipOn, addDays(TODAY, 253));
 });
 
-test("ship now, pause and resume", () => {
+test("visit now, pause and resume", () => {
   assert.equal(applyAction(base, { type: "shipNow", id: "a" }, TODAY).nextShipOn, TODAY);
   const paused = applyAction(base, { type: "pause", id: "a" }, TODAY);
   assert.equal(paused.paused, true);
@@ -71,11 +71,11 @@ test("changing the interval reschedules; unknown intervals and quantities are ig
   assert.equal(applyAction(base, { type: "skip", id: "other" }, TODAY), base);
 });
 
-test("upcoming shipments group by date and location, soonest first, excluding paused", () => {
+test("upcoming visits group by date and location, soonest first, excluding paused", () => {
   const b = { ...base, id: "b" };
   const c = { ...base, id: "c", nextShipOn: addDays(TODAY, 5) };
   const d = { ...base, id: "d", paused: true, nextShipOn: null };
-  const out = upcomingShipments([
+  const out = upcomingVisits([
     { id: "home", name: "Home", address: "", kind: "home", handService: false, filters: [base, b, c, d] },
   ]);
   assert.deepEqual(

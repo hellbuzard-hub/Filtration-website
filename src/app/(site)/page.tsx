@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, Factory } from "lucide-react";
 import { PleatCartridge, PleatMeter } from "@/components/brand/pleat-cartridge";
 import { HomePlans } from "@/components/home/home-plans";
+import { OutsideArea } from "@/components/layout/outside-area";
 import { FindForm } from "@/components/layout/find-form";
 import { DIVISION_ICON } from "@/components/layout/division-icon";
 import { DIVISIONS, type DivisionId } from "@/lib/catalog/divisions";
@@ -60,8 +61,11 @@ const DIVISION_LINES: Record<DivisionId, { name: string; detail: string }[]> = {
 };
 
 const CAPABILITIES: { spec: string; value: string }[] = [
-  { spec: "Sales", value: "Online and in person, with one-time purchases and replacement subscriptions" },
-  { spec: "Local delivery", value: "Hand delivery and replacement within 25 miles of Dayton or Springfield, Ohio" },
+  { spec: "Sales", value: "Online and in person, on replacement subscriptions" },
+  {
+    spec: "Local service",
+    value: "We bring, install and take away filters within 25 miles of Dayton or Springfield, Ohio",
+  },
   { spec: "Subscriptions", value: "Base, Value and Best for homes, and Industrial service for business sites" },
   { spec: "Wholesale distribution", value: "Trade accounts for contractors, facilities and resellers. Opening soon" },
 ];
@@ -83,12 +87,12 @@ const STEPS = [
     body: "Starting from the manufacturer's rating. Change it any time if your water or air is harder on filters.",
   },
   {
-    title: "Check your next delivery",
+    title: "Check your next visit",
     body: "Check the next due date in My filters. You can adjust it when your needs change.",
   },
   {
     title: "Skip, move, pause or change plan",
-    body: "From the subscription hub, per filter: shipped to you, or replaced on a visit. No cancellation fees.",
+    body: "From the subscription hub, per filter: choose Base, Value or Best. No cancellation fees.",
   },
 ];
 
@@ -102,8 +106,8 @@ export default function HomePage() {
               The right filter. <span>At the right time.</span> Without hassle.
             </h1>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-housing-700">
-              Shop air, water and industrial filters online and in person. We ship filters and offer local delivery and
-              installation near Dayton and Springfield, Ohio.
+              Shop air, water and industrial filters online and in person. We bring them, install them and take the old
+              ones away near Dayton and Springfield, Ohio.
             </p>
             <div className="mt-8 max-w-xl">
               <FindForm />
@@ -116,7 +120,7 @@ export default function HomePage() {
               <span className="font-semibold">Kitchen refrigerator filter</span>
               <span className="text-right text-sm font-semibold text-sediment-700">Replace by March 14</span>
               <span className="text-sm text-housing-500">Installed September 14, rated for 6 months</span>
-              <span className="text-right text-sm text-housing-500">Ships March 7</span>
+              <span className="text-right text-sm text-housing-500">Visit March 7</span>
             </figcaption>
           </figure>
         </div>
@@ -279,9 +283,9 @@ export default function HomePage() {
             <p className="font-semibold">Your filters at 41 Alder Lane</p>
             <ul className="mt-4 space-y-5">
               {[
-                { name: "Kitchen refrigerator", used: 0.82, note: "Ships March 7", due: true },
-                { name: "Under-sink carbon stage", used: 0.35, note: "Ships July 2", due: false },
-                { name: "Furnace, 20 × 25 × 1 MERV 11", used: 0.55, note: "Ships April 18", due: false },
+                { name: "Kitchen refrigerator", used: 0.82, note: "Visit March 7", due: true },
+                { name: "Under-sink carbon stage", used: 0.35, note: "Visit July 2", due: false },
+                { name: "Furnace, 20 × 25 × 1 MERV 11", used: 0.55, note: "Visit April 18", due: false },
               ].map((f) => (
                 <li key={f.name}>
                   <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
@@ -309,8 +313,9 @@ export default function HomePage() {
           </p>
           <HomePlans />
           <p className="mt-6 max-w-[70ch] text-sm text-housing-500">
-            Base, Value and Best are offered {SERVICE_AREA_TEXT}. Everywhere else, we ship and you swap.
+            Base, Value and Best are offered {SERVICE_AREA_TEXT}.
           </p>
+          <OutsideArea className="mt-4 max-w-[70ch]" />
 
           <section
             id="industrial-service"

@@ -2,7 +2,7 @@
 // the home page, the hub and the server. A visit is priced as a whole, so two
 // filters replaced on the same day are one visit, not two.
 // Prices are proposals until supplier quotes are in.
-import { deliveryCharge, planById, type PlanId } from "./plans";
+import { planById, type PlanId } from "./plans";
 
 export const MERV_RATINGS = [8, 11, 13] as const;
 export type Merv = (typeof MERV_RATINGS)[number];
@@ -40,6 +40,11 @@ export function thicknessCents(depthIn: number) {
   return 4700;
 }
 
+/** Water, refrigerator and other filters are added to a visit at 15% below the catalog price. */
+const ADD_ON_DISCOUNT = 0.15;
+export const addOnCents = (i: Pick<VisitItem, "unitPriceCents" | "quantity">) =>
+  Math.round(i.unitPriceCents * (1 - ADD_ON_DISCOUNT)) * i.quantity;
+
 /** The price row for a rating: MERV 9 to 12 is the middle one. */
 export const mervTier = (merv: number): Merv => (merv <= 8 ? 8 : merv <= 12 ? 11 : 13);
 
@@ -61,7 +66,7 @@ export const visitName = (items: readonly VisitItem[], planId: PlanId) =>
 
 /**
  * One Base, Value or Best visit. The highest-rated air filters are the included ones.
- * Water, refrigerator and other filters are added at their subscription price.
+ * Water, refrigerator and other filters are added per filter.
  */
 export function visitCharge(items: readonly VisitItem[], planId: VisitPlanId) {
   const air = items
@@ -75,13 +80,17 @@ export function visitCharge(items: readonly VisitItem[], planId: VisitPlanId) {
     covered -= inPlan;
     extrasCents += (a.quantity - inPlan) * EXTRA_FILTER_CENTS[a.tier] + a.quantity * a.thick;
   }
-  const otherCents = items
-    .filter((i) => i.merv == null)
-    .reduce((n, i) => n + deliveryCharge(i.unitPriceCents, i.quantity, "value").totalCents, 0);
+  const otherCents = items.filter((i) => i.merv == null).reduce((n, i) => n + addOnCents(i), 0);
   const prices = isBase(items, planId) ? BASE_VISIT_CENTS : VISIT_PRICE_CENTS[planId];
   const visitCents = prices[air[0]?.tier ?? 8];
   return { visitCents, extrasCents, otherCents, totalCents: visitCents + extrasCents + otherCents };
 }
+
+/** What the catalog shows for one filter: a one-filter visit for air filters, or the amount added to a visit. */
+export const installedCents = (v: { priceCents: number; merv: number | null; depthIn: number | null }) => {
+  const item = { quantity: 1, unitPriceCents: v.priceCents, merv: v.merv, depthIn: v.depthIn };
+  return v.merv == null ? addOnCents(item) : visitCharge([item], "good").totalCents;
+};
 
 /** Industrial visits, by how many air filters are replaced. Larger sites are quoted. */
 export const INDUSTRIAL_TIERS = [
@@ -93,16 +102,14 @@ export const INDUSTRIAL_TIERS = [
 export function industrialVisitCharge(items: readonly VisitItem[]) {
   const count = airCount(items);
   const tier = INDUSTRIAL_TIERS.find((t) => count <= t.upTo) ?? INDUSTRIAL_TIERS[INDUSTRIAL_TIERS.length - 1];
-  const otherCents = items
-    .filter((i) => i.merv == null)
-    .reduce((n, i) => n + deliveryCharge(i.unitPriceCents, i.quantity, "industrial").totalCents, 0);
+  const otherCents = items.filter((i) => i.merv == null).reduce((n, i) => n + addOnCents(i), 0);
   return { visitCents: tier.visitCents, otherCents, totalCents: tier.visitCents + otherCents };
 }
 
-/** Everything due at one location on one day, whatever mix of plans it's on. */
+/** Everything due at one location on one day, whatever mix of plans it's on. Filters with no plan cost nothing. */
 export function dayCharge(items: readonly (VisitItem & { plan: PlanId })[]) {
   const on = (id: PlanId) => items.filter((i) => i.plan === id);
-  let total = on("value").reduce((n, i) => n + deliveryCharge(i.unitPriceCents, i.quantity, "value").totalCents, 0);
+  let total = 0;
   for (const id of ["good", "best"] as const) if (on(id).length) total += visitCharge(on(id), id).totalCents;
   if (on("industrial").length) total += industrialVisitCharge(on("industrial")).totalCents;
   return total;
