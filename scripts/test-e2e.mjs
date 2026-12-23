@@ -55,6 +55,10 @@ const ok = (c, m) => {
       .evaluate((t) => t.parentElement.scrollWidth <= t.parentElement.clientWidth),
     "plan prices fit a small phone",
   );
+  ok(
+    (await other.locator("text=/smoke detector/i").count()) === 0,
+    "smoke detector batteries stay hidden while they're switched off",
+  );
   await other.close();
 
   const cards = () => p.locator("[data-testid=product-card]").filter({ visible: true });

@@ -11,6 +11,8 @@ import {
   installedCents,
   MERV_RATINGS,
   mervTier,
+  SMOKE_BATTERY_CENTS,
+  SMOKE_BATTERY_OFFERED,
   VISIT_PRICE_CENTS,
   visitCharge,
   visitName,
@@ -43,6 +45,12 @@ test("the catalog shows a one-filter visit for air filters and the added amount 
   assert.equal(installedCents({ priceCents: 1099, merv: 11, depthIn: 1 }), 5500);
   assert.equal(installedCents({ priceCents: 1099, merv: 11, depthIn: 4 }), 5500 + 1700);
   assert.equal(installedCents({ priceCents: 1999, merv: null, depthIn: null }), 1699);
+});
+
+// Ohio may require a state fire certificate for this. See the note beside the switch before changing it.
+test("smoke detector batteries are $25 a home visit and stay switched off for now", () => {
+  assert.equal(SMOKE_BATTERY_CENTS, 2500);
+  assert.equal(SMOKE_BATTERY_OFFERED, false);
 });
 
 test("Value covers two filters, then each extra is priced by its rating", () => {

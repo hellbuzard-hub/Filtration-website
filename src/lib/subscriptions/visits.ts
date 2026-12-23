@@ -31,6 +31,14 @@ export const SETUP_FEE_CENTS = 4900;
 export const CARBON_CENTS = 800;
 /** MERV 14, added per filter to the MERV 13 price. */
 export const MERV_14_CENTS = 400;
+/** Smoke detector batteries: added once to a home visit when the customer asks, batteries included. */
+export const SMOKE_BATTERY_CENTS = 2500;
+/**
+ * Off until the Ohio State Fire Marshal says in writing that changing batteries needs no certificate, or we
+ * hold one (Ohio Revised Code 3737.65, Ohio Fire Code 918), and our insurer confirms in writing that it's
+ * covered. Turning it on shows the price on the home page. Like the setup fee, it isn't stored or charged yet.
+ */
+export const SMOKE_BATTERY_OFFERED: boolean = false;
 
 /** Thicker filters cost more, added per filter each time one is replaced. */
 export function thicknessCents(depthIn: number) {

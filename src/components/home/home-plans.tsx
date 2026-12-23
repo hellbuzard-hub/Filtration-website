@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { Check, Star, Wrench } from "lucide-react";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { formatCents } from "@/lib/money";
 import { signUpUrl } from "@/lib/subscriptions/add-filter";
 import { planById } from "@/lib/subscriptions/plans";
@@ -14,6 +15,8 @@ import {
   MERV_14_CENTS,
   MERV_RATINGS,
   SETUP_FEE_CENTS,
+  SMOKE_BATTERY_CENTS,
+  SMOKE_BATTERY_OFFERED,
   thicknessCents,
   VISIT_PRICE_CENTS,
   visitCharge,
@@ -222,6 +225,19 @@ export function HomePlans() {
             measuring, labeling and recording every filter. There is no cancellation fee.
           </p>
         </div>
+        {SMOKE_BATTERY_OFFERED && (
+          <div>
+            <h3 className="font-semibold text-housing">Smoke detector batteries</h3>
+            <p className="mt-1">
+              We can change the batteries in your home&apos;s smoke detectors during a visit for{" "}
+              {formatCents(SMOKE_BATTERY_CENTS)}, batteries included. We add it only when you ask. Email{" "}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold whitespace-nowrap underline">
+                {SUPPORT_EMAIL}
+              </a>{" "}
+              before your visit. Detectors with a sealed 10-year battery can&apos;t have it changed.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
