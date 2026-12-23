@@ -6,7 +6,7 @@ Notable changes to Filtronix, newest first. Versions follow the build steps in t
 
 - New home plans: Base (one filter replaced a visit), Value (up to two) and Best (up to four). Prices depend on the MERV rating. Each adds a one-time $49 setup fee.
 - Show the added cost of thicker, carbon, MERV 14 and other specialty filters.
-- Add smoke detector battery changes at $25 a home visit. Switched off, so customers don't see it, until we know whether Ohio requires a State Fire Marshal certificate for it.
+- Add smoke detector battery changes at $49 a home visit. Switched off, so customers don't see it, until we hold the State Fire Marshal certificates and the insurance for it.
 - Price filters replaced on the same day as one visit. The old Good plan is now Value.
 - Industrial service is priced per visit by number of air filters, instead of monthly.
 - Stop offering shipped filters: remove the shipped plan, one-time purchases and the cart. Product pages show the installed price. Filters already on the shipped plan have no plan until the customer picks one.

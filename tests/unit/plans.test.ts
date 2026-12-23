@@ -47,9 +47,9 @@ test("the catalog shows a one-filter visit for air filters and the added amount 
   assert.equal(installedCents({ priceCents: 1999, merv: null, depthIn: null }), 1699);
 });
 
-// Ohio may require a state fire certificate for this. See the note beside the switch before changing it.
-test("smoke detector batteries are $25 a home visit and stay switched off for now", () => {
-  assert.equal(SMOKE_BATTERY_CENTS, 2500);
+// This needs state fire certificates and insurance first. See the note beside the switch before changing it.
+test("smoke detector batteries are $49 a home visit and stay switched off for now", () => {
+  assert.equal(SMOKE_BATTERY_CENTS, 4900);
   assert.equal(SMOKE_BATTERY_OFFERED, false);
 });
 
