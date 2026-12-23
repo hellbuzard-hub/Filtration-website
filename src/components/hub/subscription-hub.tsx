@@ -31,7 +31,7 @@ import {
   PLANS,
   type PlanId,
 } from "@/lib/subscriptions/plans";
-import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS } from "@/lib/subscriptions/visits";
+import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS, visitName } from "@/lib/subscriptions/visits";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
@@ -61,7 +61,13 @@ const SEND_LABEL: Record<PlanId, string> = {
 
 type State = { locations: Location[]; notices: Record<string, string> };
 
-function describe(before: SubscribedFilter, after: SubscribedFilter, action: HubAction, today: string): string {
+function describe(
+  loc: Location,
+  before: SubscribedFilter,
+  after: SubscribedFilter,
+  action: HubAction,
+  today: string,
+): string {
   if (before === after) return "No change.";
   switch (action.type) {
     case "skip": {
@@ -80,10 +86,8 @@ function describe(before: SubscribedFilter, after: SubscribedFilter, action: Hub
       return `Resumed. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn!, today)}.`;
     case "setQuantity":
       return `Quantity set to ${after.quantity}.`;
-    case "setPlan": {
-      const plan = planById(after.plan);
-      return `Switched to ${plan.name}. ${NEXT_LABEL[after.plan]} ${after.nextShipOn ? fmt(after.nextShipOn, today) : "not scheduled"}.`;
-    }
+    case "setPlan":
+      return `Switched to ${nextCharge(loc, after).name}. ${NEXT_LABEL[after.plan]} ${after.nextShipOn ? fmt(after.nextShipOn, today) : "not scheduled"}.`;
   }
 }
 
@@ -122,7 +126,7 @@ export function SubscriptionHub({
         );
         const notice = change.change.on
           ? "Industrial service started. Every filter here is now replaced by a technician."
-          : "Industrial service ended. Filters here moved to Shipped; choose Value or Best per filter.";
+          : "Industrial service ended. Filters here moved to Shipped; choose Base, Value or Best per filter.";
         return { locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
@@ -135,7 +139,7 @@ export function SubscriptionHub({
           const next = result
             ? result.filter
             : applyAction(f, action, today, { handService: loc.handService, industrial: loc.industrialService });
-          notice = describe(f, next, action, today);
+          notice = describe(loc, f, next, action, today);
           return next;
         }),
       }));
@@ -252,7 +256,7 @@ export function SubscriptionHub({
             {active.poNumber && <p className="text-sm text-housing-500">Purchase order {active.poNumber}</p>}
             {!active.handService && (
               <p className="mt-2 text-sm text-housing-500">
-                Value and Best visits are offered {SERVICE_AREA_TEXT}. Filters here are shipped to you.
+                Base, Value and Best visits are offered {SERVICE_AREA_TEXT}. Filters here are shipped to you.
               </p>
             )}
             {active.kind === "business" && (
@@ -307,6 +311,11 @@ export function SubscriptionHub({
                 {shipments.slice(0, 6).map((s) => {
                   const loc = state.locations.find((l) => l.id === s.locationId)!;
                   const total = dayCharge(s.items.map(({ filter }) => filter));
+                  const nameOn = (plan: PlanId) =>
+                    visitName(
+                      s.items.map(({ filter }) => filter).filter((f) => f.plan === plan),
+                      plan,
+                    );
                   return (
                     <li key={`${s.date}-${s.locationId}`} className="relative">
                       <span
@@ -323,7 +332,7 @@ export function SubscriptionHub({
                             {filter.quantity > 1 ? `${filter.quantity} × ` : ""}
                             {filter.label}
                             {filter.plan !== "value" && (
-                              <span className="text-sediment-700">, {planById(filter.plan).name} visit</span>
+                              <span className="text-sediment-700">, {nameOn(filter.plan)} visit</span>
                             )}
                           </li>
                         ))}
@@ -341,8 +350,8 @@ export function SubscriptionHub({
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each delivery is charged when it ships or the visit is done, plus sales tax. A home&apos;s first Value or
-              Best visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
+              Each delivery is charged when it ships or the visit is done, plus sales tax. A home&apos;s first Base,
+              Value or Best visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
@@ -369,7 +378,7 @@ export function SubscriptionHub({
                       <th scope="row" className="py-2 pr-2 font-normal">
                         {f.label}
                       </th>
-                      <td className="py-2 pr-2">{planById(f.plan).name}</td>
+                      <td className="py-2 pr-2">{nextCharge(l, f).name}</td>
                       <td className="py-2 text-right tabular-nums">
                         {formatCents(nextCharge(l, f).totalCents)}
                         {nextCharge(l, f).filters > f.quantity && (
@@ -553,7 +562,7 @@ function FilterCard({
                     className="sr-only"
                   />
                   <span className="flex items-center gap-2 font-semibold">
-                    {/* Rising pleat bars mark the step up from Value to Best. */}
+                    {/* Rising pleat bars mark the step up from Shipped to Best. */}
                     <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
                       {[0, 1, 2].map((b) => (
                         <span
@@ -563,7 +572,7 @@ function FilterCard({
                         />
                       ))}
                     </span>
-                    {p.name}
+                    {c.name}
                   </span>
                   <span
                     className={`mt-0.5 flex items-center gap-1.5 ${checked ? "text-white/80" : "text-housing-500"}`}

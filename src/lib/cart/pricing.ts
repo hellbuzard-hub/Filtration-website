@@ -10,7 +10,7 @@ export const MAX_LINE_QTY = 100;
 export const PURCHASE_MODES = ["once", "subscribe"] as const;
 export type PurchaseMode = (typeof PURCHASE_MODES)[number];
 
-/** Subscriptions start on Value (shipped); hand plans are chosen per address later. */
+/** Subscriptions start on Shipped; visit plans are chosen per address later. */
 export const SUBSCRIBE_DISCOUNT = PLANS[0].discount;
 
 export function unitPriceCents(priceCents: number, mode: PurchaseMode) {

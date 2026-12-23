@@ -2,12 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deliveryCharge, isPlanId, planAllowed } from "@/lib/subscriptions/plans";
 import {
+  BASE_VISIT_CENTS,
   dayCharge,
+  EXTRA_FILTER_CENTS,
   industrialVisitCharge,
   MERV_RATINGS,
   mervTier,
   VISIT_PRICE_CENTS,
   visitCharge,
+  visitName,
 } from "@/lib/subscriptions/visits";
 import { inServiceArea } from "@/lib/service-area";
 import {
@@ -36,12 +39,23 @@ test("Shipped is the discounted filter price with nothing added", () => {
 });
 
 test("Value covers two filters, then each extra is priced by its rating", () => {
-  assert.equal(visitCharge([air(1, 11)], "good").totalCents, 6900);
   assert.equal(visitCharge([air(2, 11)], "good").totalCents, 6900);
   assert.equal(visitCharge([air(3, 11)], "good").totalCents, 6900 + 1400);
   assert.equal(visitCharge([air(4, 8)], "good").totalCents, 6500 + 2 * 1200);
   // Mixed ratings: the highest sets the plan price and is covered first.
   assert.equal(visitCharge([air(2, 8), air(1, 13)], "good").totalCents, 7500 + 1200);
+});
+
+test("one filter on a visit is Base, and a second brings it to the Value price", () => {
+  for (const m of MERV_RATINGS) {
+    assert.equal(visitCharge([air(1, m)], "good").totalCents, BASE_VISIT_CENTS[m]);
+    assert.equal(visitCharge([air(2, m)], "good").totalCents, BASE_VISIT_CENTS[m] + EXTRA_FILTER_CENTS[m]);
+  }
+  assert.deepEqual(BASE_VISIT_CENTS, { 8: 5300, 11: 5500, 13: 5900 });
+  assert.equal(visitName([air(1, 11)], "good"), "Base");
+  assert.equal(visitName([air(1, 11), air(1, 8)], "good"), "Value");
+  assert.equal(visitName([air(1, 11)], "best"), "Best");
+  assert.equal(visitCharge([air(1, 11)], "best").totalCents, 10500, "Best keeps its own price");
 });
 
 test("Best covers four filters", () => {
@@ -50,8 +64,8 @@ test("Best covers four filters", () => {
 });
 
 test("thicker filters and water filters add to the visit", () => {
-  assert.equal(visitCharge([air(1, 11, 2)], "good").totalCents, 6900 + 600);
-  assert.equal(visitCharge([air(1, 11, 4)], "good").totalCents, 6900 + 1700);
+  assert.equal(visitCharge([air(1, 11, 2)], "good").totalCents, 5500 + 600);
+  assert.equal(visitCharge([air(1, 11, 4)], "good").totalCents, 5500 + 1700);
   assert.equal(visitCharge([air(2, 11, 5)], "good").totalCents, 6900 + 2 * 4700);
   assert.equal(visitCharge([air(2, 11), { quantity: 1, unitPriceCents: 1999 }], "good").totalCents, 6900 + 1699);
 });
@@ -82,12 +96,13 @@ test("filters due the same day share one visit price", () => {
     filters,
   });
   const same = home([f("a", "2027-01-10"), f("b", "2027-01-10")]);
-  assert.deepEqual(nextCharge(same, same.filters[0]), { filters: 2, totalCents: 6900 });
+  assert.deepEqual(nextCharge(same, same.filters[0]), { name: "Value", filters: 2, totalCents: 6900 });
   assert.equal(dayCharge(same.filters), 6900);
   assert.equal(dueWithin([same], "2027-01-01", 90), 6900);
   assert.equal(dueWithin([same], "2027-01-01", 99), 2 * 6900, "the repeat visit counts too");
   const apart = home([f("a", "2027-01-10"), f("b", "2027-02-10")]);
-  assert.equal(dueWithin([apart], "2027-01-01", 90), 2 * 6900);
+  assert.deepEqual(nextCharge(apart, apart.filters[0]), { name: "Base", filters: 1, totalCents: 5500 });
+  assert.equal(dueWithin([apart], "2027-01-01", 90), 2 * 5500, "one filter a visit is Base");
 });
 
 test("setPlan switches plan and rejects unknown plans", () => {
@@ -114,7 +129,7 @@ test("setPlan switches plan and rejects unknown plans", () => {
   assert.equal(isPlanId("GOOD"), false);
 });
 
-test("Value and Best visits need the service area", () => {
+test("Base, Value and Best visits need the service area", () => {
   const f: SubscribedFilter = {
     id: "a",
     label: "Furnace",

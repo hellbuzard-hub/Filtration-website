@@ -82,7 +82,7 @@ async function Account() {
                   <p className="mt-1 text-sm">
                     {l._count.subscriptions} {l._count.subscriptions === 1 ? "filter" : "filters"}.{" "}
                     <span className={hand ? "text-clearwater-600" : "text-housing-500"}>
-                      {hand ? "Value and Best visits available." : "Shipping only."}
+                      {hand ? "Base, Value and Best visits available." : "Shipping only."}
                     </span>
                   </p>
                 </div>
@@ -91,7 +91,7 @@ async function Account() {
           })}
         </ul>
       )}
-      <p className="mt-3 text-sm text-housing-500">Value and Best visits are offered {SERVICE_AREA_TEXT}.</p>
+      <p className="mt-3 text-sm text-housing-500">Base, Value and Best visits are offered {SERVICE_AREA_TEXT}.</p>
     </>
   );
 }

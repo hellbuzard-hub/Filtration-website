@@ -2,7 +2,7 @@
 // the home page, the hub and the server. A visit is priced as a whole, so two
 // filters replaced on the same day are one visit, not two.
 // Prices are proposals until supplier quotes are in.
-import { deliveryCharge, type PlanId } from "./plans";
+import { deliveryCharge, planById, type PlanId } from "./plans";
 
 export const MERV_RATINGS = [8, 11, 13] as const;
 export type Merv = (typeof MERV_RATINGS)[number];
@@ -15,16 +15,18 @@ export const VISIT_PRICE_CENTS: Record<VisitPlanId, ByMerv> = {
   good: { 8: 6500, 11: 6900, 13: 7500 },
   best: { 8: 9900, 11: 10500, 13: 11500 },
 };
+/**
+ * Base: a visit that replaces one air filter. It's stored as "good", like Value,
+ * and the visit is billed as Base or Value by how many air filters are in it.
+ * Each price is Value less one extra filter, so a second filter costs the same either way.
+ */
+export const BASE_VISIT_CENTS: ByMerv = { 8: 5300, 11: 5500, 13: 5900 };
 /** 1-inch air filters covered by the visit price. */
 export const INCLUDED_FILTERS: Record<VisitPlanId, number> = { good: 2, best: 4 };
 /** Each 1-inch air filter beyond the included ones, by its own rating. */
 export const EXTRA_FILTER_CENTS: ByMerv = { 8: 1200, 11: 1400, 13: 1600 };
-/** Charged once per home, with the first Value or Best visit. */
+/** Charged once per home, with the first visit on any home plan. */
 export const SETUP_FEE_CENTS = 4900;
-/** Twelve 1-inch filters shipped once a year. */
-export const BASE_BOX_CENTS: ByMerv = { 8: 10900, 11: 12900, 13: 14900 };
-/** Added to a Base box for the largest sizes, which cost us much more to buy and ship. */
-export const BASE_LARGE_SIZE_CENTS = 4500;
 /** Specialty filters cost more, added per filter each time one is installed. */
 export const CARBON_CENTS = 800;
 /** MERV 14, added per filter to the MERV 13 price. */
@@ -49,8 +51,16 @@ export type VisitItem = {
   depthIn?: number | null;
 };
 
+const airCount = (items: readonly VisitItem[]) => items.reduce((n, i) => n + (i.merv != null ? i.quantity : 0), 0);
+/** Whether a visit is small enough to be billed as Base. */
+const isBase = (items: readonly VisitItem[], planId: PlanId) => planId === "good" && airCount(items) <= 1;
+
+/** The plan name customers see for everything on one visit. */
+export const visitName = (items: readonly VisitItem[], planId: PlanId) =>
+  isBase(items, planId) ? "Base" : planById(planId).name;
+
 /**
- * One Value or Best visit. The highest-rated air filters are the included ones.
+ * One Base, Value or Best visit. The highest-rated air filters are the included ones.
  * Water, refrigerator and other filters are added at their subscription price.
  */
 export function visitCharge(items: readonly VisitItem[], planId: VisitPlanId) {
@@ -68,7 +78,8 @@ export function visitCharge(items: readonly VisitItem[], planId: VisitPlanId) {
   const otherCents = items
     .filter((i) => i.merv == null)
     .reduce((n, i) => n + deliveryCharge(i.unitPriceCents, i.quantity, "value").totalCents, 0);
-  const visitCents = VISIT_PRICE_CENTS[planId][air[0]?.tier ?? 8];
+  const prices = isBase(items, planId) ? BASE_VISIT_CENTS : VISIT_PRICE_CENTS[planId];
+  const visitCents = prices[air[0]?.tier ?? 8];
   return { visitCents, extrasCents, otherCents, totalCents: visitCents + extrasCents + otherCents };
 }
 
@@ -80,7 +91,7 @@ export const INDUSTRIAL_TIERS = [
 ] as const;
 
 export function industrialVisitCharge(items: readonly VisitItem[]) {
-  const count = items.reduce((n, i) => n + (i.merv != null ? i.quantity : 0), 0);
+  const count = airCount(items);
   const tier = INDUSTRIAL_TIERS.find((t) => count <= t.upTo) ?? INDUSTRIAL_TIERS[INDUSTRIAL_TIERS.length - 1];
   const otherCents = items
     .filter((i) => i.merv == null)

@@ -216,7 +216,7 @@ export function CartDrawer() {
             <p className="mt-2 text-xs leading-relaxed text-housing-500">
               Shipping and tax are added at checkout.
               {hasSubscription &&
-                ` Shipping is included on subscriptions. Value and Best visits can be chosen in My filters for addresses ${SERVICE_AREA_TEXT}.`}
+                ` Shipping is included on subscriptions. Base, Value and Best visits can be chosen in My filters for addresses ${SERVICE_AREA_TEXT}.`}
             </p>
             <button type="button" disabled className="mt-4 btn w-full btn-primary">
               Checkout opens soon

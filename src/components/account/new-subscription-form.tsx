@@ -6,7 +6,7 @@ import { createSubscription, type NewSubscriptionState } from "@/app/(site)/acco
 import { formatCents } from "@/lib/money";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { deliveryCharge, planAllowed, PLANS, type PlanId } from "@/lib/subscriptions/plans";
-import { SETUP_FEE_CENTS, visitCharge, type VisitItem } from "@/lib/subscriptions/visits";
+import { SETUP_FEE_CENTS, visitCharge, visitName, type VisitItem } from "@/lib/subscriptions/visits";
 import { INTERVAL_OPTIONS, intervalLabel } from "@/lib/subscriptions/schedule";
 import { placeCategory } from "@/lib/catalog/divisions";
 
@@ -78,6 +78,13 @@ export function NewSubscriptionForm({
   const effectivePlan = planAllowed(plan, { handService }) ? plan : "value";
   const setupFee = effectivePlan !== "value";
   const safeQty = Number.isInteger(quantity) && quantity >= 1 && quantity <= 500 ? quantity : 1;
+
+  const item: VisitItem | undefined = variant && {
+    quantity: safeQty,
+    unitPriceCents: variant.priceCents,
+    merv: variant.merv,
+    depthIn: variant.depthIn,
+  };
 
   return (
     <form action={action} className="space-y-5">
@@ -269,23 +276,13 @@ export function NewSubscriptionForm({
                     onChange={() => setPlan(p.id)}
                     className="sr-only"
                   />
-                  <span className="font-semibold">{p.name}</span>
+                  <span className="font-semibold">{visitName(item ? [item] : [], p.id)}</span>
                   <span className={checked ? "text-white/80" : "text-housing-500"}>{p.method}</span>
                   <span className="mt-1 tabular-nums">
                     {!allowed
                       ? "Not offered here"
-                      : variant
-                        ? `${formatCents(
-                            planCents(
-                              {
-                                quantity: safeQty,
-                                unitPriceCents: variant.priceCents,
-                                merv: variant.merv,
-                                depthIn: variant.depthIn,
-                              },
-                              p.id,
-                            ),
-                          )} per ${p.id === "value" ? "delivery" : "visit"}`
+                      : item
+                        ? `${formatCents(planCents(item, p.id))} per ${p.id === "value" ? "delivery" : "visit"}`
                         : ""}
                   </span>
                 </label>
@@ -293,12 +290,15 @@ export function NewSubscriptionForm({
             })}
           </div>
           {!handService && (
-            <p className="mt-2 text-sm text-housing-500">Value and Best visits are offered {SERVICE_AREA_TEXT}.</p>
+            <p className="mt-2 text-sm text-housing-500">
+              Base, Value and Best visits are offered {SERVICE_AREA_TEXT}.
+            </p>
           )}
           {setupFee && (
             <p className="mt-2 text-sm text-housing-500">
-              A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee. Filters replaced on
-              the same visit share one visit price. Charged after each visit, plus sales tax.
+              A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee. A visit with one air
+              filter is Base, two or more is Value. Filters replaced on the same visit share one price. Charged after
+              each visit, plus sales tax.
             </p>
           )}
           <Err id="sub-plan-err" errors={fe?.plan} />

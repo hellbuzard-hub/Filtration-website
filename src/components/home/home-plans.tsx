@@ -2,13 +2,11 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { Check, Package, Star, Wrench } from "lucide-react";
-import { SUPPORT_EMAIL } from "@/lib/contact";
+import { Check, Star, Wrench } from "lucide-react";
 import { formatCents } from "@/lib/money";
 import { planById } from "@/lib/subscriptions/plans";
 import {
-  BASE_BOX_CENTS,
-  BASE_LARGE_SIZE_CENTS,
+  BASE_VISIT_CENTS,
   CARBON_CENTS,
   EXTRA_FILTER_CENTS,
   INCLUDED_FILTERS,
@@ -38,8 +36,9 @@ export function HomePlans() {
   const uid = useId();
   const [merv, setMerv] = useState<Merv>(11);
   const [count, setCount] = useState<number>(2);
+  // Value is for two or more filters; a visit with one is billed as Base.
   const visit = (id: "good" | "best") =>
-    visitCharge([{ quantity: count, unitPriceCents: 0, merv, depthIn: 1 }], id).totalCents;
+    visitCharge([{ quantity: Math.max(2, count), unitPriceCents: 0, merv, depthIn: 1 }], id).totalCents;
 
   return (
     <div>
@@ -88,23 +87,32 @@ export function HomePlans() {
           <div className="flex items-center justify-between gap-4">
             <h3 className="text-xl font-bold font-plate">Base</h3>
             <span className="flex items-center gap-1.5 text-sm font-semibold text-clearwater-600">
-              <Package className="size-4" aria-hidden /> You swap it
+              <Wrench className="size-4" aria-hidden /> We replace it
             </span>
           </div>
-          <p className="mt-2 text-housing-500">A year of filters in one box, sent to your door.</p>
+          <p className="mt-2 text-housing-500">
+            For homes with one filter. We bring it, install it and take the old one away.
+          </p>
           <p className="mt-5 text-3xl font-bold font-plate tabular-nums" data-testid="price-base">
-            {formatCents(BASE_BOX_CENTS[merv])}
-            <span className="mt-1 block font-sans text-sm font-normal text-housing-500">per year</span>
+            {formatCents(BASE_VISIT_CENTS[merv])}
+            <span className="mt-1 block font-sans text-sm font-normal text-housing-500">every 3 months</span>
           </p>
           <p className="text-sm text-housing-500">
-            No setup fee. The largest sizes add {formatCents(BASE_LARGE_SIZE_CENTS)}.
+            {count > 1 ? "Covers one filter. For two or more, choose Value or Best." : "Filter and labor included."}{" "}
+            First visit {formatCents(BASE_VISIT_CENTS[merv] + SETUP_FEE_CENTS)} with the one-time{" "}
+            {formatCents(SETUP_FEE_CENTS)} setup fee.
           </p>
           <Includes
-            items={[`Twelve 1-inch MERV ${merv} filters`, "Shipping included", "Charged when your box ships"]}
+            items={[
+              "One 1-inch air filter each visit",
+              "MERV 8, 11 or 13, your choice",
+              "Installed for you, old filter taken away",
+              "A reminder before each visit",
+            ]}
           />
-          <a href={`mailto:${SUPPORT_EMAIL}?subject=Base%20plan`} className="mt-auto btn w-full btn-outline">
-            Ask about Base
-          </a>
+          <Link href="/account/register" className="mt-auto btn w-full btn-primary">
+            Set up Base
+          </Link>
         </li>
         {(["good", "best"] as const).map((id) => {
           const plan = planById(id);
@@ -136,7 +144,9 @@ export function HomePlans() {
               <p className={`text-sm ${muted}`}>
                 {extra > 0
                   ? `Includes ${extra} extra filter${extra === 1 ? "" : "s"} at ${formatCents(EXTRA_FILTER_CENTS[merv])} each.`
-                  : "Filters and labor included."}{" "}
+                  : id === "good" && count === 1
+                    ? "Covers up to two filters. For one, Base costs less."
+                    : "Filters and labor included."}{" "}
                 First visit {formatCents(total + SETUP_FEE_CENTS)} with the one-time {formatCents(SETUP_FEE_CENTS)}{" "}
                 setup fee.
               </p>
@@ -166,7 +176,7 @@ export function HomePlans() {
           </thead>
           <tbody>
             {[
-              { name: "Base, 12 filters a year", prices: BASE_BOX_CENTS },
+              { name: "Base, 1 filter a visit", prices: BASE_VISIT_CENTS },
               { name: "Value, up to 2 filters a visit", prices: VISIT_PRICE_CENTS.good },
               { name: "Best, up to 4 filters a visit", prices: VISIT_PRICE_CENTS.best },
               { name: "Each extra 1-inch filter", prices: EXTRA_FILTER_CENTS },
@@ -202,8 +212,8 @@ export function HomePlans() {
         <div>
           <h3 className="font-semibold text-housing">How you&apos;re charged</h3>
           <p className="mt-1">
-            Value and Best repeat every three months until you cancel. We charge your card after each visit is done,
-            plus sales tax. If a visit mixes MERV ratings, the highest rating sets the plan price.
+            Base, Value and Best repeat every three months until you cancel. We charge your card after each visit is
+            done, plus sales tax. If a visit mixes MERV ratings, the highest rating sets the plan price.
           </p>
           <p className="mt-2">
             The {formatCents(SETUP_FEE_CENTS)} setup fee is charged once per home, with your first visit. It covers

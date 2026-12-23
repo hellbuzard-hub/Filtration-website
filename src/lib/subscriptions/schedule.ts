@@ -1,7 +1,7 @@
 // Pure scheduling rules for filter subscriptions. No I/O: shared by the hub UI
 // now and by the server (renewal jobs, webhooks) once subscriptions are live.
 
-import { dayCharge, industrialVisitCharge, visitCharge } from "./visits";
+import { dayCharge, industrialVisitCharge, visitCharge, visitName } from "./visits";
 import { deliveryCharge, isPlanId, planAllowed, type PlanContext, type PlanId } from "./plans";
 
 const DAY_MS = 86_400_000;
@@ -44,7 +44,7 @@ export type SubscribedFilter = {
   /** ISO date of the next shipment, or null while paused. */
   nextShipOn: string | null;
   paused: boolean;
-  /** Service plan: shipped, or replaced on a Value, Best or Industrial visit. */
+  /** Service plan: shipped, or replaced on a Base or Value, Best or Industrial visit. */
   plan: PlanId;
 };
 
@@ -159,7 +159,7 @@ export function upcomingShipments(locations: Location[]): Shipment[] {
 /**
  * Turns a location's Industrial service on or off. On: every filter moves to
  * the industrial plan. Off: every filter drops to Shipped, the plan open to
- * any address; the customer can then pick Value or Best per filter.
+ * any address; the customer can then pick a visit plan per filter.
  */
 export function setIndustrialService(loc: Location, on: boolean): Location {
   if (on && !(loc.kind === "business" && loc.handService)) return loc;
@@ -172,7 +172,11 @@ export function setIndustrialService(loc: Location, on: boolean): Location {
 export function nextCharge(loc: Location, f: SubscribedFilter, plan: PlanId = f.plan) {
   const own = { ...f, plan };
   if (plan === "value") {
-    return { filters: f.quantity, totalCents: deliveryCharge(f.unitPriceCents, f.quantity, plan).totalCents };
+    return {
+      name: visitName([own], plan),
+      filters: f.quantity,
+      totalCents: deliveryCharge(f.unitPriceCents, f.quantity, plan).totalCents,
+    };
   }
   // Everything on the same plan and day is one visit.
   const others = loc.filters.filter(
@@ -180,7 +184,7 @@ export function nextCharge(loc: Location, f: SubscribedFilter, plan: PlanId = f.
   );
   const items = [own, ...others];
   const { totalCents } = plan === "industrial" ? industrialVisitCharge(items) : visitCharge(items, plan);
-  return { filters: items.reduce((n, i) => n + i.quantity, 0), totalCents };
+  return { name: visitName(items, plan), filters: items.reduce((n, i) => n + i.quantity, 0), totalCents };
 }
 
 /** Total due over the next `days`, counting each repeat and pricing each day as one visit. */

@@ -225,7 +225,7 @@ const ok = (c, m) => {
       captured = { url: r.url(), headers: r.headers() };
   });
   await card.locator("label:has(input[value=good])").click();
-  await card.locator('[role=status]:has-text("Switched to Value")').waitFor();
+  await card.locator('[role=status]:has-text("Switched to Base")').waitFor();
   await card.locator('button:has-text("Skip next")').click();
   await card.locator('[role=status]:has-text("Skipped")').waitFor();
   await p.reload();

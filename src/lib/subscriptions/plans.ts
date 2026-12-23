@@ -1,7 +1,8 @@
 // Service plans for filter subscriptions, from least to most hands-on.
 // Pure data: the hub and home page show these. Visit prices are in visits.ts.
 // The ids are stored in the database and predate the current names: "value" is
-// shown as Shipped, "good" as Value and "best" as Best. Keep them stable.
+// shown as Shipped, "good" as Base (one filter a visit) or Value (two or more)
+// and "best" as Best. Keep them stable.
 // Prices are proposals until supplier quotes and local labor costs are in.
 
 export const PLAN_IDS = ["value", "good", "best", "industrial"] as const;
@@ -35,7 +36,8 @@ export const PLANS: readonly Plan[] = [
     id: "good",
     name: "Value",
     method: "We replace it",
-    summary: "We bring your filters, install them and take the old ones away.",
+    summary:
+      "We bring your filters, install them and take the old ones away. A visit with fewer than two air filters is billed at the lower Base price.",
     includes: [
       "Up to two 1-inch air filters each visit",
       "MERV 8, 11 or 13, your choice",

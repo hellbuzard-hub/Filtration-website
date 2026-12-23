@@ -309,7 +309,7 @@ export default function HomePage() {
           </p>
           <HomePlans />
           <p className="mt-6 max-w-[70ch] text-sm text-housing-500">
-            Value and Best are offered {SERVICE_AREA_TEXT}. Everywhere else, we ship and you swap.
+            Base, Value and Best are offered {SERVICE_AREA_TEXT}. Everywhere else, we ship and you swap.
           </p>
 
           <section
