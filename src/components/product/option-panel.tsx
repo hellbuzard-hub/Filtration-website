@@ -4,6 +4,8 @@ import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Wrench } from "lucide-react";
+import { OpeningNote } from "@/components/layout/opening-note";
+import { isEquipmentFilter } from "@/lib/catalog/divisions";
 import { formatCents } from "@/lib/money";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
 import { BASE_VISIT_CENTS, installedCents, SETUP_FEE_CENTS } from "@/lib/subscriptions/visits";
@@ -18,6 +20,9 @@ type Props = {
   /** Air filters only: the MERV lines, to switch rating at the same size. */
   airLines?: { merv: number; slug: string }[];
 };
+
+/** Changing one of these may count as plumbing, and each county decides. */
+const COUNTY_RULES = ["FRIDGE", "CARTRIDGE", "RO", "SHOWER", "FOODSERVICE"];
 
 /** Reads ?sku= so search results open on the right size. */
 export function OptionPanelWithParams(props: Props) {
@@ -174,24 +179,48 @@ export function OptionPanel({ product, variants, airLines, initialSku }: Props &
         ))}
       </dl>
 
-      <div className="mt-5">
-        <p className="text-2xl font-bold font-plate tabular-nums" data-testid="visit-price">
-          {formatCents(cents)}
-          <span className="ml-2 font-sans text-sm font-normal text-housing-500">
-            {v.merv ? "a visit, filter and labor included" : "added to a visit"}
-          </span>
-        </p>
-        <p className="mt-1 text-sm text-housing-500">
-          {v.merv
-            ? "This is the Base price, for one filter replaced on a visit. A second filter on the same visit costs less."
-            : `Installed on the same visit as your other filters. Home visits start at ${formatCents(BASE_VISIT_CENTS[8])}.`}{" "}
-          A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee.
-        </p>
-      </div>
-      <Link href={addFilterUrl({ sku: v.sku })} className="mt-5 btn w-full btn-primary">
-        <Wrench className="size-4" aria-hidden /> Have us install it
-      </Link>
-      <p className="mt-2 text-sm text-housing-500">Offered {SERVICE_AREA_TEXT}.</p>
+      {isEquipmentFilter(product.category) ? (
+        <>
+          <p className="mt-5 text-2xl font-bold font-plate tabular-nums" data-testid="visit-price">
+            {formatCents(cents)}
+            <span className="ml-2 font-sans text-sm font-normal text-housing-500">for the filter, on request</span>
+          </p>
+          <p className="mt-1 text-sm text-housing-500">
+            We don&apos;t fit this one. Your maintenance team or the equipment&apos;s service company does. Ask us about
+            bringing it on a visit.
+          </p>
+          <Link href="/request?service=other&for=PLANT" className="mt-5 btn w-full btn-primary">
+            Ask about this filter
+          </Link>
+        </>
+      ) : (
+        <>
+          <div className="mt-5">
+            <p className="text-2xl font-bold font-plate tabular-nums" data-testid="visit-price">
+              {formatCents(cents)}
+              <span className="ml-2 font-sans text-sm font-normal text-housing-500">
+                {v.merv ? "a visit, filter and labor included" : "added to a visit"}
+              </span>
+            </p>
+            <p className="mt-1 text-sm text-housing-500">
+              {v.merv
+                ? "This is the Essential price, for one filter replaced on a visit. A second filter on the same visit costs less."
+                : `Installed on the same visit as your other filters. Home visits start at ${formatCents(BASE_VISIT_CENTS[8])}.`}{" "}
+              A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee.
+            </p>
+            {COUNTY_RULES.includes(product.category) && product.slug !== "hood-baffle-grease-filter" && (
+              <p className="mt-1 text-sm text-housing-500">
+                For water filters we confirm your county&apos;s rules before the first change.
+              </p>
+            )}
+          </div>
+          <Link href={addFilterUrl({ sku: v.sku })} className="mt-5 btn w-full btn-primary">
+            <Wrench className="size-4" aria-hidden /> Have us install it
+          </Link>
+          <p className="mt-2 text-sm text-housing-500">Offered {SERVICE_AREA_TEXT}.</p>
+        </>
+      )}
+      <OpeningNote className="mt-2" />
     </div>
   );
 }

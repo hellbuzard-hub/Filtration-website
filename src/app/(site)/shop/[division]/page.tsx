@@ -100,11 +100,13 @@ function ServiceNote({ division }: { division: DivisionId }) {
     <aside className="mt-8 flex flex-col gap-4 rounded-panel bg-housing p-6 text-white sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="text-lg font-bold font-plate">
-          {division === "industrial" ? "Let us run your filter schedule" : "Kitchen filters swapped for you"}
+          {division === "industrial" ? "Let us change your air filters" : "Kitchen filters swapped for you"}
         </p>
         <p className="mt-1 max-w-[60ch] text-white/80">
           Industrial service starts at {formatCents(INDUSTRIAL_TIERS[0].visitCents)} a visit, every three months, with
-          air filters and labor included. Around Dayton and Springfield.
+          air filters and labor included.
+          {division !== "industrial" && " Kitchen and water filters are added at the prices above."} Around Dayton and
+          Springfield.
         </p>
       </div>
       <Link href="/#industrial-service" className="btn shrink-0 btn-primary">

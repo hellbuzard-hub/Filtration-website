@@ -64,11 +64,11 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
     if (result.matches.length === 0) {
       return (
         <Empty query={query}>
-          We don&apos;t stock a {label} air filter yet.
+          We don&apos;t list a {label} air filter yet.
           {result.nearby.length > 0 && (
             <>
               {" "}
-              At that face size we carry{" "}
+              At that face size we list{" "}
               {result.nearby.map((s, i) => (
                 <span key={s}>
                   {i > 0 && ", "}
@@ -89,7 +89,7 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
           {label} air filters
         </h2>
         <p className="mt-1 text-housing-700">
-          Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 helps with pets and allergies.
+          Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 also catches pet dander.
         </p>
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {result.matches.flatMap((m) =>

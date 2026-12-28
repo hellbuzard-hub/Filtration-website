@@ -11,7 +11,7 @@ export default function NewLocationPage() {
     <AuthShell
       wide
       title="Add a location"
-      subtitle="A home or site with filters. Filters are grouped by location in the hub."
+      subtitle="A home or site with filters. Filters are grouped by location in My filters."
     >
       <Suspense fallback={<FormSkeleton />}>
         <Gate />

@@ -38,9 +38,9 @@ const choice = (on: boolean) =>
 /** Home plan prices for the MERV rating and number of filters the visitor picks. */
 export function HomePlans() {
   const uid = useId();
-  const [merv, setMerv] = useState<Merv>(11);
+  const [merv, setMerv] = useState<Merv>(8);
   const [count, setCount] = useState<number>(2);
-  // Value is for two or more filters; a visit with one is billed as Base.
+  // Signature is for two or more filters; a visit with one is billed as Essential.
   const visit = (id: "good" | "best") =>
     visitCharge([{ quantity: Math.max(2, count), unitPriceCents: 0, merv, depthIn: 1 }], id).totalCents;
 
@@ -89,7 +89,7 @@ export function HomePlans() {
       <ul className="mt-8 grid gap-5 lg:grid-cols-3" aria-live="polite">
         <li className="flex flex-col rounded-panel border border-line bg-white p-6">
           <div className="flex items-center justify-between gap-4">
-            <h3 className="text-xl font-bold font-plate">Base</h3>
+            <h3 className="text-xl font-bold font-plate">Essential</h3>
             <span className="flex items-center gap-1.5 text-sm font-semibold text-clearwater-600">
               <Wrench className="size-4" aria-hidden /> We replace it
             </span>
@@ -102,7 +102,9 @@ export function HomePlans() {
             <span className="mt-1 block font-sans text-sm font-normal text-housing-500">every 3 months</span>
           </p>
           <p className="text-sm text-housing-500">
-            {count > 1 ? "Covers one filter. For two or more, choose Value or Best." : "Filter and labor included."}{" "}
+            {count > 1
+              ? "Covers one filter. For two or more, choose Signature or Reserve."
+              : "Filter and labor included."}{" "}
             First visit {formatCents(BASE_VISIT_CENTS[merv] + SETUP_FEE_CENTS)} with the one-time{" "}
             {formatCents(SETUP_FEE_CENTS)} setup fee.
           </p>
@@ -111,11 +113,11 @@ export function HomePlans() {
               "One 1-inch air filter each visit",
               "MERV 8, 11 or 13, your choice",
               "Installed for you, old filter taken away",
-              "A reminder before each visit",
+              "An email before each visit to confirm the day",
             ]}
           />
           <Link href={signUpUrl({ plan: "good" })} className="mt-auto btn w-full btn-primary">
-            Set up Base
+            Set up Essential
           </Link>
         </li>
         {(["good", "best"] as const).map((id) => {
@@ -149,7 +151,7 @@ export function HomePlans() {
                 {extra > 0
                   ? `Includes ${extra} extra filter${extra === 1 ? "" : "s"} at ${formatCents(EXTRA_FILTER_CENTS[merv])} each.`
                   : id === "good" && count === 1
-                    ? "Covers up to two filters. For one, Base costs less."
+                    ? "Covers up to two filters. For one, Essential costs less."
                     : "Filters and labor included."}{" "}
                 First visit {formatCents(total + SETUP_FEE_CENTS)} with the one-time {formatCents(SETUP_FEE_CENTS)}{" "}
                 setup fee.
@@ -181,9 +183,9 @@ export function HomePlans() {
           </thead>
           <tbody>
             {[
-              { name: "Base, 1 filter a visit", prices: BASE_VISIT_CENTS },
-              { name: "Value, up to 2 filters a visit", prices: VISIT_PRICE_CENTS.good },
-              { name: "Best, up to 4 filters a visit", prices: VISIT_PRICE_CENTS.best },
+              { name: "Essential, 1 filter a visit", prices: BASE_VISIT_CENTS },
+              { name: "Signature, up to 2 filters a visit", prices: VISIT_PRICE_CENTS.good },
+              { name: "Reserve, up to 4 filters a visit", prices: VISIT_PRICE_CENTS.best },
               { name: "Each extra 1-inch filter", prices: EXTRA_FILTER_CENTS },
             ].map((row) => (
               <tr key={row.name} className="border-t border-line">
@@ -211,18 +213,19 @@ export function HomePlans() {
             <li>5-inch filter: {formatCents(thicknessCents(5))}</li>
             <li>Carbon odor filter: {formatCents(CARBON_CENTS)}</li>
             <li>MERV 14: {formatCents(MERV_14_CENTS)} on top of the MERV 13 price</li>
-            <li>Custom sizes and other specialty filters: we give you the price before you order</li>
+            <li>Custom sizes and other specialty filters: we give you the price before we install anything</li>
           </ul>
         </div>
         <div>
-          <h3 className="font-semibold text-housing">How you&apos;re charged</h3>
+          <h3 className="font-semibold text-housing">How you&apos;re billed</h3>
           <p className="mt-1">
-            Base, Value and Best repeat every three months until you cancel. We charge your card after each visit is
-            done, plus sales tax. If a visit mixes MERV ratings, the highest rating sets the plan price.
+            Essential, Signature and Reserve repeat every three months until you cancel. To cancel, email us. We bill
+            each visit after it is done, plus sales tax. If a visit mixes MERV ratings, the highest rating sets the plan
+            price.
           </p>
           <p className="mt-2">
-            The {formatCents(SETUP_FEE_CENTS)} setup fee is charged once per home, with your first visit. It covers
-            measuring, labeling and recording every filter. There is no cancellation fee.
+            The {formatCents(SETUP_FEE_CENTS)} setup fee is billed once per home, with your first visit. It covers
+            measuring and labeling every filter. There is no cancellation fee.
           </p>
         </div>
         {SMOKE_BATTERY_OFFERED && (

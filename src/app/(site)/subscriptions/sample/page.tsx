@@ -4,7 +4,7 @@ import { SubscriptionHub } from "@/components/hub/subscription-hub";
 import { sampleLocations } from "@/lib/subscriptions/sample";
 import { today } from "@/lib/today";
 
-export const metadata: Metadata = { title: "Sample subscription hub", robots: { index: false } };
+export const metadata: Metadata = { title: "Sample of My filters", robots: { index: false } };
 
 export default function SampleHubPage() {
   return (

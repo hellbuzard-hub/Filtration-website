@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, RefreshCcw, Search, Store } from "lucide-react";
+import { ConciergeBell, House, RefreshCcw, Search, Tag } from "lucide-react";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
-  { href: "/find", label: "Find", icon: Search, match: (p: string) => p.startsWith("/find") },
+  { href: "/services", label: "Services", icon: ConciergeBell, match: (p: string) => p.startsWith("/services") },
+  { href: "/pricing", label: "Pricing", icon: Tag, match: (p: string) => p.startsWith("/pricing") },
   {
     href: "/shop",
-    label: "Shop",
-    icon: Store,
-    match: (p: string) => p.startsWith("/shop") || p.startsWith("/products"),
+    label: "Filters",
+    icon: Search,
+    match: (p: string) => ["/shop", "/products", "/find"].some((x) => p.startsWith(x)),
   },
   {
     href: "/account/subscriptions",
@@ -26,9 +27,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Quick"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {ITEMS.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (

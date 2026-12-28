@@ -142,8 +142,10 @@ export function LocationForm({ choice }: { choice?: FilterChoice }) {
       <p role="status" aria-live="polite" className="text-sm text-housing-500">
         {zipComplete &&
           (inServiceArea(zip)
-            ? "Good news: Base, Value and Best visits are offered at this ZIP code."
-            : `We don't visit this ZIP code yet, and we don't ship filters. Visits are offered ${SERVICE_AREA_TEXT}.`)}
+            ? kind === "BUSINESS"
+              ? "We visit this ZIP code. Business sites use Industrial service or a written quote."
+              : "We visit this ZIP code. Essential, Signature and Reserve are offered here."
+            : `We don't visit this ZIP code yet. Visits are offered ${SERVICE_AREA_TEXT}.`)}
       </p>
       {kind === "BUSINESS" && (
         <Field label="Purchase order number" name="poNumber" state={state} optional maxLength={40} />

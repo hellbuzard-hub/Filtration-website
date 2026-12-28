@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Filtronix design tokens.
+ * Pureholt Filtration design tokens. The navy and the blue come from the logo.
  * media     — background, the colour of clean filter media
  * housing   — ink, dark bands (the filter housing)
  * clearwater— primary actions and "clean" states
@@ -10,26 +10,28 @@
  */
 @theme {
   --color-white: #ffffff;
-  --color-media: #f5f9fa;
-  --color-media-deep: #e6eef0;
-  --color-housing: #163646;
-  --color-housing-700: #1d3f4a;
-  --color-housing-500: #4b6872;
-  --color-clearwater: #07868a;
-  --color-clearwater-600: #0f7272;
-  --color-clearwater-100: #d7efee;
+  --color-media: #f5f8fc;
+  --color-media-deep: #e6eef7;
+  --color-housing: #02224f;
+  --color-housing-700: #17396b;
+  --color-housing-500: #4a5f7d;
+  --color-clearwater: #0a7fd4;
+  --color-clearwater-600: #0a63ad;
+  --color-clearwater-300: #58b6f3;
+  --color-clearwater-100: #d9ebfa;
   --color-sediment: #b8892e;
   --color-sediment-700: #8a6418;
   --color-sediment-100: #f4ead3;
-  --color-line: #c9d6da;
+  --color-line: #c8d5e4;
   --color-alert: #b4362a;
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-marcellus), Georgia, serif;
 
   --radius-field: 6px;
   --radius-panel: 10px;
 
-  --shadow-lift: 0 1px 0 rgb(22 54 70 / 0.06), 0 8px 24px -12px rgb(22 54 70 / 0.25);
+  --shadow-lift: 0 1px 0 rgb(2 34 79 / 0.06), 0 8px 24px -12px rgb(2 34 79 / 0.25);
 }
 
 @layer base {
@@ -40,10 +42,10 @@
       "tnum" 1,
       "lnum" 1;
     -webkit-font-smoothing: antialiased;
-    /* Keeps focused fields and linked sections clear of the sticky header and the phone's bottom bar. */
+    /* Keeps focused fields and linked sections clear of the sticky header and the bottom bar on phones and tablets. */
     scroll-padding-top: 4.5rem;
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-    @media (width >= 48rem) {
+    @media (width >= 64rem) {
       scroll-padding-bottom: 0.5rem;
     }
   }
@@ -54,9 +56,18 @@
   ::selection {
     background: var(--color-clearwater-100);
   }
+  /* Page and section headings are engraved, like a brass room plate. Marcellus has one weight, so never fake a bold. */
+  h1.font-plate,
+  h2.font-plate,
+  .font-display {
+    font-family: var(--font-display);
+    font-synthesis: none;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
 }
 
-/* Expanded width for display type: reads like a stamped spec plate. */
+/* Expanded width for plan names and figures: reads like a stamped spec plate. */
 @utility font-plate {
   font-stretch: 125%;
   letter-spacing: -0.01em;
@@ -108,13 +119,13 @@
 
 /* Pleat rule: a fine repeating vertical line used for dividers and fills. */
 @utility bg-pleats {
-  background-image: repeating-linear-gradient(90deg, rgb(22 54 70 / 0.07) 0 1px, transparent 1px 10px);
+  background-image: repeating-linear-gradient(90deg, rgb(2 34 79 / 0.07) 0 1px, transparent 1px 10px);
 }
 
-/* Room for the mobile bottom nav plus the iOS home indicator. */
+/* Room at the end of the page for the bottom bar on phones and tablets, plus the iOS home indicator. */
 @utility pb-safe-nav {
   padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  @media (width >= 48rem) {
+  @media (width >= 64rem) {
     padding-bottom: 0;
   }
 }
@@ -129,29 +140,11 @@
   }
 }
 
-.filtronix-logo {
-  display: block;
-  flex-shrink: 0;
-  width: 154px;
-  height: 44px;
-  background: url("/filtronix.webp") center / contain no-repeat;
-}
-
-.filtronix-tagline {
-  font-size: clamp(1.625rem, 8.65vw, 3.125rem);
-  line-height: 1.08;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-
-.filtronix-tagline span {
-  display: block;
-  color: var(--color-clearwater-600);
-}
-
-@media (width >= 64rem) {
-  .filtronix-tagline {
-    font-size: clamp(3rem, 5vw, 3.875rem);
-  }
+/* The cut edge of a visit record: pleats, seen from the side. */
+@utility pleat-edge {
+  --tooth: 14px;
+  padding-bottom: var(--tooth);
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2 - 1px) no-repeat;
 }

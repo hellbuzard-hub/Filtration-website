@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SubscriptionHub } from "@/components/hub/subscription-hub";
+import { OpeningNote } from "@/components/layout/opening-note";
 import { requireUser } from "@/lib/auth-guards";
 import { loadHub } from "@/lib/data/subscriptions";
 import { today } from "@/lib/today";
@@ -22,13 +23,18 @@ async function Hub({ searchParams }: Pick<PageProps<"/account/subscriptions">, "
   // Only ever selects one of this customer's own locations.
   const initialId = locations.find((l) => l.id === location)?.id;
   return (
-    <SubscriptionHub
-      key={initialId}
-      initial={locations}
-      initialLocationId={initialId}
-      today={day}
-      persist={updateSubscription}
-      persistService={updateIndustrialService}
-    />
+    <>
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        <OpeningNote />
+      </div>
+      <SubscriptionHub
+        key={initialId}
+        initial={locations}
+        initialLocationId={initialId}
+        today={day}
+        persist={updateSubscription}
+        persistService={updateIndustrialService}
+      />
+    </>
   );
 }

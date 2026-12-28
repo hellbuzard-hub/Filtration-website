@@ -56,7 +56,7 @@ export function NewSubscriptionForm({
   initialLocationId?: string;
   /** Opens the form on this option, from a product page. */
   initialSku?: string;
-  /** Opens the form on this plan, from the home page. */
+  /** Opens the form on this plan, from the pricing page. */
   initialPlan?: "good" | "best";
 }) {
   const startProduct = products.find((p) => p.variants.some((v) => v.sku === initialSku)) ?? products[0];
@@ -189,7 +189,7 @@ export function NewSubscriptionForm({
           maxLength={60}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="Kitchen refrigerator, upstairs return, RTU-2"
+          placeholder="Kitchen refrigerator, upstairs return, air handler 2"
           aria-invalid={fe?.label?.length ? true : undefined}
           className={control}
         />
@@ -228,7 +228,7 @@ export function NewSubscriptionForm({
             {INTERVAL_OPTIONS.map((d) => (
               <option key={d} value={d}>
                 {intervalLabel(d)}
-                {product && d === nearestInterval(product.ratedDays) ? " (rated)" : ""}
+                {product && d === nearestInterval(product.ratedDays) ? " (suggested)" : ""}
               </option>
             ))}
           </select>
@@ -255,13 +255,14 @@ export function NewSubscriptionForm({
       {industrial ? (
         <p className="rounded-field bg-media-deep px-3 py-2.5 text-sm">
           <input type="hidden" name="plan" value="industrial" />
-          <span className="font-semibold">Covered by Industrial service.</span> A technician replaces this filter with
-          the rest of the site.
+          <span className="font-semibold">Covered by Industrial service.</span> We replace it on schedule with every
+          other filter at this site.
         </p>
       ) : !handService ? (
         <div role="status" className="rounded-panel border border-line bg-media p-4">
           <p className="text-sm">
-            We can&apos;t add filters at this address yet. Base, Value and Best visits are offered {SERVICE_AREA_TEXT}.
+            We can&apos;t add filters at this address yet. Essential, Signature and Reserve visits are offered{" "}
+            {SERVICE_AREA_TEXT}.
           </p>
           <OutsideArea className="mt-3" />
         </div>
@@ -298,8 +299,8 @@ export function NewSubscriptionForm({
           </div>
           <p className="mt-2 text-sm text-housing-500">
             A home&apos;s first visit adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee. A visit with one air
-            filter is Base, two or more is Value. Filters replaced on the same visit share one price. Charged after each
-            visit, plus sales tax.
+            filter is Essential, two or more is Signature. Filters replaced on the same visit share one price. We
+            don&apos;t collect cards on this site. Each visit is billed after it&apos;s done, plus sales tax.
           </p>
           <Err id="sub-plan-err" errors={fe?.plan} />
         </fieldset>

@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { SHIPS_TO_HOMES } from "@/lib/outside-area";
 
 /** Where to buy when we can't visit: makers that ship, bought from them directly. */
@@ -5,8 +6,8 @@ export function OutsideArea({ className = "" }: { className?: string }) {
   return (
     <div className={`text-sm text-housing-500 ${className}`} data-testid="outside-area">
       <p>
-        <span className="font-semibold text-housing">Outside our area?</span> We don&apos;t ship filters. These
-        companies do, and you&apos;d buy from them directly, not from Filtronix:
+        <span className="font-semibold text-housing">Outside our area?</span> We only visit addresses near Dayton and
+        Springfield. These companies ship filters, and you&apos;d buy from them directly, not from {BRAND}:
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
         {SHIPS_TO_HOMES.map((s) => (

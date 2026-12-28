@@ -1,5 +1,5 @@
-// The three divisions the store is organized around, and the catalog
-// categories in each. Shared by the storefront, navigation and search.
+// The three divisions the site is organized around, and the catalog
+// categories in each. Shared by the catalog pages, navigation and search.
 
 export const DIVISION_IDS = ["air", "water", "industrial"] as const;
 export type DivisionId = (typeof DIVISION_IDS)[number];
@@ -41,7 +41,7 @@ export const DIVISIONS: readonly DivisionInfo[] = [
     name: "Air",
     summary: "HVAC, furnace and commercial air",
     intro:
-      "Pleated furnace and AC filters in 57 nominal sizes, 1 to 5 inches deep, for homes, rooftop units and air handlers, plus replacement sets for room air purifiers.",
+      "Pleated furnace and AC filters in 57 nominal sizes, 1 to 5 inches deep, for homes and air handlers, plus replacement sets for room air purifiers.",
     categories: [
       {
         id: "AIR",
@@ -53,14 +53,14 @@ export const DIVISIONS: readonly DivisionInfo[] = [
         id: "PURIFIER",
         anchor: "purifier",
         name: "Air purifier filters",
-        blurb: "HEPA and carbon replacement sets for the most common room purifiers.",
+        blurb: "Particle and carbon replacement sets for the most common room purifiers.",
       },
     ],
   },
   {
     id: "water",
     name: "Water",
-    summary: "Residential, commercial and food service",
+    summary: "Residential, hospitality and commercial",
     intro:
       "Refrigerator filters by part number, whole-house sediment and carbon cartridges, reverse osmosis kits, and the cartridges commercial kitchens run on.",
     categories: [
@@ -107,7 +107,7 @@ export const DIVISIONS: readonly DivisionInfo[] = [
     name: "Industrial",
     summary: "Hydraulic, oil and dust collection",
     intro:
-      "A starter range of the standard sizes plants run most. For a part we don't list yet, search its number or send it with your Industrial service enquiry.",
+      "A starter range of the standard sizes plants run most. Your maintenance team or the equipment's service company fits these. If we don't list your part, send us its number with a service request.",
     categories: [
       {
         id: "HYDRAULIC",
@@ -130,6 +130,10 @@ export const DIVISIONS: readonly DivisionInfo[] = [
     ],
   },
 ];
+
+/** Filters inside running equipment. We don't fit these: the customer's own team or the equipment's service company does. */
+const EQUIPMENT_CATEGORIES: readonly string[] = ["HYDRAULIC", "LUBE_OIL", "DUST_COLLECTION"];
+export const isEquipmentFilter = (category: string) => EQUIPMENT_CATEGORIES.includes(category);
 
 export const isDivisionId = (v: string): v is DivisionId => (DIVISION_IDS as readonly string[]).includes(v);
 export const divisionById = (id: DivisionId) => DIVISIONS.find((d) => d.id === id)!;

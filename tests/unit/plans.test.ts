@@ -31,7 +31,7 @@ import {
 
 const air = (quantity: number, merv: number, depthIn = 1) => ({ quantity, unitPriceCents: 1099, merv, depthIn });
 
-test("a higher MERV rating costs more on every visit plan, and Best more than Value", () => {
+test("a higher MERV rating costs more on every visit plan, and Reserve more than Signature", () => {
   for (const id of ["good", "best"] as const) {
     const [m8, m11, m13] = MERV_RATINGS.map((m) => visitCharge([air(2, m)], id).totalCents);
     assert.ok(m8 < m11 && m11 < m13, `${id}: ${m8} ${m11} ${m13}`);
@@ -53,7 +53,7 @@ test("smoke detector batteries are $49 a home visit and stay switched off for no
   assert.equal(SMOKE_BATTERY_OFFERED, false);
 });
 
-test("Value covers two filters, then each extra is priced by its rating", () => {
+test("Signature covers two filters, then each extra is priced by its rating", () => {
   assert.equal(visitCharge([air(2, 11)], "good").totalCents, 6900);
   assert.equal(visitCharge([air(3, 11)], "good").totalCents, 6900 + 1400);
   assert.equal(visitCharge([air(4, 8)], "good").totalCents, 6500 + 2 * 1200);
@@ -61,19 +61,19 @@ test("Value covers two filters, then each extra is priced by its rating", () => 
   assert.equal(visitCharge([air(2, 8), air(1, 13)], "good").totalCents, 7500 + 1200);
 });
 
-test("one filter on a visit is Base, and a second brings it to the Value price", () => {
+test("one filter on a visit is Essential, and a second brings it to the Signature price", () => {
   for (const m of MERV_RATINGS) {
     assert.equal(visitCharge([air(1, m)], "good").totalCents, BASE_VISIT_CENTS[m]);
     assert.equal(visitCharge([air(2, m)], "good").totalCents, BASE_VISIT_CENTS[m] + EXTRA_FILTER_CENTS[m]);
   }
   assert.deepEqual(BASE_VISIT_CENTS, { 8: 5300, 11: 5500, 13: 5900 });
-  assert.equal(visitName([air(1, 11)], "good"), "Base");
-  assert.equal(visitName([air(1, 11), air(1, 8)], "good"), "Value");
-  assert.equal(visitName([air(1, 11)], "best"), "Best");
-  assert.equal(visitCharge([air(1, 11)], "best").totalCents, 10500, "Best keeps its own price");
+  assert.equal(visitName([air(1, 11)], "good"), "Essential");
+  assert.equal(visitName([air(1, 11), air(1, 8)], "good"), "Signature");
+  assert.equal(visitName([air(1, 11)], "best"), "Reserve");
+  assert.equal(visitCharge([air(1, 11)], "best").totalCents, 10500, "Reserve keeps its own price");
 });
 
-test("Best covers four filters", () => {
+test("Reserve covers four filters", () => {
   assert.equal(visitCharge([air(4, 13)], "best").totalCents, 11500);
   assert.equal(visitCharge([air(5, 13)], "best").totalCents, 11500 + 1600);
 });
@@ -111,13 +111,13 @@ test("filters due the same day share one visit price", () => {
     filters,
   });
   const same = home([f("a", "2027-01-10"), f("b", "2027-01-10")]);
-  assert.deepEqual(nextCharge(same, same.filters[0]), { name: "Value", filters: 2, totalCents: 6900 });
+  assert.deepEqual(nextCharge(same, same.filters[0]), { name: "Signature", filters: 2, totalCents: 6900 });
   assert.equal(dayCharge(same.filters), 6900);
   assert.equal(dueWithin([same], "2027-01-01", 90), 6900);
   assert.equal(dueWithin([same], "2027-01-01", 99), 2 * 6900, "the repeat visit counts too");
   const apart = home([f("a", "2027-01-10"), f("b", "2027-02-10")]);
-  assert.deepEqual(nextCharge(apart, apart.filters[0]), { name: "Base", filters: 1, totalCents: 5500 });
-  assert.equal(dueWithin([apart], "2027-01-01", 90), 2 * 5500, "one filter a visit is Base");
+  assert.deepEqual(nextCharge(apart, apart.filters[0]), { name: "Essential", filters: 1, totalCents: 5500 });
+  assert.equal(dueWithin([apart], "2027-01-01", 90), 2 * 5500, "one filter a visit is Essential");
 });
 
 test("setPlan switches plan and rejects unknown plans", () => {
@@ -144,7 +144,7 @@ test("setPlan switches plan and rejects unknown plans", () => {
   assert.equal(isPlanId("GOOD"), false);
 });
 
-test("Base, Value and Best visits need the service area", () => {
+test("Essential, Signature and Reserve visits need the service area", () => {
   const f: SubscribedFilter = {
     id: "a",
     label: "Furnace",

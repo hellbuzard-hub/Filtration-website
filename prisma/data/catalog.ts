@@ -188,7 +188,7 @@ const AIR_SIZES: Record<1 | 2 | 4 | 5, [number, number][]> = {
   ],
 };
 
-/** One-time price by depth and MERV, cents. 2 in is about 40% over 1 in. */
+/** Unit price by depth and MERV, cents. 2 in is about 40% over 1 in. */
 const AIR_PRICE: Record<1 | 2 | 4 | 5, Record<8 | 11 | 13, number>> = {
   1: { 8: 899, 11: 1099, 13: 1499 },
   2: { 8: 1299, 11: 1549, 13: 2099 },
@@ -206,13 +206,12 @@ const MERV_COPY: Record<8 | 11 | 13, { name: string; description: string; ratedD
   },
   11: {
     name: "Pleated air filter, MERV 11",
-    description: "Adds pet dander and fine dust. A good fit for homes with pets or allergies.",
+    description: "Adds pet dander and fine dust. A good fit for homes with pets.",
     ratedDays: 90,
   },
   13: {
     name: "Pleated air filter, MERV 13",
-    description:
-      "Captures smoke particles and most bacteria-sized particles. Check that your system can take a MERV 13 filter.",
+    description: "Captures smoke particles. Check that your system can take a MERV 13 filter.",
     ratedDays: 90,
   },
 };
@@ -243,7 +242,7 @@ const fridge = (slug: string, brand: string, part: string, partNumbers: string[]
   slug,
   name: `Refrigerator water filter, replaces ${brand} ${part}`,
   category: "FRIDGE",
-  description: `Compatible replacement for ${brand} ${part}. Reduces chlorine taste and odor. Replace every 6 months or at the fridge's filter light.`,
+  description: `Compatible replacement for ${brand} ${part}. Made to reduce chlorine taste and odor. Replace every 6 months or at the fridge's filter light.`,
   ratedDays: 180,
   partNumbers,
   fits,
@@ -420,7 +419,7 @@ const cartridgeProducts: ProductSeed[] = [
     slug: "whole-house-carbon-filter",
     name: "Whole-house carbon block filter",
     category: "CARTRIDGE",
-    description: "Reduces chlorine taste and odor for the whole house. Put a sediment filter ahead of it.",
+    description: "Made to reduce chlorine taste and odor for the whole house. Put a sediment filter ahead of it.",
     ratedDays: 180,
     variants: [
       cart("CB", "BB_10", 3499, 5),
@@ -469,7 +468,7 @@ const cartridgeProducts: ProductSeed[] = [
     name: "Under-sink carbon cartridge",
     category: "CARTRIDGE",
     description:
-      "Reduces chlorine taste and odor and fine particles. Carbon block is the main drinking-water stage; granular carbon flows faster.",
+      "Made to reduce chlorine taste and odor and fine particles. Carbon block is the main drinking-water stage; granular carbon flows faster.",
     ratedDays: 180,
     variants: [
       cart("CB", "STD_10", 1299, 5),
@@ -521,7 +520,7 @@ const roProducts: ProductSeed[] = [
       },
       {
         sku: "PF-RO-KIT5MIN",
-        name: "5-stage alkaline kit: adds post-filter and remineralization",
+        name: "5-stage remineralization kit, with post-filter",
         priceCents: 5999,
         packSize: 5,
         format: "STD_10",
@@ -584,7 +583,7 @@ const showerProducts: ProductSeed[] = [
     slug: "shower-filter-cartridge",
     name: "Shower filter cartridge",
     category: "SHOWER",
-    description: "Reduces chlorine in shower water. Pick the cartridge that matches your shower filter housing.",
+    description: "Made to reduce chlorine in shower water. Pick the cartridge that matches your shower filter housing.",
     ratedDays: 180,
     variants: [
       { sku: "PF-SH-KDF", name: "Universal multi-stage (KDF and carbon)", priceCents: 1499 },
@@ -623,7 +622,7 @@ const purifier = (
   slug,
   name: `Air purifier filter for ${model}`,
   category: "PURIFIER",
-  description: `Compatible HEPA and carbon replacement for the ${model}.`,
+  description: `Compatible particle and carbon replacement for the ${model}.`,
   ratedDays,
   partNumbers,
   fits: [model],
@@ -657,7 +656,7 @@ const foodserviceProducts: ProductSeed[] = [
     name: "Ice machine water filter cartridge, Everpure",
     category: "FOODSERVICE",
     description:
-      "Everpure cartridges for ice machines: reduce chlorine taste, cysts and fine particles and inhibit scale. Replace every 6 months or at the rated gallons, whichever comes first.",
+      "Everpure cartridges for ice machines: made to reduce chlorine taste and fine particles and to inhibit scale. Replace every 6 months or at the rated gallons, whichever comes first.",
     ratedDays: 180,
     partNumbers: [
       "EV9612-22",
@@ -697,7 +696,7 @@ const foodserviceProducts: ProductSeed[] = [
     name: "Coffee and espresso filter cartridge",
     category: "FOODSERVICE",
     description:
-      "Scale control and chlorine reduction for coffee brewers and espresso machines. Match the capacity to your daily volume.",
+      "Made for scale control and chlorine reduction in coffee brewers and espresso machines. Match the capacity to your daily volume.",
     ratedDays: 180,
     variants: [
       { sku: "PF-FS-COF-S", name: "Up to 6,000 gal", priceCents: 8999 },
@@ -709,7 +708,7 @@ const foodserviceProducts: ProductSeed[] = [
     name: "Combi and steam oven scale-reduction cartridge",
     category: "FOODSERVICE",
     description:
-      "Protects steam generators in combi ovens and steamers from scale. Check the oven maker's water requirements.",
+      "Made to reduce scale in the steam generators of combi ovens and steamers. Check the oven maker's water requirements.",
     ratedDays: 180,
     variants: [{ sku: "PF-FS-STEAM", name: "Single cartridge", priceCents: 13999 }],
   },

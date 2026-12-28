@@ -44,7 +44,7 @@ export type SubscribedFilter = {
   /** ISO date of the next visit, or null while paused. */
   nextShipOn: string | null;
   paused: boolean;
-  /** Replaced on a Base or Value, Best or Industrial visit; "value" means no plan chosen. */
+  /** Replaced on an Essential, Signature, Reserve or Industrial visit; "value" means no plan chosen. */
   plan: PlanId;
 };
 

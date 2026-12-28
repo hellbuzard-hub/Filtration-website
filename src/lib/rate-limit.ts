@@ -49,6 +49,8 @@ export const LIMITS = {
   checkout: { limit: 10, windowMs: 60_000 },
   // Subscription changes and account edits, per user.
   accountWrite: { limit: 60, windowMs: 60_000 },
+  // Service requests from visitors, per IP and per email.
+  serviceRequest: { limit: 5, windowMs: 10 * 60_000 },
 } as const;
 
 /**

@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 import { OutsideArea } from "@/components/layout/outside-area";
 import { OptionPanel, OptionPanelWithParams } from "@/components/product/option-panel";
+import { breadcrumbs, JsonLd } from "@/components/seo/json-ld";
 import { getActiveProductSlugs, getAirLines, getProduct } from "@/lib/data/catalog";
-import { placeCategory } from "@/lib/catalog/divisions";
+import { isEquipmentFilter, placeCategory } from "@/lib/catalog/divisions";
 import { intervalLabel } from "@/lib/subscriptions/schedule";
 import { slugSchema } from "@/lib/validation";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
@@ -35,6 +36,15 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12">
+      {place && (
+        <JsonLd
+          data={breadcrumbs([
+            ["Filters", "/shop"],
+            [place.division.name, `/shop/${place.division.id}`],
+            [p.name, `/products/${p.slug}`],
+          ])}
+        />
+      )}
       {place && (
         <nav aria-label="Breadcrumb" className="text-sm text-housing-500">
           <ol className="flex flex-wrap items-center gap-1">
@@ -76,8 +86,11 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             <div className={p.fits.length === 0 ? "sm:col-span-2" : undefined}>
               <dt className="font-semibold">Replace</dt>
               <dd className="mt-1 text-housing-700">
-                {intervalLabel(p.ratedDays)}, the manufacturer&apos;s rating. On a subscription you can change the
-                interval any time.
+                {p.slug === "hood-baffle-grease-filter"
+                  ? "When bent or worn. Wash them in between."
+                  : isEquipmentFilter(p.category)
+                    ? `${intervalLabel(p.ratedDays)}, our suggested interval. Your equipment's manual comes first.`
+                    : `${intervalLabel(p.ratedDays)}, our suggested interval. On scheduled service you can change the interval any time.`}
               </dd>
             </div>
             {p.fits.length > 0 && (
@@ -117,22 +130,27 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
             )}
           </dl>
 
-          <section
-            aria-labelledby="sub-title"
-            className="mt-10 max-w-2xl rounded-panel border border-line bg-white p-5 sm:p-6"
-          >
-            <h2 id="sub-title" className="text-lg font-bold font-plate">
-              On a subscription
-            </h2>
-            <p className="mt-2 leading-relaxed text-housing-700">
-              We bring the next filter when it&apos;s due, install it and take the old one away. Skip, move or pause it
-              from My filters. Offered {SERVICE_AREA_TEXT}.
-            </p>
-            <Link href="/#plans" className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline">
-              Compare home plans
-            </Link>
-            <OutsideArea className="mt-5 border-t border-line pt-4" />
-          </section>
+          {!isEquipmentFilter(p.category) && (
+            <section
+              aria-labelledby="sub-title"
+              className="mt-10 max-w-2xl rounded-panel border border-line bg-white p-5 sm:p-6"
+            >
+              <h2 id="sub-title" className="text-lg font-bold font-plate">
+                On scheduled service
+              </h2>
+              <p className="mt-2 leading-relaxed text-housing-700">
+                We bring the next filter when it&apos;s due, install it and take the old one away. Skip or pause it from
+                My filters, or email us to move a visit. Offered {SERVICE_AREA_TEXT}.
+              </p>
+              <Link
+                href="/pricing#homes"
+                className="mt-3 inline-block font-semibold text-clearwater-600 hover:underline"
+              >
+                Compare home plans
+              </Link>
+              <OutsideArea className="mt-5 border-t border-line pt-4" />
+            </section>
+          )}
         </div>
       </div>
     </div>

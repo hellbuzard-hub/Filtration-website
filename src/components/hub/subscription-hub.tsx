@@ -35,6 +35,7 @@ import { dayCharge, INDUSTRIAL_TIERS, SETUP_FEE_CENTS, visitName } from "@/lib/s
 import { addFilterUrl } from "@/lib/subscriptions/add-filter";
 import { OutsideArea } from "@/components/layout/outside-area";
 import { SERVICE_AREA_TEXT } from "@/lib/service-area";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import type { HubActionResult, ServiceActionResult } from "@/app/(site)/account/subscriptions/actions";
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
@@ -54,12 +55,8 @@ const NEXT_LABEL: Record<PlanId, string> = {
   best: "Next visit",
   industrial: "Next service visit",
 };
-const SEND_LABEL: Record<PlanId, string> = {
-  value: "Book a visit now",
-  good: "Book a visit now",
-  best: "Book a visit now",
-  industrial: "Request a visit now",
-};
+/** The button only marks the filter due today. Nobody is told. */
+const SEND_LABEL = "Mark as due now";
 
 type State = {
   /** The list as the server last sent it. */
@@ -83,8 +80,8 @@ function describe(
       return late > 0 ? `Skipped. ${next}, ${late} days after this filter is due.` : `Skipped. ${next}.`;
     }
     case "shipNow":
-      // Only what the site does: the filter is now due. No tracking email or text message is sent yet.
-      return `Requested. Your ${NEXT_LABEL[after.plan].toLowerCase()} is now due today.`;
+      // Only what the site does: the filter is now due. No email or text message is sent.
+      return `Marked as due today. To have us come early, email ${SUPPORT_EMAIL}.`;
     case "setInterval":
       return `Now ${intervalText(after.intervalDays)}. ${NEXT_LABEL[after.plan]} ${fmt(after.nextShipOn ?? today, today)}.`;
     case "pause":
@@ -134,8 +131,8 @@ export function SubscriptionHub({
               : setIndustrialService(loc, change.change.on),
         );
         const notice = change.change.on
-          ? "Industrial service started. Every filter here is now replaced by a technician."
-          : "Industrial service ended. Nothing more is scheduled or charged here until you choose Base, Value or Best for a filter.";
+          ? `Industrial service chosen for this site. Email ${SUPPORT_EMAIL} to agree the first visit.`
+          : "Industrial service ended. Nothing more is scheduled or charged here until you choose Essential, Signature or Reserve for a filter.";
         return { ...s, locations, notices: { ...s.notices, [key]: notice } };
       }
       const { action, result } = change;
@@ -238,7 +235,7 @@ export function SubscriptionHub({
           role="note"
           className="mt-6 rounded-panel border border-dashed border-housing-500/50 bg-white px-4 py-3 text-sm text-housing-700"
         >
-          This is a sample with made-up filters. Changes you make here aren&apos;t saved.{" "}
+          This is a sample. The places, addresses and filters are made up. Changes you make here aren&apos;t saved.{" "}
           <Link href="/account/register" className="font-semibold text-clearwater-600 underline underline-offset-2">
             Create an account
           </Link>{" "}
@@ -304,6 +301,7 @@ export function SubscriptionHub({
                 </Link>
               </p>
             )}
+            <h2 className="sr-only">Filters at {active.name}</h2>
             <ul className="mt-4 space-y-4">
               {active.filters.map((f) => (
                 <FilterCard
@@ -326,8 +324,9 @@ export function SubscriptionHub({
         <aside className="space-y-6">
           <section aria-labelledby="upcoming-title" className="rounded-panel border border-line bg-white p-5">
             <h2 id="upcoming-title" className="flex items-center gap-2 font-semibold">
-              <Wrench className="size-4 text-clearwater" aria-hidden /> Upcoming visits
+              <Wrench className="size-4 text-clearwater" aria-hidden /> Planned visits
             </h2>
+            <p className="mt-1 text-sm text-housing-500">We agree each day with you by email first.</p>
             {visits.length === 0 ? (
               <p className="mt-3 text-sm text-housing-500">
                 Nothing scheduled. Choose a plan or resume a filter to plan its next visit.
@@ -349,7 +348,7 @@ export function SubscriptionHub({
                         aria-hidden
                       />
                       <p className="text-sm font-semibold">
-                        {s.date === today ? "Today" : fmt(s.date, today)}{" "}
+                        {s.date === today ? "Due now" : fmt(s.date, today)}{" "}
                         <span className="font-normal text-housing-500">at {loc.name}</span>
                       </p>
                       <ul className="mt-1 text-sm text-housing-500">
@@ -374,8 +373,9 @@ export function SubscriptionHub({
               Billing
             </h2>
             <p className="mt-2 text-housing-500">
-              Each visit is charged after it&apos;s done, plus sales tax. A home&apos;s first Base, Value or Best visit
-              adds a one-time {formatCents(SETUP_FEE_CENTS)} setup fee, not shown in these totals.
+              We don&apos;t collect cards on this site. Each visit is billed after it&apos;s done, plus sales tax. A
+              home&apos;s first Essential, Signature or Reserve visit adds a one-time {formatCents(SETUP_FEE_CENTS)}{" "}
+              setup fee, not shown in these totals.
             </p>
             <table className="mt-4 w-full text-left">
               <caption className="sr-only">
@@ -421,9 +421,6 @@ export function SubscriptionHub({
                 </tr>
               </tfoot>
             </table>
-            <button type="button" className="mt-4 btn w-full btn-outline" disabled>
-              Manage payment method
-            </button>
           </section>
         </aside>
       </div>
@@ -507,7 +504,7 @@ function FilterCard({
             {INTERVAL_OPTIONS.map((d) => (
               <option key={d} value={d}>
                 {intervalLabel(d)}
-                {d === f.ratedDays ? " (rated)" : ""}
+                {d === f.ratedDays ? " (suggested)" : ""}
               </option>
             ))}
           </select>
@@ -516,7 +513,11 @@ function FilterCard({
           <p className="text-housing-500">{NEXT_LABEL[f.plan]}</p>
           <p className="mt-1 flex h-9 items-center gap-1.5 font-medium">
             <CalendarClock className="size-4 text-housing-500" aria-hidden />
-            {f.nextShipOn && !noPlan ? (f.nextShipOn === today ? "Today" : fmt(f.nextShipOn, today)) : "Not scheduled"}
+            {f.nextShipOn && !noPlan
+              ? f.nextShipOn === today
+                ? "Due now"
+                : fmt(f.nextShipOn, today)
+              : "Not scheduled"}
           </p>
         </div>
         <div>
@@ -597,7 +598,7 @@ function FilterCard({
                     className="sr-only"
                   />
                   <span className="flex items-center gap-2 font-semibold">
-                    {/* Rising pleat bars mark the step up from Value to Best. */}
+                    {/* Rising pleat bars mark the step up from Signature to Reserve. */}
                     <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
                       {[0, 1].map((b) => (
                         <span
@@ -652,7 +653,7 @@ function FilterCard({
               onClick={() => dispatch({ type: "shipNow", id: f.id })}
             >
               <Wrench className="size-4" aria-hidden />
-              {SEND_LABEL[f.plan]}
+              {SEND_LABEL}
             </button>
             <button
               type="button"

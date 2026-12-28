@@ -45,11 +45,18 @@ async function Account() {
           <h1 className="text-3xl font-bold font-plate">{session.user.name ?? "Your account"}</h1>
           <p className="mt-1 text-housing-500">{session.user.email}</p>
         </div>
-        <form action={signOutAction}>
-          <button type="submit" className="btn text-sm btn-outline">
-            <LogOut className="size-4" aria-hidden /> Sign out
-          </button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          {session.user.role === "ADMIN" && (
+            <Link href="/admin/requests" className="btn text-sm btn-outline">
+              Open requests
+            </Link>
+          )}
+          <form action={signOutAction}>
+            <button type="submit" className="btn text-sm btn-outline">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </form>
+        </div>
       </div>
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
@@ -66,7 +73,7 @@ async function Account() {
 
       {locations.length === 0 ? (
         <p className="mt-4 rounded-panel border border-line bg-white p-6 text-housing-500">
-          No locations yet. Add the home or site your filters are at to start a subscription.
+          No locations yet. Add the home or site your filters are at to set up your service.
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-line rounded-panel border border-line bg-white">
@@ -82,7 +89,7 @@ async function Account() {
                   <p className="mt-1 text-sm">
                     {l._count.subscriptions} {l._count.subscriptions === 1 ? "filter" : "filters"}.{" "}
                     <span className={hand ? "text-clearwater-600" : "text-housing-500"}>
-                      {hand ? "Base, Value and Best visits available." : "Outside our visit area."}
+                      {hand ? "Essential, Signature and Reserve visits available." : "Outside our visit area."}
                     </span>
                   </p>
                 </div>
@@ -91,7 +98,9 @@ async function Account() {
           })}
         </ul>
       )}
-      <p className="mt-3 text-sm text-housing-500">Base, Value and Best visits are offered {SERVICE_AREA_TEXT}.</p>
+      <p className="mt-3 text-sm text-housing-500">
+        Essential, Signature and Reserve visits are offered {SERVICE_AREA_TEXT}.
+      </p>
     </>
   );
 }

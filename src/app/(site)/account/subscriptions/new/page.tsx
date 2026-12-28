@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AuthShell, FormSkeleton } from "@/components/account/auth-shell";
 import { LocationForm } from "@/components/account/location-form";
 import { NewSubscriptionForm } from "@/components/account/new-subscription-form";
+import { OpeningNote } from "@/components/layout/opening-note";
 import { requireUser } from "@/lib/auth-guards";
 import { db } from "@/lib/db";
 import { inServiceArea } from "@/lib/service-area";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Add a filter", robots: { index: fals
 export default function NewSubscriptionPage({ searchParams }: PageProps<"/account/subscriptions/new">) {
   return (
     <AuthShell wide title="Add a filter" subtitle="We'll schedule the next visit from the date you last replaced it.">
+      <OpeningNote className="mb-5" />
       <Suspense fallback={<FormSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>

@@ -87,7 +87,7 @@ export function sampleLocations(today: string): Location[] {
     },
     {
       id: "loc-plant",
-      name: "Eastside Office",
+      name: "Example office",
       address: "1800 Industrial Way, Suite 4, Fairborn, OH 45324",
       kind: "business",
       handService: true,
@@ -95,7 +95,7 @@ export function sampleLocations(today: string): Location[] {
       filters: [
         f({
           id: "f6",
-          label: "Rooftop unit RTU-2",
+          label: "Office air handler 2",
           product: "Pleated air filter, MERV 13, 24 × 24 × 2",
           sku: "PF-AF-24X24X2-M13",
           quantity: 4,
@@ -130,8 +130,8 @@ export function sampleLocations(today: string): Location[] {
     },
     {
       id: "loc-diner",
-      name: "Riverside Diner",
-      address: "220 North Limestone Street, Springfield, OH 45502",
+      name: "Example diner",
+      address: "100 Example Street, Springfield, OH 45502",
       kind: "business",
       handService: true,
       industrialService: true,
@@ -171,12 +171,12 @@ export function sampleLocations(today: string): Location[] {
         }),
         f({
           id: "f12",
-          label: "Dining room RTU",
-          product: "Pleated air filter, MERV 11, 20 × 25 × 2",
-          sku: "PF-AF-20X25X2-M11",
+          label: "Dining room air handler",
+          product: "Pleated air filter, MERV 8, 20 × 25 × 2",
+          sku: "PF-AF-20X25X2-M8",
           quantity: 4,
-          unitPriceCents: 1549,
-          merv: 11,
+          unitPriceCents: 1299,
+          merv: 8,
           depthIn: 2,
           ratedDays: 90,
           ageDays: 75,

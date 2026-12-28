@@ -1,4 +1,4 @@
-// Filtronix: database schema
+// Pureholt Filtration: database schema
 //
 // Money is integer cents everywhere. Prices are never taken from the client:
 // checkout and subscription billing re-read Variant.priceCents from this table.
@@ -50,7 +50,7 @@ model Location {
   region      String       @db.VarChar(2) // US state code
   postalCode  String       @db.VarChar(10)
   poNumber    String? // business locations only
-  /// Industrial service: technicians replace every filter here, one visit every 3 months.
+  /// Industrial service: we replace every filter here, one visit every 3 months.
   /// Business locations inside the service area only.
   industrialService Boolean @default(false)
   createdAt   DateTime     @default(now())
@@ -184,8 +184,8 @@ model Supplier {
 /// Service plan, cheapest first. Prices live in src/lib/subscriptions/visits.ts.
 enum Plan {
   VALUE // no plan chosen; was filters shipped to the customer
-  GOOD // Base or Value visit
-  BEST // Best visit
+  GOOD // Essential or Signature visit
+  BEST // Reserve visit
   INDUSTRIAL // covered by the location's Industrial service contract
 }
 
@@ -220,4 +220,61 @@ model Subscription {
   @@index([locationId])
   @@index([variantId])
   @@index([status, nextShipOn])
+}
+
+// ─────────────────────────── Service requests ───────────────────────────
+
+enum RequestStatus {
+  NEW
+  ANSWERED
+  CLOSED
+}
+
+enum FacilityType {
+  HOME
+  SHORT_TERM_RENTAL
+  HOTEL
+  RESTAURANT
+  EVENT_VENUE
+  APARTMENTS
+  OFFICE
+  PLANT
+  OTHER
+}
+
+enum FlowUnit {
+  CFM // air, cubic feet per minute
+  GPM // water, gallons per minute
+}
+
+enum ResponseLevel {
+  SCHEDULED
+  NEXT_BUSINESS_DAY
+  WITHIN_24_HOURS
+  WITHIN_4_HOURS
+}
+
+/// A visitor's request for service, sent from /request. Only admins read it.
+model ServiceRequest {
+  id            String        @id @default(cuid())
+  status        RequestStatus @default(NEW)
+  name          String
+  email         String // lower-cased
+  phone         String?
+  organization  String?
+  facilityType  FacilityType
+  postalCode    String        @db.VarChar(10)
+  squareFeet    Int?
+  flowRate      Decimal?      @db.Decimal(9, 2)
+  flowUnit      FlowUnit?
+  /// Number of doors or filters.
+  filterCount   Int?
+  /// Ids from REQUEST_SERVICES in src/lib/requests.ts.
+  services      String[]
+  responseLevel ResponseLevel
+  message       String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status, createdAt])
 }

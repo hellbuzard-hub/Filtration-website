@@ -16,9 +16,9 @@ export const VISIT_PRICE_CENTS: Record<VisitPlanId, ByMerv> = {
   best: { 8: 9900, 11: 10500, 13: 11500 },
 };
 /**
- * Base: a visit that replaces one air filter. It's stored as "good", like Value,
- * and the visit is billed as Base or Value by how many air filters are in it.
- * Each price is Value less one extra filter, so a second filter costs the same either way.
+ * Essential: a visit that replaces one air filter. It's stored as "good", like Signature,
+ * and the visit is billed as Essential or Signature by how many air filters are in it.
+ * Each price is Signature less one extra filter, so a second filter costs the same either way.
  */
 export const BASE_VISIT_CENTS: ByMerv = { 8: 5300, 11: 5500, 13: 5900 };
 /** 1-inch air filters covered by the visit price. */
@@ -36,7 +36,7 @@ export const SMOKE_BATTERY_CENTS = 4900;
 /**
  * Off until we hold the Ohio State Fire Marshal certificates for testing household fire warning equipment
  * (Ohio Revised Code 3737.65, Ohio Fire Code 918) and have the insurance in writing. Turning it on shows the
- * price on the home page. Like the setup fee, it isn't stored or charged yet.
+ * price on the pricing page. Like the setup fee, it isn't stored or charged yet.
  */
 export const SMOKE_BATTERY_OFFERED: boolean = false;
 
@@ -65,15 +65,15 @@ export type VisitItem = {
 };
 
 const airCount = (items: readonly VisitItem[]) => items.reduce((n, i) => n + (i.merv != null ? i.quantity : 0), 0);
-/** Whether a visit is small enough to be billed as Base. */
+/** Whether a visit is small enough to be billed as Essential. */
 const isBase = (items: readonly VisitItem[], planId: PlanId) => planId === "good" && airCount(items) <= 1;
 
 /** The plan name customers see for everything on one visit. */
 export const visitName = (items: readonly VisitItem[], planId: PlanId) =>
-  isBase(items, planId) ? "Base" : planById(planId).name;
+  isBase(items, planId) ? "Essential" : planById(planId).name;
 
 /**
- * One Base, Value or Best visit. The highest-rated air filters are the included ones.
+ * One Essential, Signature or Reserve visit. The highest-rated air filters are the included ones.
  * Water, refrigerator and other filters are added per filter.
  */
 export function visitCharge(items: readonly VisitItem[], planId: VisitPlanId) {
@@ -102,9 +102,9 @@ export const installedCents = (v: { priceCents: number; merv: number | null; dep
 
 /** Industrial visits, by how many air filters are replaced. Larger sites are quoted. */
 export const INDUSTRIAL_TIERS = [
-  { name: "Small", upTo: 10, visitCents: 27900 },
-  { name: "Medium", upTo: 30, visitCents: 64900 },
-  { name: "Large", upTo: 100, visitCents: 185000 },
+  { name: "Site 10", upTo: 10, visitCents: 27900 },
+  { name: "Site 30", upTo: 30, visitCents: 64900 },
+  { name: "Site 100", upTo: 100, visitCents: 185000 },
 ] as const;
 
 /** Whether a site is small enough for a standard Industrial visit. Only air filters count. */

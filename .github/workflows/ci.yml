@@ -18,7 +18,7 @@ jobs:
 
     # Throwaway values for an isolated CI database. No repository secrets are used.
     env:
-      DATABASE_URL: postgresql://pureflow:pureflow@localhost:5432/pureflow
+      DATABASE_URL: postgresql://pureholt:pureholt@localhost:5432/pureholt
       NEXT_PUBLIC_SITE_URL: http://localhost:3123
       SEED_ADMIN_EMAIL: admin@example.com
       SEED_ADMIN_PASSWORD: CiOnlyAdmin2026x
@@ -39,8 +39,8 @@ jobs:
         run: |
           sudo systemctl start postgresql.service
           for i in $(seq 1 30); do pg_isready -h localhost && break; sleep 1; done
-          sudo -u postgres psql -c "CREATE USER pureflow WITH PASSWORD 'pureflow' CREATEDB;"
-          sudo -u postgres createdb -O pureflow pureflow
+          sudo -u postgres psql -c "CREATE USER pureholt WITH PASSWORD 'pureholt' CREATEDB;"
+          sudo -u postgres createdb -O pureholt pureholt
 
       - name: Generate a per-run AUTH_SECRET
         run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
