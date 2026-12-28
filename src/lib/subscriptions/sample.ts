@@ -2,9 +2,8 @@ import type { PlanId } from "./plans";
 import { addDays, defaultShipOn, type Location, type SubscribedFilter } from "./schedule";
 
 /**
- * Sample data for the hub preview until accounts and Stripe subscriptions are
- * connected (steps 2 and 4). Dates are relative to `today` so the preview
- * always shows a realistic mix of states.
+ * Made-up filters for the sample hub at /subscriptions/sample. Dates are relative
+ * to `today` so it always shows a realistic mix of states.
  */
 export function sampleLocations(today: string): Location[] {
   const f = (
@@ -17,7 +16,7 @@ export function sampleLocations(today: string): Location[] {
   ): SubscribedFilter => {
     const intervalDays = p.intervalDays ?? p.ratedDays;
     const installedOn = addDays(today, -p.ageDays);
-    const base = { ...p, intervalDays, installedOn, paused: !!p.paused, plan: p.plan ?? "value" };
+    const base = { ...p, intervalDays, installedOn, paused: !!p.paused, plan: p.plan ?? "good" };
     delete (base as { ageDays?: number }).ageDays;
     return { ...base, nextShipOn: p.paused ? null : defaultShipOn({ installedOn, intervalDays }, today) };
   };
@@ -39,7 +38,6 @@ export function sampleLocations(today: string): Location[] {
           unitPriceCents: 1999,
           ratedDays: 180,
           ageDays: 168,
-          plan: "good",
         }),
         f({
           id: "f2",
@@ -68,9 +66,11 @@ export function sampleLocations(today: string): Location[] {
           sku: "PF-AF-20X25X1-M11",
           quantity: 2,
           unitPriceCents: 1099,
+          merv: 11,
+          depthIn: 1,
           ratedDays: 90,
           ageDays: 52,
-          plan: "best",
+          plan: "good",
         }),
         f({
           id: "f5",
@@ -87,21 +87,24 @@ export function sampleLocations(today: string): Location[] {
     },
     {
       id: "loc-plant",
-      name: "Eastside Office",
-      address: "1800 Industrial Way, Suite 4, Columbus, OH 43219",
+      name: "Example office",
+      address: "1800 Industrial Way, Suite 4, Fairborn, OH 45324",
       kind: "business",
-      handService: false,
+      handService: true,
       poNumber: "PO-24-1187",
       filters: [
         f({
           id: "f6",
-          label: "Rooftop unit RTU-2",
+          label: "Office air handler 2",
           product: "Pleated air filter, MERV 13, 24 × 24 × 2",
           sku: "PF-AF-24X24X2-M13",
-          quantity: 24,
+          quantity: 4,
           unitPriceCents: 2099,
+          merv: 13,
+          depthIn: 2,
           ratedDays: 90,
           ageDays: 84,
+          plan: "best",
         }),
         f({
           id: "f7",
@@ -127,8 +130,8 @@ export function sampleLocations(today: string): Location[] {
     },
     {
       id: "loc-diner",
-      name: "Riverside Diner",
-      address: "220 North Limestone Street, Springfield, OH 45502",
+      name: "Example diner",
+      address: "100 Example Street, Springfield, OH 45502",
       kind: "business",
       handService: true,
       industrialService: true,
@@ -168,11 +171,13 @@ export function sampleLocations(today: string): Location[] {
         }),
         f({
           id: "f12",
-          label: "Dining room RTU",
-          product: "Pleated air filter, MERV 11, 20 × 25 × 2",
-          sku: "PF-AF-20X25X2-M11",
+          label: "Dining room air handler",
+          product: "Pleated air filter, MERV 8, 20 × 25 × 2",
+          sku: "PF-AF-20X25X2-M8",
           quantity: 4,
-          unitPriceCents: 1549,
+          unitPriceCents: 1299,
+          merv: 8,
+          depthIn: 2,
           ratedDays: 90,
           ageDays: 75,
           plan: "industrial",

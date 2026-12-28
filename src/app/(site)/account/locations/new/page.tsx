@@ -11,7 +11,7 @@ export default function NewLocationPage() {
     <AuthShell
       wide
       title="Add a location"
-      subtitle="A home or site with filters. Filters are grouped by location in the hub."
+      subtitle="A home or site with filters. Filters are grouped by location in My filters."
     >
       <Suspense fallback={<FormSkeleton />}>
         <Gate />
@@ -21,6 +21,7 @@ export default function NewLocationPage() {
 }
 
 async function Gate() {
-  await requireUser("/account/locations/new");
-  return <LocationForm />;
+  const session = await requireUser("/account/locations/new");
+  // Next.js keeps this page in memory, so a half-typed address must not wait there for the next customer.
+  return <LocationForm key={session.user.id} />;
 }

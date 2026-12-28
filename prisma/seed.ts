@@ -13,6 +13,7 @@ import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { products, suppliers } from "./data/catalog";
+import { BRAND } from "../src/lib/brand";
 import { emailSchema, passwordSchema } from "../src/lib/validation";
 import { addDays, isoDay } from "../src/lib/subscriptions/schedule";
 
@@ -88,12 +89,14 @@ async function seedUser(prefix: "SEED_ADMIN" | "SEED_DEMO", role: "ADMIN" | "CUS
     create: { email, name, passwordHash, role },
     update: { passwordHash, role },
   });
+  // An admin made before the rebrand still has the old company name. A name someone chose is left alone.
+  await prisma.user.updateMany({ where: { email, name: "Filtronix admin" }, data: { name } });
   console.log(`${role === "ADMIN" ? "Admin" : "Demo customer"} ready: ${email}`);
   return user;
 }
 
 /**
- * Sample locations for the demo customer: a home inside the hand-service area,
+ * Sample locations for the demo customer: a home inside the service area,
  * an office outside it and a restaurant on Industrial service. Each is created
  * once, by name, so re-running the seed adds new ones without duplicating.
  */
@@ -120,10 +123,10 @@ async function seedDemoLocations(userId: string) {
         variantId: await variant(s.sku),
         label: s.label,
         quantity: s.quantity ?? 1,
-        plan: s.plan ?? "VALUE",
+        plan: s.plan ?? "GOOD",
         intervalDays: s.interval,
         installedOn: day(-s.age),
-        // Ship 7 days before due, never in the past.
+        // Visit 7 days before due, never in the past.
         nextShipOn: s.paused ? null : day(Math.max(0, s.interval - s.age - 7)),
         status: s.paused ? ("PAUSED" as const) : ("ACTIVE" as const),
       })),
@@ -158,13 +161,20 @@ async function seedDemoLocations(userId: string) {
         kind: "BUSINESS",
         line1: "1800 Industrial Way",
         line2: "Suite 4",
-        city: "Columbus",
+        city: "Fairborn",
         region: "OH",
-        postalCode: "43219",
+        postalCode: "45324",
         poNumber: "PO-24-1187",
         subscriptions: {
           create: await subs([
-            { sku: "PF-AF-24X24X2-M13", label: "Rooftop unit RTU-2", quantity: 24, interval: 90, age: 84 },
+            {
+              sku: "PF-AF-24X24X2-M13",
+              label: "Office air handler 2",
+              quantity: 4,
+              plan: "BEST",
+              interval: 90,
+              age: 84,
+            },
             { sku: "PF-SED-BB20-5", label: "Building water, sediment stage", quantity: 2, interval: 90, age: 31 },
             { sku: "PF-RF-RPWFE", label: "Break room refrigerator", interval: 180, age: 190 },
           ]),
@@ -196,7 +206,7 @@ async function seedDemoLocations(userId: string) {
             },
             {
               sku: "PF-AF-20X25X2-M11",
-              label: "Dining room RTU",
+              label: "Dining room air handler",
               quantity: 4,
               plan: "INDUSTRIAL",
               interval: 90,
@@ -219,7 +229,7 @@ async function seedDemoLocations(userId: string) {
 async function main() {
   const supplierIds = await seedSuppliers();
   await seedCatalog(supplierIds);
-  await seedUser("SEED_ADMIN", "ADMIN", "Filtronix admin");
+  await seedUser("SEED_ADMIN", "ADMIN", `${BRAND} admin`);
   const demo = await seedUser("SEED_DEMO", "CUSTOMER", "Demo customer");
   if (demo) await seedDemoLocations(demo.id);
 }

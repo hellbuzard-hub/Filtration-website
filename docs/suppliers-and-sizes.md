@@ -1,6 +1,6 @@
 # Residential filter sizes, suppliers and pricing
 
-Research for Filtronix's residential launch (December 2026). Prices are snapshots from public listings and change often; they are benchmarks for setting our prices, not quotes. Wholesale terms are only what suppliers publish, so every supplier still needs a direct quote. Sources are listed at the end.
+Research for Pureholt Filtration's residential launch (December 2026). Prices are snapshots from public listings and change often; they are benchmarks for setting our prices, not quotes. Wholesale terms are only what suppliers publish, so every supplier still needs a direct quote. Sources are listed at the end.
 
 ## 1. Sizes to carry
 
@@ -79,7 +79,7 @@ Housings come in four standard formats. A cartridge fits only its own format.
 | Air filters                                     | Glasfloss, Koch, AAF Flanders through distributors such as Airrite Supply                                             | Large US makers sold through distribution                                                                                                                                                   | Industrial step later; not needed for residential                                                     |
 | Water (fridge, RO, under-sink, pitcher, shower) | **Waterdrop**                                                                                                         | Drop-ship program with no minimum order, shipping covered, about 50% off their retail. Distributor program: $10,000 first order, $20,000 after, needs a registered business and warehousing | **Primary.** Start on drop-ship, then move to the distributor program once volume justifies stocking. |
 | Fridge filters                                  | **US Water Filter Store** (Pico Rivera, CA)                                                                           | Bulk pricing on request; states NSF/ANSI 42 and 53 certification by IAPMO                                                                                                                   | US second source                                                                                      |
-| Fridge filters, private label                   | **BestPureFilters**                                                                                                   | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372                                                                                   | Later, for a Filtronix-branded line. Factory overseas.                                                |
+| Fridge filters, private label                   | **BestPureFilters**                                                                                                   | OEM and private label; minimum 1,000 of one model or 500 each of 6 models; states NSF/ANSI 42, 53 and 372                                                                                   | Later, for a Pureholt-branded line. Factory overseas.                                                 |
 | Cartridges and RO membranes                     | **Pentek (Pentair)** through distributors such as H2O Distributors and Fresh Water Systems; **Watts** through dealers | Retail listings only; dealer terms by negotiation                                                                                                                                           | Name-brand cartridges and membranes for the whole-house and RO lines                                  |
 | Air purifier filters                            | No wholesale source found yet                                                                                         | Retail listings only                                                                                                                                                                        | Gap: needs another search or a Waterdrop-style drop-ship partner                                      |
 
@@ -99,9 +99,9 @@ Housings come in four standard formats. A cartridge fits only its own format.
 | Shower cartridges                                    | compatible 2-pack about $21.99                                                                                   |
 | Air purifier sets                                    | Levoit Core 300 compatible 2-pack about $24; Coway AP-1512HH 2-pack $24.99 to $27.99; Winix 115115 4-pack $24.99 |
 
-## 4. Proposed Filtronix prices
+## 4. Proposed Pureholt Filtration prices
 
-Subscription price is 15% off the one-time price (the hub already uses this). Air filters are priced per filter and ship in packs matched to the schedule (for example 2 per quarter, or 4 per half-year).
+**Superseded:** Pureholt Filtration no longer ships filters. Home and industrial visit prices are in `src/lib/subscriptions/visits.ts`. The site uses the subscription column below only for water and other filters added to a visit; the air prices are kept as research.
 
 | Product                                      | One-time                             | Subscription    | Notes                                                     |
 | -------------------------------------------- | ------------------------------------ | --------------- | --------------------------------------------------------- |
@@ -121,15 +121,7 @@ Subscription price is 15% off the one-time price (the hub already uses this). Ai
 | Shower cartridge                             | $14.99                               | $12.74          |                                                           |
 | Air purifier set                             | $24.99 to $34.99                     | 15% off         | By model                                                  |
 
-**Service plans.** Every subscription is on one of three plans, defined in `src/lib/subscriptions/plans.ts`:
-
-| Plan  | How it arrives                                      | Filter price | Service fee                                           |
-| ----- | --------------------------------------------------- | ------------ | ----------------------------------------------------- |
-| Value | Shipped, customer swaps it                          | 15% off      | none, shipping free                                   |
-| Good  | Hand delivered, old filter taken for recycling      | 15% off      | $5.99 per delivery                                    |
-| Best  | Hand replaced: technician installs and checks seals | 20% off      | $19.99 per visit for up to 4 filters, then $2.50 each |
-
-Hand delivery and replacement need local drivers or technicians, so for now they are offered only within 25 miles of Dayton or Springfield, Ohio (133 ZIP codes; see the README). Before launch, check the fees against real labor and drive time (a visit that takes 30 minutes with travel must cover wages and vehicle cost from the $19.99 fee plus the filter margin).
+**Service plans.** Plan prices are in the README under "Plans and the service area", and the code is in `src/lib/subscriptions/visits.ts`. Essential, Signature and Reserve are visits where we install the filters and take the old ones away. They are offered only within 25 miles of Dayton or Springfield, Ohio. All prices are proposals until supplier quotes are in.
 
 **Margin rule.** Keep at least 40% gross margin at the subscription price after shipping. For a 1-inch MERV 11 that means a landed cost of no more than about $5.60. If quotes come in higher, raise the price or ship in larger packs rather than cutting the discount.
 
@@ -144,7 +136,7 @@ Added after the residential research, at the start of the Air / Water / Industri
 | Coffee, espresso, steam oven cartridges | Generic lines                                                              | Not chosen                                                                                  | Prices are estimates.                                                                                                                                                              |
 | Hydraulic, oil, dust collection         | Starter range of standard sizes                                            | Not chosen                                                                                  | Industrial buyers order by OEM part number; plan an industrial distributor (Donaldson, Parker, Hydac or Baldwin lines) for step 7. Prices are estimates.                           |
 
-**Industrial service** ($149 per site per month, filters 25% off) assumes a technician can cover a restaurant or small plant in one monthly route stop. Check it against real visit times before launch.
+**Industrial service** ($149 per site per month, filters 25% off) assumes one of the owners can cover a restaurant or small plant in one monthly route stop. Check it against real visit times before launch.
 
 ## 6. Next actions (need you)
 
@@ -155,7 +147,7 @@ Added after the residential research, at the start of the Air / Water / Industri
 5. Verify every water product's certification in NSF's or IAPMO's public listings before launch.
 6. Get dealer terms for Everpure from a foodservice distributor, and choose sources for hood grease filters and coffee cartridges.
 7. Choose an industrial distributor for hydraulic, oil and dust collection filters.
-8. Confirm the Industrial service price against technician time per site.
+8. Confirm the Industrial service price against the owners' time per site.
 
 ## Sources
 

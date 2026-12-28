@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import type { DivisionId } from "@/lib/catalog/divisions";
 import { divisionById } from "@/lib/catalog/divisions";
 import type { ParsedQuery } from "@/lib/catalog/query";
+import { installedCents } from "@/lib/subscriptions/visits";
 
 // Catalog reads for the storefront. The catalog changes only when it is
 // re-seeded or edited in admin, so reads are cached for hours under the
@@ -28,6 +29,7 @@ export type ProductSummary = {
   name: string;
   category: string;
   ratedDays: number;
+  /** The lowest installed price: a one-filter visit, or the amount added to a visit. */
   fromCents: number;
   variantCount: number;
   /** Short spec line for cards: "57 sizes", "3 kits", the main part number. */
@@ -69,7 +71,7 @@ function summarize(p: {
   category: string;
   ratedDays: number;
   partNumbers: string[];
-  variants: { priceCents: number; name: string }[];
+  variants: { priceCents: number; name: string; merv: number | null; depthIn: number | null }[];
 }): ProductSummary {
   const n = p.variants.length;
   const spec =
@@ -85,7 +87,7 @@ function summarize(p: {
     name: p.name,
     category: p.category,
     ratedDays: p.ratedDays,
-    fromCents: Math.min(...p.variants.map((v) => v.priceCents)),
+    fromCents: Math.min(...p.variants.map(installedCents)),
     variantCount: n,
     spec,
   };
@@ -110,7 +112,7 @@ export async function getDivisionProducts(id: DivisionId): Promise<ProductSummar
       category: true,
       ratedDays: true,
       partNumbers: true,
-      variants: { ...activeVariants, select: { priceCents: true, name: true } },
+      variants: { ...activeVariants, select: { priceCents: true, name: true, merv: true, depthIn: true } },
     },
   });
   return rows.map(summarize).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
@@ -188,7 +190,7 @@ const SUMMARY_SELECT = {
   category: true,
   ratedDays: true,
   partNumbers: true,
-  variants: { ...activeVariants, select: { priceCents: true, name: true } },
+  variants: { ...activeVariants, select: { priceCents: true, name: true, merv: true, depthIn: true } },
 } as const;
 
 const RESULT_LIMIT = 24;

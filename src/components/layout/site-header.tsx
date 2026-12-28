@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { Search, User } from "lucide-react";
+import { Search } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { CartButton } from "@/components/cart/cart-button";
 
 const NAV = [
-  { href: "/shop/air", label: "Air" },
-  { href: "/shop/water", label: "Water" },
-  { href: "/shop/industrial", label: "Industrial" },
-  { href: "/shop/water#foodservice", label: "Food service" },
-  { href: "/#plans", label: "Subscriptions" },
+  { href: "/services", label: "Services" },
+  { href: "/services#hospitality", label: "Hotels and restaurants" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/shop", label: "Filters" },
+  { href: "/support", label: "Support" },
 ];
 
 export function SiteHeader() {
@@ -28,13 +27,19 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/find" className="btn hidden min-h-10 text-sm btn-outline sm:inline-flex">
-            <Search className="size-4" aria-hidden /> Find my filter
+          <Link
+            href="/find"
+            aria-label="Find my filter"
+            className="btn hidden min-h-10 px-3 text-sm btn-outline sm:inline-flex"
+          >
+            <Search className="size-4" aria-hidden />
           </Link>
-          <Link href="/account/subscriptions" className="btn hidden min-h-10 text-sm btn-ink md:inline-flex">
-            <User className="size-4" aria-hidden /> My filters
+          <Link href="/account/subscriptions" className="btn hidden min-h-10 text-sm btn-outline md:inline-flex">
+            My filters
           </Link>
-          <CartButton />
+          <Link href="/request" className="btn min-h-10 px-3 text-sm whitespace-nowrap btn-primary sm:px-5">
+            Request service
+          </Link>
         </div>
       </div>
     </header>

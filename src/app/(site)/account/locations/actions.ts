@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth-guards";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { addFilterUrl, readChoice } from "@/lib/subscriptions/add-filter";
 import { locationSchema } from "@/lib/validation";
 
 export type LocationFormState = {
@@ -42,5 +43,10 @@ export async function createLocation(_prev: LocationFormState, formData: FormDat
       userId: session.user.id,
     },
   });
-  redirect(`/account/subscriptions?location=${created.id}`);
+  const form = Object.fromEntries(formData);
+  redirect(
+    form.next === "filter"
+      ? addFilterUrl({ ...readChoice(form), location: created.id })
+      : `/account/subscriptions?location=${created.id}`,
+  );
 }

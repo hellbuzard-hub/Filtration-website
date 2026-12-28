@@ -15,6 +15,13 @@ export async function requireAdmin() {
   return session;
 }
 
+/** Sends someone who is already signed in past the sign-in and sign-up forms. */
+export async function skipIfSignedIn(to: string) {
+  const session = await auth();
+  // The proxy sends customers here from /admin, so sending them back would loop.
+  if (session?.user && (session.user.role === "ADMIN" || !to.startsWith("/admin"))) redirect(to);
+}
+
 export async function requireUser(callbackUrl = "/account") {
   const session = await auth();
   if (!session?.user) redirect(`/account/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);

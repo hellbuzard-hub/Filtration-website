@@ -1,6 +1,7 @@
 // zod schemas shared by client forms and server handlers.
 // The server ALWAYS re-validates — client validation is for UX only.
 import { z } from "zod";
+import { FACILITY_TYPES, FLOW_UNITS, REQUEST_SERVICES, RESPONSE_LEVELS } from "@/lib/requests";
 // ─────────── primitives ───────────
 
 /** cuid-style ids produced by Prisma @default(cuid()). */
@@ -145,3 +146,82 @@ export const newSubscriptionSchema = (today: string) =>
     installedOn: pastDaySchema(today),
     plan: z.enum(["value", "good", "best", "industrial"]),
   });
+
+// ─────────── service requests ───────────
+
+/** A number typed by a person: commas and spaces are fine, empty means not given. */
+const typedCount = (max: number) => typedNumber(max, /^\d+$/, "a whole number");
+const typedNumber = (max: number, shape: RegExp, what: string) =>
+  z
+    .string()
+    .max(40)
+    .optional()
+    .transform((s, ctx) => {
+      const digits = (s ?? "").replace(/[\s,]/g, "");
+      if (!digits) return undefined;
+      const n = Number(digits);
+      if (shape.test(digits) && n > 0 && n <= max) return n;
+      ctx.addIssue({ code: "custom", message: `Enter ${what}, up to ${max.toLocaleString("en-US")}` });
+      return z.NEVER;
+    });
+
+/** Cleaned free text with a plain message when it is too long. */
+const limited = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use ${max.toLocaleString("en-US")} characters or fewer`)
+    .pipe(safeText(max));
+const optionalLimited = (max: number) =>
+  z
+    .string()
+    // Browsers send line breaks as two characters; count them as one, as the text box does.
+    .transform((s) => s.replace(/\r\n?/g, "\n"))
+    .pipe(limited(max))
+    .optional()
+    .transform((s) => s || undefined);
+
+const idsOf = <T extends string>(options: readonly { id: T }[]) => options.map((o) => o.id);
+
+export const serviceRequestSchema = z
+  .object({
+    facilityType: z.enum(idsOf(FACILITY_TYPES), { error: "Choose the kind of place" }),
+    postalCode: z
+      .string({ error: "Enter a 5-digit ZIP code" })
+      .trim()
+      .regex(/^\d{5}(-\d{4})?$/, "Enter a 5-digit ZIP code"),
+    squareFeet: typedCount(5_000_000),
+    filterCount: typedCount(100_000),
+    // Water flow is often a fraction, such as 2.5 gallons a minute.
+    flowRate: typedNumber(1_000_000, /^\d+(\.\d{1,2})?$/, "a number"),
+    flowUnit: z
+      .enum(["", ...idsOf(FLOW_UNITS)], { error: "Choose CFM or GPM" })
+      .optional()
+      .transform((u) => u || undefined),
+    services: z
+      .array(z.enum(idsOf(REQUEST_SERVICES), { error: "Choose from the list" }), {
+        error: "Choose at least one service",
+      })
+      .min(1, "Choose at least one service")
+      .max(50)
+      .transform((ids) => [...new Set(ids)]),
+    responseLevel: z.enum(idsOf(RESPONSE_LEVELS), { error: "Choose a response time" }).default("SCHEDULED"),
+    message: optionalLimited(2000),
+    name: z.string({ error: "Name is required" }).pipe(limited(80)).pipe(z.string().min(1, "Name is required")),
+    email: z
+      .string({ error: "Enter an email address" })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email("Enter an email address").max(254, "Enter an email address")),
+    phone: optionalLimited(40),
+    organization: optionalLimited(120),
+  })
+  .refine((r) => typeof r.flowRate !== "number" || !!r.flowUnit, {
+    path: ["flowUnit"],
+    message: "Choose a unit for the flow rate",
+    // Report this along with any other field errors.
+    when: () => true,
+  })
+  .transform((r) => ({ ...r, flowUnit: r.flowRate === undefined ? undefined : r.flowUnit }));
+
+export type ServiceRequestInput = z.infer<typeof serviceRequestSchema>;

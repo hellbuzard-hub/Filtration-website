@@ -1,17 +1,18 @@
 /**
  * The brand's signature graphic: a pleated cartridge whose pleats shade from
- * clean to loaded as the filter ages. `used` is 0..1. With `animate`, the
- * pleats load left to right once on page load (skipped for reduced motion).
+ * clean to loaded as the filter ages. `used` is 0..1. With `renew`, the used
+ * pleats turn clean from left to right once, like a filter being changed.
+ * People who prefer reduced motion see the clean filter straight away.
  */
 export function PleatCartridge({
   used,
   pleats = 22,
-  animate = false,
+  renew = false,
   className = "",
 }: {
   used: number;
   pleats?: number;
-  animate?: boolean;
+  renew?: boolean;
   className?: string;
 }) {
   const loaded = Math.round(Math.min(1, Math.max(0, used)) * pleats);
@@ -22,15 +23,19 @@ export function PleatCartridge({
       viewBox={`0 0 ${w} 220`}
       className={className}
       role="img"
-      aria-label={`Filter ${Math.round(used * 100)}% through its service life`}
+      aria-label={
+        renew
+          ? "A filter being changed: the used pleats turn clean"
+          : `Filter ${Math.round(used * 100)}% through its service life`
+      }
     >
       <defs>
         <linearGradient id="pf-cap" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#1d3f4a" />
-          <stop offset="1" stopColor="#163646" />
+          <stop offset="0" stopColor="#17396b" />
+          <stop offset="1" stopColor="#02224f" />
         </linearGradient>
       </defs>
-      <rect x="4" y="18" width={w - 8} height="184" rx="14" fill="#ffffff" stroke="#c9d6da" strokeWidth="2" />
+      <rect x="4" y="18" width={w - 8} height="184" rx="14" fill="#ffffff" stroke="#c8d5e4" strokeWidth="2" />
       <rect x="4" y="18" width={w - 8} height="26" rx="12" fill="url(#pf-cap)" />
       <rect x="4" y="176" width={w - 8} height="26" rx="12" fill="url(#pf-cap)" />
       {Array.from({ length: pleats }, (_, i) => {
@@ -43,15 +48,16 @@ export function PleatCartridge({
             fill="none"
             strokeWidth="3"
             strokeLinejoin="round"
-            stroke={isLoaded ? "#b8892e" : "#07868a"}
-            className={animate && isLoaded ? "pleat-load" : undefined}
-            style={animate && isLoaded ? { animationDelay: `${300 + i * 70}ms` } : undefined}
+            stroke={isLoaded && !renew ? "#b8892e" : "#0a7fd4"}
+            className={renew && isLoaded ? "pleat-renew" : undefined}
+            style={renew && isLoaded ? { animationDelay: `${600 + i * 60}ms` } : undefined}
           />
         );
       })}
       <style>{`
-        .pleat-load { animation: pleat-load 500ms ease-out both; }
-        @keyframes pleat-load { from { stroke: #07868a; } to { stroke: #b8892e; } }
+        .pleat-renew { animation: pleat-renew 450ms ease-out both; }
+        @keyframes pleat-renew { from { stroke: #b8892e; } to { stroke: #0a7fd4; } }
+        @media (prefers-reduced-motion: reduce) { .pleat-renew { animation: none; } }
       `}</style>
     </svg>
   );

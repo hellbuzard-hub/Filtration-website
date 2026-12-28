@@ -1,5 +1,5 @@
 // Builds src/lib/service-area/zips.ts: ZIP codes whose centroid is within
-// RADIUS_MILES of a service center. Hand delivery and hand replacement are
+// RADIUS_MILES of a service center. Installation and replacement visits are
 // offered only there.
 //
 // Usage: node scripts/build-service-area.mjs <path to zipcodes/lib/codes.js>

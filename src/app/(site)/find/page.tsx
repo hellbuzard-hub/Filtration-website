@@ -6,6 +6,7 @@ import { FindForm } from "@/components/layout/find-form";
 import { ProductCard } from "@/components/product/product-card";
 import { searchCatalog, type ProductSummary } from "@/lib/data/catalog";
 import { parseQuery, sizeLabel, type ParsedQuery } from "@/lib/catalog/query";
+import { installedCents } from "@/lib/subscriptions/visits";
 import { safeText } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Find my filter", robots: { index: false } };
@@ -25,7 +26,7 @@ export default function FindPage({ searchParams }: PageProps<"/find">) {
 
 const HELP = [
   ["A filter size", "16x25x1 or 20 × 20 × 4, as printed on the frame of an air filter"],
-  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or any number on the old cartridge"],
+  ["A part number", "EDR1RXD1, MWF, DA29-00020B, or another number printed on the old cartridge"],
   ["A refrigerator model", "From the sticker inside the fridge, like WRS325SDHZ"],
   ["What it is", "ice machine, big blue carbon, hood filter, hydraulic"],
 ] as const;
@@ -63,11 +64,11 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
     if (result.matches.length === 0) {
       return (
         <Empty query={query}>
-          We don&apos;t stock a {label} air filter yet.
+          We don&apos;t list a {label} air filter yet.
           {result.nearby.length > 0 && (
             <>
               {" "}
-              At that face size we carry{" "}
+              At that face size we list{" "}
               {result.nearby.map((s, i) => (
                 <span key={s}>
                   {i > 0 && ", "}
@@ -88,7 +89,7 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
           {label} air filters
         </h2>
         <p className="mt-1 text-housing-700">
-          Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 helps with pets and allergies.
+          Higher MERV catches finer particles. MERV 8 suits most homes; MERV 11 also catches pet dander.
         </p>
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {result.matches.flatMap((m) =>
@@ -97,7 +98,7 @@ async function Matches({ query, parsed }: { query: string; parsed: ParsedQuery }
                 <ProductCard
                   product={m.product}
                   sku={v.sku}
-                  priceCents={v.priceCents}
+                  priceCents={installedCents(v)}
                   detail={`${v.name} in, MERV ${v.merv}`}
                 />
               </li>

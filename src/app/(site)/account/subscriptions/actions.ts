@@ -10,13 +10,14 @@ import {
   applyAction,
   defaultShipOn,
   INTERVAL_OPTIONS,
-  isoDay,
+  localDay,
   MAX_QUANTITY,
   setIndustrialService,
   type Location,
   type SubscribedFilter,
 } from "@/lib/subscriptions/schedule";
-import { industrialServiceAvailable, INDUSTRIAL_SERVICE, PLAN_IDS, planAllowed } from "@/lib/subscriptions/plans";
+import { industrialServiceAvailable, PLAN_IDS, planAllowed } from "@/lib/subscriptions/plans";
+import { industrialFits } from "@/lib/subscriptions/visits";
 import { loadHub, PLAN_TO_DB, subscriptionSelect, toDbDate, toHubFilter } from "@/lib/data/subscriptions";
 import { idSchema, newSubscriptionSchema } from "@/lib/validation";
 
@@ -42,6 +43,8 @@ const actionSchema = z.discriminatedUnion("type", [
 
 export type HubActionResult = { ok: true; filter: SubscribedFilter } | { ok: false; error: string };
 
+const SITE_TOO_LARGE = "This site is larger than our standard plans. Contact us for a quote.";
+
 export async function updateSubscription(input: unknown): Promise<HubActionResult> {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Your session ended. Sign in again to make changes." };
@@ -57,7 +60,7 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
   // Ownership check in the query itself: another customer's id finds nothing.
   const row = await db().subscription.findFirst({
     where: { id: action.id, location: { userId: session.user.id }, status: { in: ["ACTIVE", "PAUSED"] } },
-    select: { ...subscriptionSelect, location: { select: { postalCode: true, industrialService: true } } },
+    select: { ...subscriptionSelect, location: { select: { id: true, postalCode: true, industrialService: true } } },
   });
   if (!row) return { ok: false, error: "We couldn't find that filter on your account." };
 
@@ -72,9 +75,15 @@ export async function updateSubscription(input: unknown): Promise<HubActionResul
   }
 
   const before = toHubFilter(row);
-  const today = isoDay(Date.now());
+  const today = localDay(Date.now());
   const after = applyAction(before, action, today, ctx);
   if (after === before) return { ok: true, filter: before };
+  if (action.type === "setQuantity" && ctx.industrial) {
+    const [site] = await loadHub(session.user.id, row.location.id);
+    if (!site || !industrialFits(site.filters.map((f) => (f.id === after.id ? after : f)))) {
+      return { ok: false, error: SITE_TOO_LARGE };
+    }
+  }
 
   const saved = await db().subscription.update({
     where: { id: row.id },
@@ -111,7 +120,7 @@ export async function createSubscription(
     return { error: "Too many changes at once. Wait a minute and try again." };
   }
 
-  const today = isoDay(Date.now());
+  const today = localDay(Date.now());
   const raw = Object.fromEntries(
     ["locationId", "variantId", "label", "quantity", "intervalDays", "installedOn", "plan"].map((k) => [
       k,
@@ -125,24 +134,23 @@ export async function createSubscription(
   if (!(INTERVAL_OPTIONS as readonly number[]).includes(input.intervalDays)) {
     return { fieldErrors: { intervalDays: ["Choose a schedule from the list"] } };
   }
-  const location = await db().location.findFirst({
-    where: { id: input.locationId, userId: session.user.id },
-    select: { id: true, postalCode: true, industrialService: true, _count: { select: { subscriptions: true } } },
-  });
+  const [location] = await loadHub(session.user.id, input.locationId);
   if (!location) return { fieldErrors: { locationId: ["Choose one of your locations"] } };
-  if (location._count.subscriptions >= MAX_PER_LOCATION) {
+  if (location.filters.length >= MAX_PER_LOCATION) {
     return { error: `A location can have up to ${MAX_PER_LOCATION} filters. Contact us to add more.` };
   }
   // Industrial service sites put every filter on the industrial plan, whatever was sent.
   const plan = location.industrialService ? "industrial" : input.plan;
-  if (!planAllowed(plan, { handService: inServiceArea(location.postalCode), industrial: location.industrialService })) {
+  if (!planAllowed(plan, { handService: location.handService, industrial: location.industrialService })) {
     return { fieldErrors: { plan: ["That plan isn't offered at this address"] } };
   }
   const variant = await db().variant.findFirst({
     where: { id: input.variantId, active: true, product: { active: true } },
-    select: { id: true },
+    select: { id: true, priceCents: true, merv: true },
   });
   if (!variant) return { fieldErrors: { variantId: ["Choose a filter from the list"] } };
+  const added = { quantity: input.quantity, unitPriceCents: variant.priceCents, merv: variant.merv };
+  if (location.industrialService && !industrialFits([...location.filters, added])) return { error: SITE_TOO_LARGE };
 
   await db().subscription.create({
     data: {
@@ -179,9 +187,7 @@ export async function updateIndustrialService(input: unknown): Promise<ServiceAc
   if (on && !industrialServiceAvailable(loc)) {
     return { ok: false, error: `Industrial service is for business locations ${SERVICE_AREA_TEXT}.` };
   }
-  if (on && loc.filters.reduce((n, f) => n + f.quantity, 0) > INDUSTRIAL_SERVICE.maxFilters) {
-    return { ok: false, error: "This site is larger than our standard contract. Contact us for a quote." };
-  }
+  if (on && !industrialFits(loc.filters)) return { ok: false, error: SITE_TOO_LARGE };
   const next = setIndustrialService(loc, on);
   if (next === loc) return { ok: true, location: loc };
 

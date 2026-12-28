@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { SubscriptionHub } from "@/components/hub/subscription-hub";
 import { sampleLocations } from "@/lib/subscriptions/sample";
-import { isoDay } from "@/lib/subscriptions/schedule";
+import { today } from "@/lib/today";
 
-export const metadata: Metadata = { title: "Sample subscription hub", robots: { index: false } };
+export const metadata: Metadata = { title: "Sample of My filters", robots: { index: false } };
 
 export default function SampleHubPage() {
   return (
@@ -15,13 +14,7 @@ export default function SampleHubPage() {
   );
 }
 
-/** Per request: the hub is always computed against today's date (UTC). */
-async function getToday() {
-  await connection();
-  return isoDay(Date.now());
-}
-
 async function Hub() {
-  const today = await getToday();
-  return <SubscriptionHub initial={sampleLocations(today)} today={today} />;
+  const day = await today();
+  return <SubscriptionHub initial={sampleLocations(day)} today={day} />;
 }
